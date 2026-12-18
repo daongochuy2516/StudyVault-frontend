@@ -28,12 +28,7 @@ jobs:
       - run: npm run build
       - run: npm test
       # Không được có khoá bí mật trong bundle gửi xuống trình duyệt.
-      - name: Quét bí mật trong dist
-        run: |
-          if grep -rEn "service_role|sb_secret_" dist/; then
-            echo "::error::Tìm thấy khoá bí mật trong dist/"
-            exit 1
-          fi
+      - run: npm run check:secrets
 
   db:
     name: pgTAP (Supabase local)
