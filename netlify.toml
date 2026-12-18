@@ -1,0 +1,54 @@
+# Biến môi trường (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_TURNSTILE_SITE_KEY)
+# đặt trong UI Netlify, không ghi giá trị vào repo. Production và Deploy Preview cùng trỏ một
+# project Supabase (D-19). Xem supabase/README.md mục 5.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# SPA: mọi đường dẫn không phải file tĩnh trả về index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Header bảo mật: docs/project/baseline/10-security-and-privacy.md §2.
+# Sửa CSP thì chạy lại smoke e2e (KaTeX, Mermaid, pdf.js worker, Turnstile, iframe HTML).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Content-Security-Policy = """
+      default-src 'self';
+      script-src 'self' https://challenges.cloudflare.com;
+      style-src 'self' 'unsafe-inline';
+      img-src 'self' data: blob: https://*.supabase.co;
+      font-src 'self' data:;
+      connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+      frame-src 'self' https://challenges.cloudflare.com blob:;
+      worker-src 'self' blob:;
+      object-src 'none'; base-uri 'self'; form-action 'self'
+    """
+
+# File có hash trong tên: cache vĩnh viễn.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# index.html và script theme luôn lấy bản mới để deploy có hiệu lực ngay.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/theme-init.js"
+  [headers.values]
+    Cache-Control = "no-cache"

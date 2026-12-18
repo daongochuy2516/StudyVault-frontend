@@ -1,0 +1,10 @@
+dist
+coverage
+playwright-report
+test-results
+node_modules
+package-lock.json
+docs
+*.md
+supabase/.temp
+src/lib/database.types.ts
