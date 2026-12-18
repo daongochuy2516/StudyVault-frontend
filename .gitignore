@@ -12,3 +12,6 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Ngữ cảnh bàn giao giữa các phiên Claude, chỉ ở máy này
+HANDOFF.md
