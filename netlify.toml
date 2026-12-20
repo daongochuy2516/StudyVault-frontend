@@ -1,6 +1,7 @@
 # Biến môi trường (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_TURNSTILE_SITE_KEY)
 # đặt trong UI Netlify, không ghi giá trị vào repo. Production và Deploy Preview cùng trỏ một
-# project Supabase (D-19). Xem supabase/README.md mục 5.
+# bản Supabase self-host (D-19, D-24). Xem supabase/README.md mục 5.
+# Đổi tên miền API thì sửa img-src và connect-src trong CSP bên dưới.
 
 [build]
   command = "npm run build"
@@ -28,9 +29,9 @@
       default-src 'self';
       script-src 'self' https://challenges.cloudflare.com;
       style-src 'self' 'unsafe-inline';
-      img-src 'self' data: blob: https://*.supabase.co;
+      img-src 'self' data: blob: https://stvapi.daongochuy.qzz.io;
       font-src 'self' data:;
-      connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+      connect-src 'self' https://stvapi.daongochuy.qzz.io wss://stvapi.daongochuy.qzz.io;
       frame-src 'self' https://challenges.cloudflare.com blob:;
       worker-src 'self' blob:;
       object-src 'none'; base-uri 'self'; form-action 'self'
