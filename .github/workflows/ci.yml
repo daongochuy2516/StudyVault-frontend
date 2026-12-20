@@ -41,7 +41,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Dựng Postgres của Supabase rồi áp supabase/migrations/NNN_*.sql theo thứ tự,
-      # đúng thứ tự người cài chạy tay trong SQL Editor ở prod.
+      # đúng thứ tự npm run db -- migrate chạy ở prod.
       - run: npx supabase db start
       - run: npm run test:db
 

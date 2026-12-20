@@ -28,7 +28,7 @@ Lần đầu chạy e2e cần `npx playwright install chromium`. Test database (
 
 ## Cài database
 
-Làm theo [`supabase/README.md`](supabase/README.md): tạo project Supabase, chạy lần lượt các file `supabase/migrations/NNN_*.sql` trong SQL Editor, cấu hình Auth.
+Làm theo [`supabase/README.md`](supabase/README.md): dựng Supabase self-host, chạy các file `supabase/migrations/NNN_*.sql` bằng `npm run db -- migrate`, cấu hình Auth.
 
 ## Deploy
 
