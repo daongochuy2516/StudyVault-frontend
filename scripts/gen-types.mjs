@@ -1,6 +1,7 @@
 // Sinh src/lib/database.types.ts từ Supabase self-host (D-24).
 // SSH vào VPS rồi gọi trình sinh kiểu của container postgres-meta, nên máy dev không cần Docker.
-// Cần SUPABASE_SSH (ví dụ ubuntu@1.2.3.4) trong môi trường hoặc .env.local, SSH bằng khoá.
+// Cần SUPABASE_SSH (ví dụ ubuntu@1.2.3.4) trong môi trường hoặc .env.local, SSH bằng khoá
+// (SUPABASE_SSH_KEY nếu khoá không nằm ở ~/.ssh).
 import { spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 
@@ -27,7 +28,10 @@ const script = [
   '.catch((e) => { console.error(e.message); process.exit(1); })',
 ].join(' ');
 
-const result = spawnSync('ssh', [host, `docker exec ${container} node -e '${script}'`], {
+// Khoá SSH không nằm ở ~/.ssh thì chỉ đường bằng SUPABASE_SSH_KEY.
+const keyArgs = process.env.SUPABASE_SSH_KEY ? ['-i', process.env.SUPABASE_SSH_KEY] : [];
+const sshArgs = [...keyArgs, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host];
+const result = spawnSync('ssh', [...sshArgs, `docker exec ${container} node -e '${script}'`], {
   encoding: 'utf8',
   stdio: ['inherit', 'pipe', 'inherit'],
   maxBuffer: 64 * 1024 * 1024,
