@@ -74,6 +74,67 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /*
+    Preflight của Tailwind v4 để nút về cursor: default của trình duyệt. Mọi thứ bấm được hiện
+    bàn tay; bị khoá thì not-allowed. Bọc :where() để độ ưu tiên bằng 0: class tiện ích
+    (cursor-grab, cursor-default khi đã khoá đáp án, cursor-text…) luôn thắng. Nhãn của ô nhập chữ
+    giữ con trỏ thường (không giống link); chỉ nhãn bọc checkbox / radio / file mới hiện bàn tay.
+  */
+  :where(
+    button:not(:disabled),
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='option'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio'],
+    summary,
+    label:has(input:is([type='checkbox'], [type='radio'], [type='file']):not(:disabled)),
+    select:not(:disabled),
+    input:is(
+        [type='checkbox'],
+        [type='radio'],
+        [type='file'],
+        [type='color'],
+        [type='range'],
+        [type='submit'],
+        [type='button'],
+        [type='reset']
+      ):not(:disabled),
+    a[href]
+  ) {
+    cursor: pointer;
+  }
+  :where(
+    button:disabled,
+    select:disabled,
+    input:is(
+        [type='checkbox'],
+        [type='radio'],
+        [type='file'],
+        [type='color'],
+        [type='range'],
+        [type='submit'],
+        [type='button'],
+        [type='reset']
+      ):disabled,
+    a[href][aria-disabled='true'],
+    button[aria-disabled='true'],
+    [role='button'][aria-disabled='true'],
+    [role='tab'][aria-disabled='true'],
+    [role='menuitem'][aria-disabled='true'],
+    [role='menuitemradio'][aria-disabled='true'],
+    [role='menuitemcheckbox'][aria-disabled='true'],
+    [role='option'][aria-disabled='true'],
+    [role='switch'][aria-disabled='true'],
+    [role='checkbox'][aria-disabled='true'],
+    [role='radio'][aria-disabled='true']
+  ) {
+    cursor: not-allowed;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
