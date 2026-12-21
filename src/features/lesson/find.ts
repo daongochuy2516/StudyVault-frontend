@@ -81,9 +81,10 @@ export function findMatches(text: string, query: string, limit = MAX_MATCHES): T
 
 // ---- DOM ------------------------------------------------------------------------------------
 
-/** Vùng không tính là chữ của bài: bản MathML ẩn của KaTeX, neo heading, chữ cho trình đọc màn hình… */
+/** Vùng không tính là chữ của bài: bản MathML ẩn của KaTeX, neo heading, chữ cho trình đọc màn hình,
+ *  câu hỏi :::quiz nhúng (chữ đổi khi trả lời: hiện giải thích → lệch vị trí ghi chú, lộ đáp án khi tìm)… */
 const SKIP_SELECTOR =
-  '.katex-mathml, [data-heading-anchor], .sr-only, [aria-hidden="true"], button, script, style, svg';
+  '.katex-mathml, [data-heading-anchor], .sr-only, [aria-hidden="true"], [data-quiz-embed], button, script, style, svg';
 
 export interface TextIndex {
   text: string;

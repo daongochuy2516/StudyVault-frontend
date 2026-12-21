@@ -173,8 +173,9 @@ export const quizAdmin = {
   'quizAdmin.settings.count': 'Số câu mặc định',
   'quizAdmin.settings.countHint': 'Gợi ý sẵn ở màn Thiết lập. Bỏ trống = tất cả.',
   'quizAdmin.settings.range': 'Nhập số từ 1 đến {max}, hoặc bỏ trống.',
-  'quizAdmin.settings.showExplanation': 'Hiện giải thích khi thi thử',
-  'quizAdmin.settings.showExplanationHint': 'Giải thích luôn hiện ở luyện tập và khi xem lại.',
+  'quizAdmin.settings.showExplanation': 'Hiện giải thích khi xem lại bài thi thử',
+  'quizAdmin.settings.showExplanationHint':
+    'Tắt (mặc định): sau khi nộp bài thi thử, người học chỉ thấy đúng / sai và đáp án đúng. Bật: hiện cả giải thích. Chế độ Luyện tập và Kho đáp án luôn hiện giải thích.',
 
   'quizAdmin.io.exportTitle': 'Xuất file',
   'quizAdmin.io.exportHint':

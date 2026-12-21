@@ -79,4 +79,20 @@ describe('SettingsTab', () => {
     expect(screen.getByText('Nhập số từ 1 đến 2000, hoặc bỏ trống.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled();
   });
+
+  it('công tắc giải thích khi xem lại bài thi thử: nói rõ tác dụng và lưu được', async () => {
+    const user = userEvent.setup();
+    renderTab();
+    const toggle = screen.getByRole('switch', { name: 'Hiện giải thích khi xem lại bài thi thử' });
+    expect(toggle).toHaveAccessibleDescription(/chỉ thấy đúng \/ sai và đáp án đúng/);
+    expect(toggle).toHaveAccessibleDescription(/Luyện tập và Kho đáp án luôn hiện giải thích/);
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(m.saveSettings).toHaveBeenCalledWith({
+      modes: ['practice', 'exam'],
+      defaultTimeMin: 30,
+      defaultCount: null,
+      showExplanationInExam: true,
+    });
+  });
 });

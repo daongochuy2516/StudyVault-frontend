@@ -167,7 +167,7 @@ const questionShape = z.object({
 
 type ParsedRoot = z.infer<typeof svqfRootSchema>;
 type ParsedSection = z.infer<typeof svqfSectionSchema>;
-type ParsedQuestion = z.infer<typeof questionShape>;
+export type ParsedQuestion = z.infer<typeof questionShape>;
 
 export const svqfQuestionSchema = questionShape.superRefine((q, ctx) => {
   for (const issue of checkAnswer(q)) {
@@ -425,7 +425,8 @@ function toAnswerAndOptions(q: ParsedQuestion): { options: QuizOption[]; answer:
   return { options, answer: [...new Set(ids)].sort() };
 }
 
-function toImportQuestion(q: ParsedQuestion): ImportQuestion {
+/** Câu đã qua svqfQuestionSchema → dạng lưu (id phương án 'a'…, đáp án theo id). Dùng cả cho câu `:::quiz` inline (P6-16). */
+export function toImportQuestion(q: ParsedQuestion): ImportQuestion {
   const { options, answer } = toAnswerAndOptions(q);
   const tags = [...new Set((q.tags ?? []).filter((t) => t !== ''))];
   return {

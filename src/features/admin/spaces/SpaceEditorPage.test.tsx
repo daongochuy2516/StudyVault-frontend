@@ -157,7 +157,7 @@ describe('SpaceEditorPage – quyền (D-36)', () => {
     h.rights = { canEdit: true, canManage: false };
     renderAt('/admin/spaces/sp1');
     const tabs = screen.getAllByRole('tab').map((x) => x.textContent);
-    expect(tabs).toEqual(['Thông tin', 'Mục', 'Ảnh', 'Truy cập', 'Thành viên']);
+    expect(tabs).toEqual(['Thông tin', 'Mục', 'Ảnh', 'Truy cập', 'Thành viên', 'Nhật ký']);
     expect(screen.getByRole('button', { name: 'Xuất bản' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Xuất bản' }).parentElement).toHaveAttribute(
       'data-tooltip',

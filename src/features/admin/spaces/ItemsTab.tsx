@@ -3,6 +3,7 @@ import {
   ArrowUp,
   BookOpen,
   Code,
+  Copy,
   Eye,
   EyeOff,
   FileText,
@@ -45,6 +46,7 @@ import { CreateLessonItemForm } from '../lesson/CreateLessonItemForm';
 import { CreateQuizItemForm } from '../quiz/CreateQuizItemForm';
 import { QuizQuestionCount } from '../quiz/QuizQuestionCount';
 import { UndoBar } from '../trash/UndoBar';
+import { DuplicateDialog } from './DuplicateDialog';
 import { LinkItemForm } from './LinkItemForm';
 import {
   existingGroupLabels,
@@ -103,6 +105,10 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
   // Xoá = chuyển vào thùng rác (015_trash), không hỏi lại: thanh "Hoàn tác" hiện ngay sau đó.
   const [trashing, setTrashing] = useState<ReadonlySet<string>>(() => new Set());
   const [undo, setUndo] = useState<{ key: number; id: string; title: string } | null>(null);
+  // Nhân bản (P6-05): hộp thoại gắn sau lần mở đầu, key đổi mỗi lần mở.
+  const [dupItem, setDupItem] = useState<Item | null>(null);
+  const [dupOpen, setDupOpen] = useState(false);
+  const [dupSession, setDupSession] = useState(0);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
@@ -197,6 +203,12 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
   };
 
   const dismissUndo = useCallback(() => setUndo(null), []);
+
+  const openDuplicate = (item: Item) => {
+    setDupItem(item);
+    setDupSession((n) => n + 1);
+    setDupOpen(true);
+  };
 
   const undoTrash = async () => {
     if (!undo || restore.isPending) return;
@@ -322,7 +334,7 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center justify-end gap-1">
+                <div className="flex flex-wrap items-center justify-end gap-1">
                   <IconButton
                     size="sm"
                     label={t('admin.items.moveUp')}
@@ -380,6 +392,12 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
                       }
                     />
                   )}
+                  <IconButton
+                    size="sm"
+                    label={t('duplicate.item.label', { title: item.title })}
+                    icon={<Copy className="size-4" aria-hidden="true" />}
+                    onClick={() => openDuplicate(item)}
+                  />
                   <IconButton
                     size="sm"
                     variant="danger"
@@ -504,6 +522,19 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
           kind={fileTarget.kind}
           item={fileTarget.item}
           groupLabels={groupLabels}
+        />
+      )}
+
+      {dupSession > 0 && dupItem && (
+        <DuplicateDialog
+          key={dupSession}
+          open={dupOpen}
+          onClose={() => setDupOpen(false)}
+          source={{
+            kind: 'item',
+            spaceId,
+            item: { id: dupItem.id, title: dupItem.title, slug: dupItem.slug },
+          }}
         />
       )}
 

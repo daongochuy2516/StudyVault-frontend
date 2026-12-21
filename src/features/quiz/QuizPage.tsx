@@ -9,6 +9,8 @@ import { t } from '../../i18n/t';
 import { formatDate, formatTime } from '../../lib/format';
 import { offlineCopyCachedAt } from '../../lib/offline/copies';
 import { AnswerBank } from './AnswerBank';
+import { BankLocked } from './BankLocked';
+import { bankLocked, explanationsShown } from './explanations';
 import {
   buildSession,
   clearSession,
@@ -366,11 +368,14 @@ function QuizPlayerCore({
         questionsById={questionsById}
         filter={params.filter}
         onFilter={(f) => params.setParam('filter', f === 'all' ? null : f)}
-        // 09 §3.4 + gợi ý ở tab Cài đặt quiz: giải thích luôn hiện khi xem lại (cả sau thi thử).
-        showExplanation
+        // Luyện tập luôn hiện giải thích; thi thử chỉ khi người soạn bật showExplanationInExam.
+        showExplanation={explanationsShown(session, quiz)}
         onBack={() => setView('result')}
       />
     );
+  } else if (view === 'bank' && bankLocked(session)) {
+    // Đang thi thử dở: kho đáp án lộ đáp án và giải thích, khoá cho tới khi nộp hoặc bỏ bài.
+    content = <BankLocked onResume={() => setView('play')} onBack={() => setView('setup')} />;
   } else if (view === 'bank') {
     content = (
       <AnswerBank

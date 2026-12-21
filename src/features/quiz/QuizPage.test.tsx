@@ -314,8 +314,9 @@ describe('QuizPage', () => {
     expect(screen.getByText('Ý thức là gì?')).toBeInTheDocument();
     expect(screen.queryByText('Vật chất là gì?')).not.toBeInTheDocument();
     expect(screen.getByText('Bạn chọn')).toBeInTheDocument();
-    // Thi thử: giải thích hiện ở màn xem lại
-    expect(screen.getByText('Ý thức phản ánh hiện thực khách quan.')).toBeInTheDocument();
+    // Thi thử, showExplanationInExam mặc định tắt: có đúng / sai + đáp án, không có giải thích
+    expect(screen.queryByText('Ý thức phản ánh hiện thực khách quan.')).not.toBeInTheDocument();
+    expect(screen.getByTestId('quiz-explanations-hidden')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Tất cả/ }));
     expect(urlParams().get('filter')).toBeNull();
@@ -760,5 +761,115 @@ describe('QuizPage', () => {
       fireEvent.keyDown(input, { key: 'Enter' });
     });
     await waitFor(() => expect(document.activeElement?.id).toBe('bank-q-s2-1'));
+  });
+});
+
+describe('showExplanationInExam', () => {
+  function finishedSession(mode: 'practice' | 'exam', sectionIds: string[] = []) {
+    let s = buildSession(quiz, config({ mode, sectionIds }), 1, Date.now());
+    s = answer(s, 'q1', 'b'); // sai (nếu có trong phiên)
+    return finish(s, Date.now());
+  }
+
+  it('tắt (mặc định): xem lại bài thi thử không hiện giải thích, có dòng báo', () => {
+    seedSession(finishedSession('exam'));
+    renderQuiz('?view=review');
+    expect(screen.getByText('Vật chất là gì?')).toBeInTheDocument();
+    expect(screen.getAllByText('Bạn chọn').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ý thức phản ánh hiện thực khách quan.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Giải thích' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('quiz-explanations-hidden')).toHaveTextContent(
+      'Người soạn đã tắt giải thích khi xem lại bài thi thử',
+    );
+    // Dòng báo không chỉ đường sang Kho đáp án để vòng qua cài đặt.
+    expect(screen.getByTestId('quiz-explanations-hidden')).not.toHaveTextContent(/Kho đáp án/);
+  });
+
+  it('bật: xem lại bài thi thử hiện giải thích, không có dòng báo', () => {
+    quizState = {
+      ...quizState,
+      data: { ...quiz, settings: { ...DEFAULT_QUIZ_SETTINGS, showExplanationInExam: true } },
+    };
+    seedSession(finishedSession('exam'));
+    renderQuiz('?view=review');
+    expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+    expect(screen.getByText('Ý thức phản ánh hiện thực khách quan.')).toBeInTheDocument();
+    expect(screen.queryByTestId('quiz-explanations-hidden')).not.toBeInTheDocument();
+  });
+
+  it('luyện tập: xem lại luôn hiện giải thích dù cài đặt tắt', () => {
+    seedSession(finishedSession('practice'));
+    renderQuiz('?view=review');
+    expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+    expect(screen.queryByTestId('quiz-explanations-hidden')).not.toBeInTheDocument();
+  });
+
+  it('luyện tập: giải thích hiện ngay sau khi chọn dù cài đặt tắt', async () => {
+    const user = userEvent.setup();
+    seedSession(buildSession(quiz, config({ sectionIds: ['s1'], shuffleQuestions: false }), 1));
+    renderQuiz('?view=play');
+    await user.click(screen.getByRole('radio', { name: /Phạm trù triết học/ }));
+    expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+  });
+
+  it('thi thử đang làm: không hiện giải thích', async () => {
+    const user = userEvent.setup();
+    quizState = {
+      ...quizState,
+      data: { ...quiz, settings: { ...DEFAULT_QUIZ_SETTINGS, showExplanationInExam: true } },
+    };
+    seedSession(
+      buildSession(quiz, config({ mode: 'exam', sectionIds: ['s1'], shuffleQuestions: false }), 1),
+    );
+    renderQuiz('?view=play');
+    await user.click(screen.getByRole('radio', { name: /Phạm trù triết học/ }));
+    expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
+  });
+
+  it('phiên không có câu nào có giải thích: không hiện dòng báo', () => {
+    seedSession(finishedSession('exam', ['s2']));
+    renderQuiz('?view=review');
+    expect(screen.getByText('Chọn các hình thái ý thức xã hội')).toBeInTheDocument();
+    expect(screen.queryByTestId('quiz-explanations-hidden')).not.toBeInTheDocument();
+  });
+});
+
+describe('Kho đáp án khi đang thi thử dở', () => {
+  it('khoá kho, nút Tiếp tục về màn làm bài', async () => {
+    const user = userEvent.setup();
+    seedSession(buildSession(quiz, config({ mode: 'exam' }), 1, Date.now()));
+    renderQuiz('?view=bank');
+    expect(screen.getByRole('heading', { name: 'Đang thi thử dở' })).toBeInTheDocument();
+    // Lời hướng dẫn gọi đúng tên nút bỏ bài ở màn Thiết lập (quiz.resume.discard).
+    expect(screen.getByText(/bấm Làm từ đầu/)).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Tìm câu hỏi' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Phạm trù triết học')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await waitFor(() => expect(urlParams().get('view')).toBe('play'));
+  });
+
+  it('Ctrl K ở màn Thiết lập khi thi thử dở cũng chỉ thấy kho bị khoá', async () => {
+    const user = userEvent.setup();
+    seedSession(buildSession(quiz, config({ mode: 'exam' }), 1, Date.now()));
+    renderQuiz('?view=setup');
+    await user.keyboard('{Control>}k{/Control}');
+    expect(urlParams().get('view')).toBe('bank');
+    expect(screen.getByRole('heading', { name: 'Đang thi thử dở' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Thiết lập' }));
+    await waitFor(() => expect(urlParams().get('view')).toBe('setup'));
+  });
+
+  it('luyện tập dở hoặc thi thử đã nộp: kho mở bình thường', () => {
+    seedSession(buildSession(quiz, config(), 1, Date.now()));
+    const { unmount } = renderQuiz('?view=bank');
+    expect(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeInTheDocument();
+    unmount();
+
+    seedSession(finish(buildSession(quiz, config({ mode: 'exam' }), 1, Date.now()), Date.now()));
+    renderQuiz('?view=bank');
+    expect(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeInTheDocument();
+    expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
   });
 });

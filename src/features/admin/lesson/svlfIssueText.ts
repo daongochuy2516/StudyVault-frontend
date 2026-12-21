@@ -1,7 +1,9 @@
 // Dịch lỗi / cảnh báo SVLF (src/formats/svlf.ts chỉ trả mã + đường dẫn + dòng) sang chữ hiển thị.
+import { isErrorCode } from '../../../formats/issues';
 import type { SvlfIssue } from '../../../formats/svlf';
 import { t } from '../../../i18n/t';
 import type { TranslationKey } from '../../../i18n/vi';
+import { issueFieldText, issueMessage } from '../quiz/issueText';
 
 const FIELD_KEYS: Record<string, TranslationKey> = {
   format: 'lessonAdmin.field.format',
@@ -71,5 +73,41 @@ export function svlfIssueMessage(issue: Pick<SvlfIssue, 'code' | 'path' | 'param
       return t('lessonAdmin.issue.W_LARGE');
     case 'W_TOC_LIMIT':
       return t('lessonAdmin.issue.W_TOC_LIMIT', { max: str(p.max) });
+    case 'W_QUIZ_V1':
+      return t('embeds.issue.W_QUIZ_V1', { version: str(p.version) });
+    case 'W_QUIZ_SYNTAX': {
+      const message = t(QUIZ_SYNTAX_KEYS[str(p.reason)] ?? 'embeds.issue.syntax.syntax');
+      const detail = str(p.detail);
+      return detail ? t('embeds.issue.syntaxDetail', { message, detail }) : message;
+    }
+    case 'W_QUIZ_REFS':
+      return t('embeds.issue.W_QUIZ_REFS', { max: str(p.max) });
+    case 'W_QUIZ_JSON':
+      return t('embeds.issue.W_QUIZ_JSON');
+    case 'W_QUIZ_QUESTION':
+      return quizQuestionMessage(p);
   }
+}
+
+const QUIZ_SYNTAX_KEYS: Record<string, TranslationKey> = {
+  syntax: 'embeds.issue.syntax.syntax',
+  item: 'embeds.issue.syntax.item',
+  ref: 'embeds.issue.syntax.ref',
+  unterminated: 'embeds.issue.syntax.unterminated',
+  empty: 'embeds.issue.syntax.empty',
+  too_large: 'embeds.issue.syntax.too_large',
+};
+
+/** Lỗi schema của câu `:::quiz` inline: dùng lại thông điệp lỗi SVQF ("Đáp án: Đáp án E không có…"). */
+function quizQuestionMessage(p: NonNullable<SvlfIssue['params']>): string {
+  const code = isErrorCode(p.code) ? p.code : 'E_INVALID';
+  const field = str(p.field);
+  // Đường dẫn dạng SVQF để dùng lại cách gọi tên trường của trình nhập quiz.
+  const path = field ? `sections[0].questions[0].${field}` : 'sections[0].questions[0]';
+  const issue = { code, path, batch: null, params: p };
+  const where = field ? issueFieldText(issue) : '';
+  const message = issueMessage(issue);
+  return where
+    ? t('embeds.issue.W_QUIZ_QUESTION_FIELD', { field: where, message })
+    : t('embeds.issue.W_QUIZ_QUESTION', { message });
 }

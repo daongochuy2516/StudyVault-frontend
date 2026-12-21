@@ -18,3 +18,6 @@ HANDOFF-*.json
 
 # CI e2e checkout repo backend vào đây
 /backend/
+
+# Trạng thái cục bộ của Netlify CLI
+.netlify/

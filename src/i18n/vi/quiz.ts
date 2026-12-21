@@ -119,6 +119,7 @@ export const quiz = {
   'quiz.review.yourAnswer': 'Bạn trả lời:',
   'quiz.review.noAnswer': '(bỏ trống)',
   'quiz.review.accepted': 'Đáp án:',
+  'quiz.review.explanationHidden': 'Người soạn đã tắt giải thích khi xem lại bài thi thử.',
 
   'quiz.list.more': 'Xem thêm ({n} câu)',
   'quiz.backToTop': 'Lên đầu trang',
@@ -141,6 +142,9 @@ export const quiz = {
   'quiz.bank.hideAll': 'Ẩn tất cả',
   'quiz.bank.empty': 'Không tìm thấy câu nào',
   'quiz.bank.emptyBody': 'Thử từ khoá khác, hoặc gõ số câu.',
+  'quiz.bank.lockedTitle': 'Đang thi thử dở',
+  'quiz.bank.lockedBody':
+    'Kho đáp án tạm khoá cho tới khi bạn nộp bài hoặc bấm Làm từ đầu, để không lộ đáp án giữa giờ thi.',
 
   'quiz.data.title': 'Dữ liệu của tôi',
   'quiz.data.description': 'Lưu trên trình duyệt này, không gửi lên máy chủ.',

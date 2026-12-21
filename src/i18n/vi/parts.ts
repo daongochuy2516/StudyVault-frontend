@@ -24,3 +24,7 @@ export { emailAuth } from './emailAuth';
 export { annotations } from './annotations';
 export { pwa } from './pwa';
 export { trash } from './trash';
+export { audit } from './audit';
+export { search } from './search';
+export { embeds } from './embeds';
+export { duplicate } from './duplicate';

@@ -25,6 +25,14 @@ import { remarkDisplayMath } from './markdown/displayMath';
 import { MermaidBlock } from './markdown/MermaidBlock';
 import { HEADING_ID_PREFIX } from '../lib/slug';
 import { lazyChunk } from './markdown/lazyChunk';
+import { QuizEmbedSlot } from './markdown/QuizEmbedSlot';
+import {
+  createEmbedNonce,
+  preprocessQuizEmbeds,
+  QUIZ_EMBED_ATTRIBUTES,
+  QUIZ_EMBED_TAG,
+  rehypeQuizEmbeds,
+} from './markdown/quizEmbeds';
 import { rehypeClobberedLinks, rehypeEnhance, textOf } from './markdown/rehype';
 
 /*
@@ -36,7 +44,8 @@ import { rehypeClobberedLinks, rehypeEnhance, textOf } from './markdown/rehype';
   - đầy đủ (bài học, mô tả không gian): thêm HTML thô trong danh sách cho phép (details, summary,
     kbd, sub, sup, mark, br), callout GFM, nút copy code, Mermaid (lười), khung giữ chỗ cho asset
     chưa có URL, ngắt trang in `<!-- pagebreak -->`. Id + neo heading chỉ khi `headingIds`
-    (trình đọc bài học); id có tiền tố `h-` (lib/slug.ts).
+    (trình đọc bài học); id có tiền tố `h-` (lib/slug.ts). Cũng chỉ khi `headingIds`: khối
+    `:::quiz` (SVLF v2) thành câu hỏi nhúng <sv-quiz> → QuizEmbed (./markdown/quizEmbeds).
 
   Pipeline: remark-gfm, remark-math → remark-rehype (clobberPrefix '') → [đầy đủ, nguồn có thẻ
   HTML: rehypeAllowlistRaw → rehype-raw, chunk riêng] → rehype-sanitize (tiền tố chống clobbering
@@ -57,17 +66,20 @@ import { rehypeClobberedLinks, rehypeEnhance, textOf } from './markdown/rehype';
 //   sanitize còn nhận ra công thức;
 // - <mark>, <details open> (07 §2.3) và data-pagebreak trên <hr> (chỉ rehypeAllowlistRaw tạo ra
 //   được: HTML thô <hr> không nằm trong danh sách cho phép).
+// - <sv-quiz> với đúng bốn thuộc tính data-*, mỗi cái một regex (chỉ rehypeQuizEmbeds tạo ra được,
+//   HTML thô <sv-quiz> bị rehypeAllowlistRaw bỏ).
 const DOC_ID_PREFIX = 'user-content-';
 
 const sanitizeSchema: SanitizeSchema = {
   ...defaultSchema,
   clobberPrefix: DOC_ID_PREFIX,
-  tagNames: [...(defaultSchema.tagNames ?? []), 'mark'],
+  tagNames: [...(defaultSchema.tagNames ?? []), 'mark', QUIZ_EMBED_TAG],
   attributes: {
     ...defaultSchema.attributes,
     code: [['className', /^language-./, 'math-inline', 'math-display']],
     details: ['open'],
     hr: ['dataPagebreak'],
+    [QUIZ_EMBED_TAG]: QUIZ_EMBED_ATTRIBUTES,
   },
   protocols: {
     ...defaultSchema.protocols,
@@ -312,7 +324,9 @@ function makeHeading(Tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6') {
   return Heading;
 }
 
-const components: Components = {
+// `sv-quiz` không phải thẻ JSX có sẵn nên Components không có khoá này: ép kiểu một lần ở đây.
+const components = {
+  [QUIZ_EMBED_TAG]: QuizEmbedSlot,
   a: MarkdownLink,
   img: MarkdownImage,
   table: MarkdownTable,
@@ -325,7 +339,7 @@ const components: Components = {
   h4: makeHeading('h4'),
   h5: makeHeading('h5'),
   h6: makeHeading('h6'),
-};
+} as Components;
 
 // KaTeX, rehype-raw, svlf: mỗi thứ một chunk, chỉ tải khi nguồn cần (xem ./markdown/lazyChunk).
 // Tải hỏng: công thức hiện dạng chữ code / HTML thô bị bỏ như bản gọn / không gắn id heading.
@@ -383,6 +397,17 @@ export function Markdown({
 }: MarkdownProps) {
   const classes = [BASE, compact ? COMPACT : FULL, className].filter(Boolean).join(' ');
   const instanceId = useId();
+  // Câu hỏi :::quiz chỉ trong bài học (trình đọc, xem trước). Nonce theo phiên bản component: chỉ
+  // khối do preprocess sinh ra mới thành <sv-quiz>, HTML thô người soạn gõ thì không. Chỉ tạo nonce
+  // khi có nhúng (Markdown gọn của phương án / ngân hàng câu render hàng nghìn lần); nonce đổi thì
+  // source và plugin cùng đổi theo nên vẫn khớp nhau.
+  const embeds = headingIds && !compact;
+  const nonce = useMemo(() => (embeds ? createEmbedNonce() : ''), [embeds]);
+  const source = useMemo(
+    () => (embeds ? preprocessQuizEmbeds(children, nonce) : children),
+    [embeds, children, nonce],
+  );
+  const hasEmbeds = source !== children;
   const idPrefix = markdownIdPrefix(headingIds && !compact ? null : instanceId);
   // Sanitize thêm idPrefix vào id / aria-describedby; sau sanitize + enhance, linkPlugins đổi neo
   // `#fn-1` → `#<idPrefix>fn-1` cho khớp.
@@ -392,14 +417,20 @@ export function Markdown({
     return [[[rehypeSanitize, schema]], [[rehypeClobberedLinks, { prefix: idPrefix }]]];
   }, [idPrefix]);
   // Có công thức / HTML thô mà chunk chưa tải: suspend (MarkdownView hiện chữ thô trong lúc chờ).
-  const math = mayContainMath(children) ? use(loadMath()) : null;
+  const math = mayContainMath(source) ? use(loadMath()) : null;
   const mathPlugins = math?.mathRehypePlugins ?? [];
-  const raw = !compact && MAY_HAVE_HTML.test(children) ? use(loadRaw()) : null;
+  const raw = !compact && MAY_HAVE_HTML.test(source) ? use(loadRaw()) : null;
   const svlf = headingIds && !compact ? use(loadSvlf()) : null;
-  const headings = useMemo(() => svlf?.listHeadings(children), [svlf, children]);
+  // Theo văn bản đã xử lý (số dòng có thể đổi khi thay khối :::quiz); chuỗi slug vẫn như mục lục.
+  const headings = useMemo(() => svlf?.listHeadings(source), [svlf, source]);
+  const embedPlugins: Plugins = useMemo(
+    () => (hasEmbeds ? [[rehypeQuizEmbeds, { nonce }]] : []),
+    [hasEmbeds, nonce],
+  );
   const rehypePlugins: Plugins = compact
     ? [...sanitizePlugins, ...linkPlugins, ...mathPlugins]
     : [
+        ...embedPlugins,
         ...(raw?.rawRehypePlugins ?? []),
         ...sanitizePlugins,
         ...(headings ? ([[rehypeEnhance, { headings }]] satisfies Plugins) : ENHANCE),
@@ -424,7 +455,7 @@ export function Markdown({
           urlTransform={urlTransform}
           components={components}
         >
-          {children}
+          {source}
         </ReactMarkdown>
       </RenderContext>
     </div>

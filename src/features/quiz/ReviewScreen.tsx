@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleCheck, CircleMinus, CircleX, Flag, SearchX } from 'lucide-react';
+import { ArrowLeft, CircleCheck, CircleMinus, CircleX, Flag, Info, SearchX } from 'lucide-react';
 import { useMemo } from 'react';
 import { Badge, Button, EmptyState, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
@@ -18,6 +18,7 @@ export interface ReviewScreenProps {
   questionsById: ReadonlyMap<string, QuizQuestion>;
   filter: ReviewFilter;
   onFilter: (filter: ReviewFilter) => void;
+  /** Luyện tập: luôn true; thi thử: theo cài đặt showExplanationInExam của quiz. */
   showExplanation: boolean;
   onBack: () => void;
 }
@@ -76,6 +77,8 @@ export function ReviewScreen({
     filter === 'all' ? true : filter === 'flagged' ? flagged.has(e.q.id) : e.result === filter,
   );
   const list = useChunkedList(shown.length, filter, 30);
+  // Chỉ báo khi thật sự có giải thích bị ẩn, để người học khỏi tưởng quiz không có giải thích.
+  const explanationsHidden = !showExplanation && entries.some((e) => Boolean(e.q.explanation_md));
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -90,6 +93,16 @@ export function ReviewScreen({
         </Button>
         <h1 className="text-xl font-bold">{t('quiz.review.title')}</h1>
       </div>
+
+      {explanationsHidden && (
+        <p
+          data-testid="quiz-explanations-hidden"
+          className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 p-3 text-sm text-muted"
+        >
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {t('quiz.review.explanationHidden')}
+        </p>
+      )}
 
       <div
         role="group"

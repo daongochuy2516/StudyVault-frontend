@@ -1,6 +1,6 @@
-import { EyeOff, FolderPlus, Plus, SearchX, UsersRound } from 'lucide-react';
+import { Copy, EyeOff, FolderPlus, Plus, SearchX, UsersRound } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { useAdminSpaces, type Space } from '../../../api/spaces';
 import { useAuth } from '../../../auth/AuthContext';
 import {
@@ -9,6 +9,7 @@ import {
   ButtonLink,
   EmptyState,
   Field,
+  IconButton,
   LoadError,
   PageSkeleton,
   Select,
@@ -19,6 +20,7 @@ import {
 import { t } from '../../../i18n/t';
 import { accentClasses, toAccent } from '../../../lib/colors';
 import { formatCount } from '../../../lib/format';
+import { DuplicateDialog } from './DuplicateDialog';
 import {
   filterSpaces,
   parseSpaceFilters,
@@ -58,8 +60,18 @@ const STATUS_OPTIONS: readonly SelectOption<StatusFilter>[] = [
 export default function AdminSpacesPage() {
   const spaces = useAdminSpaces();
   // Biên tập viên chỉ thấy không gian mình sửa được (list_editable_spaces); đánh dấu cái được mời.
-  const { isAdmin, user } = useAuth();
+  const { isAdmin, user, canCreateSpace } = useAuth();
   const meId = isAdmin ? null : (user?.id ?? null);
+  const navigate = useNavigate();
+  // Nhân bản không gian (P6-05): hộp thoại gắn sau lần mở đầu, key đổi mỗi lần mở.
+  const [dupSpace, setDupSpace] = useState<Space | null>(null);
+  const [dupOpen, setDupOpen] = useState(false);
+  const [dupSession, setDupSession] = useState(0);
+  const openDuplicate = (space: Space) => {
+    setDupSpace(space);
+    setDupSession((n) => n + 1);
+    setDupOpen(true);
+  };
   const [params, setParams] = useSearchParams();
   const filters = parseSpaceFilters(params);
   const hasFilter = Boolean(filters.visibility || filters.status || filters.q.trim());
@@ -192,25 +204,52 @@ export default function AdminSpacesPage() {
           ) : (
             <ul className="flex flex-col gap-2">
               {list.map((s) => (
-                <SpaceRow key={s.id} space={s} coEdit={meId !== null && s.owner_id !== meId} />
+                <SpaceRow
+                  key={s.id}
+                  space={s}
+                  coEdit={meId !== null && s.owner_id !== meId}
+                  onDuplicate={canCreateSpace ? openDuplicate : undefined}
+                />
               ))}
             </ul>
           )}
         </>
       )}
+
+      {dupSession > 0 && dupSpace && (
+        <DuplicateDialog
+          key={dupSession}
+          open={dupOpen}
+          onClose={() => setDupOpen(false)}
+          source={{
+            kind: 'space',
+            space: { id: dupSpace.id, title: dupSpace.title, slug: dupSpace.slug },
+          }}
+          onDone={(d) => void navigate(`/admin/spaces/${d.id}`)}
+        />
+      )}
     </div>
   );
 }
 
-function SpaceRow({ space, coEdit }: { space: Space; coEdit: boolean }) {
+function SpaceRow({
+  space,
+  coEdit,
+  onDuplicate,
+}: {
+  space: Space;
+  coEdit: boolean;
+  /** Có = hiện nút nhân bản (người gọi tạo được không gian). */
+  onDuplicate?: (space: Space) => void;
+}) {
   const status = toStatus(space.status);
   const visibility = toVisibility(space.visibility);
   const accent = accentClasses(toAccent(space.accent));
   return (
-    <li>
+    <li className="flex items-stretch gap-2">
       <Link
         to={`/admin/spaces/${space.id}`}
-        className="flex items-start gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-2 sm:items-center sm:p-4"
+        className="flex min-w-0 flex-1 items-start gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-2 sm:items-center sm:p-4"
       >
         <span
           aria-hidden="true"
@@ -244,6 +283,16 @@ function SpaceRow({ space, coEdit }: { space: Space; coEdit: boolean }) {
           {t('admin.spaces.open')}
         </span>
       </Link>
+      {onDuplicate && (
+        <div className="flex items-center">
+          <IconButton
+            variant="secondary"
+            label={t('duplicate.space.label', { title: space.title })}
+            icon={<Copy className="size-4" aria-hidden="true" />}
+            onClick={() => onDuplicate(space)}
+          />
+        </div>
+      )}
     </li>
   );
 }

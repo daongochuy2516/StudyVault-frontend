@@ -1,5 +1,6 @@
 import {
   FolderKanban,
+  History,
   LayoutDashboard,
   ScrollText,
   Settings,
@@ -67,6 +68,7 @@ export const ADMIN_NAV: readonly AdminNavEntry[] = [
     need: 'admin',
   },
   { id: 'trash', to: '/admin/trash', labelKey: 'trash.nav', icon: Trash2, need: 'editor' },
+  { id: 'audit', to: '/admin/audit', labelKey: 'audit.nav', icon: History, need: 'admin' },
 ];
 
 export interface NavViewer {

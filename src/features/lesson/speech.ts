@@ -101,7 +101,8 @@ function isSkipped(el: Element): boolean {
     el.hasAttribute('data-code-block') ||
     el.hasAttribute('data-heading-anchor') ||
     el.hasAttribute('data-pagebreak') ||
-    el.hasAttribute('data-speech-skip')
+    el.hasAttribute('data-speech-skip') ||
+    el.hasAttribute('data-quiz-embed')
   );
 }
 

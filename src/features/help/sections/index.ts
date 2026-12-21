@@ -10,8 +10,12 @@ import { ImportSection } from './ImportSection';
 import { PwaSection } from './pwa';
 import { ReviewSection } from './review';
 import { ReaderSection } from './reader';
+import { SearchHelpSection } from './search';
 import { AnnotationsSection } from './annotations';
 import { TrashSection } from './trash';
+import { AuditSection } from './audit';
+import { DuplicateSection } from './duplicate';
+import { QuizEmbedsSection } from './embeds';
 import { EmailAuthHelpSection } from '../../auth/EmailAuthHelpSection';
 
 /** Ai thấy mục: không đặt = mọi người; 'editor' = biên tập viên và admin; 'admin' = chỉ admin. */
@@ -36,10 +40,19 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
   { id: 'bien-tap-vien', titleKey: 'members.help.title', Component: EditorsSection },
   { id: 'on-tap-ngat-quang', titleKey: 'help.review.title', Component: ReviewSection },
   { id: 'doc-bai', titleKey: 'help.reader.title', Component: ReaderSection },
+  { id: 'tim-kiem', titleKey: 'search.help.title', Component: SearchHelpSection },
   { id: 'ghi-chu', titleKey: 'annot.help.title', Component: AnnotationsSection },
+  { id: 'cau-hoi-trong-bai', titleKey: 'embeds.help.title', Component: QuizEmbedsSection },
   { id: 'quen-mat-khau', titleKey: 'emailAuth.help.title', Component: EmailAuthHelpSection },
   { id: 'cai-len-man-hinh-chinh', titleKey: 'help.pwa.title', Component: PwaSection },
   { id: 'thung-rac', titleKey: 'trash.help.title', Component: TrashSection, need: 'editor' },
+  { id: 'nhat-ky', titleKey: 'audit.help.title', Component: AuditSection, need: 'editor' },
+  {
+    id: 'nhan-ban',
+    titleKey: 'duplicate.help.title',
+    Component: DuplicateSection,
+    need: 'editor',
+  },
 ];
 
 /** Mục người xem được thấy (cùng luật với visibleNav của trang quản trị). */

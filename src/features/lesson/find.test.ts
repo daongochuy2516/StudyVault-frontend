@@ -81,4 +81,12 @@ describe('buildTextIndex / matchRanges', () => {
       '<span class="sr-only">mở tab mới</span><button>Copy</button>';
     expect(buildTextIndex(root).text).toBe('Mục Ax²');
   });
+
+  it('bỏ câu hỏi :::quiz nhúng (chữ đổi khi trả lời, có giải thích)', () => {
+    const root = document.createElement('div');
+    root.innerHTML =
+      '<p>Trước</p><section data-quiz-embed="question"><p>Vật chất là gì?</p>' +
+      '<p>Giải thích: duy vật</p></section><div data-quiz-embed="group"><p>Câu khác</p></div><p>Sau</p>';
+    expect(buildTextIndex(root).text).toBe('TrướcSau');
+  });
 });

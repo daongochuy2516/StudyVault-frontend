@@ -168,6 +168,106 @@ export async function deleteFilesQuietly(area: FileArea, paths: readonly string[
   }
 }
 
+// ---- Chép file trên R2 (nhân bản, D-44) ---------------------------------------------------
+
+/** Cặp file cần chép, do RPC duplicate_item / duplicate_space trả về. */
+export interface FileCopyPair {
+  from: string;
+  to: string;
+  area: FileArea;
+}
+
+/** Cặp chép lỗi, kèm mã lỗi (source_forbidden, forbidden, source_missing, copy_failed, network…). */
+export interface FailedFileCopy extends FileCopyPair {
+  error: string;
+}
+
+/** Giới hạn mỗi lần gọi `files` action `copy`: 200 cặp, và thân request < 64 KB (Edge Function). */
+export const COPY_BATCH = 200;
+const COPY_BATCH_CHARS = 48_000;
+
+const copyResultSchema = z.object({
+  results: z.array(
+    z.object({
+      from: z.string(),
+      to: z.string(),
+      ok: z.boolean(),
+      error: z.string().optional(),
+    }),
+  ),
+});
+
+/** Chia cặp thành lô theo khu, ≤ COPY_BATCH cặp và ≤ ~48 000 ký tự mỗi lô. */
+export function copyBatches(pairs: readonly FileCopyPair[]): FileCopyPair[][] {
+  const out: FileCopyPair[][] = [];
+  for (const area of ['content', 'public'] as const) {
+    let batch: FileCopyPair[] = [];
+    let chars = 0;
+    for (const p of pairs) {
+      if (p.area !== area) continue;
+      const size = p.from.length + p.to.length + 24;
+      if (batch.length > 0 && (batch.length >= COPY_BATCH || chars + size > COPY_BATCH_CHARS)) {
+        out.push(batch);
+        batch = [];
+        chars = 0;
+      }
+      batch.push(p);
+      chars += size;
+    }
+    if (batch.length > 0) out.push(batch);
+  }
+  return out;
+}
+
+/**
+ * Chép file trên R2 (CopyObject, không tải về trình duyệt). Chia lô, chạy tuần tự, không ném lỗi:
+ * lô lỗi cả lô (mất mạng, hết phiên) thì mọi cặp của lô vào danh sách lỗi. `onProgress(xong, tổng)`
+ * sau mỗi lô. Trả các cặp chưa chép được để client cho "Chép lại file".
+ */
+export async function copyFiles(
+  pairs: readonly FileCopyPair[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<FailedFileCopy[]> {
+  const failed: FailedFileCopy[] = [];
+  const total = pairs.length;
+  let done = 0;
+  onProgress?.(0, total);
+  for (const batch of copyBatches(pairs)) {
+    try {
+      const data = await invokeFunction<unknown>('files', {
+        action: 'copy',
+        area: batch[0]!.area,
+        pairs: batch.map(({ from, to }) => ({ from, to })),
+      });
+      const parsed = copyResultSchema.safeParse(data);
+      if (!parsed.success) throw new ApiError('invalid_input');
+      const byKey = new Map(parsed.data.results.map((r) => [`${r.from}\n${r.to}`, r]));
+      for (const p of batch) {
+        const r = byKey.get(`${p.from}\n${p.to}`);
+        if (!r?.ok) failed.push({ ...p, error: r?.error ?? 'copy_failed' });
+      }
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : 'unknown';
+      for (const p of batch) failed.push({ ...p, error: code });
+    }
+    done += batch.length;
+    onProgress?.(done, total);
+  }
+  return failed;
+}
+
+export interface CopyFilesVars {
+  pairs: readonly FileCopyPair[];
+  onProgress?: (done: number, total: number) => void;
+}
+
+/** Chép file qua useMutation. Trả cặp lỗi (không ném lỗi). */
+export function useCopyFiles() {
+  return useMutation({
+    mutationFn: ({ pairs, onProgress }: CopyFilesVars) => copyFiles(pairs, onProgress),
+  });
+}
+
 export interface UploadFileVars {
   area: FileArea;
   path: string;

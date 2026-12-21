@@ -102,6 +102,16 @@ export const queryKeys = {
     all: ['sv', 'trash'] as const,
     list: ['sv', 'trash', 'list'] as const,
   },
+  // Tìm kiếm toàn site (019_search). Kết quả theo danh tính: AuthProvider reset `searchAll`.
+  searchAll: ['sv', 'search'] as const,
+  search: (q: string, filters: { type: string; space: string | null }) =>
+    ['sv', 'search', q, filters] as const,
+  // Nhật ký thao tác (017_audit): select audit_logs theo bộ lọc. Theo danh tính: AuthProvider reset `all`.
+  audit: {
+    all: ['sv', 'audit'] as const,
+    list: (filters: object) => ['sv', 'audit', 'list', filters] as const,
+    spaces: ['sv', 'audit', 'spaces'] as const,
+  },
   // Bản lưu offline trong IndexedDB (P6-20, src/lib/offline). Theo danh tính: AuthProvider reset `all`.
   offline: {
     all: ['sv', 'offline'] as const,
@@ -109,6 +119,13 @@ export const queryKeys = {
     item: (slug: string, itemSlug: string) =>
       ['sv', 'offline', 'item', slug.trim().toLowerCase(), itemSlug] as const,
     library: ['sv', 'offline', 'library'] as const,
+  },
+  // Câu hỏi :::quiz trong bài học (020_embeds). Theo danh tính (quiz nháp): AuthProvider reset `all`.
+  embeds: {
+    all: ['sv', 'embeds'] as const,
+    /** get_embedded_questions: refs = 'slug:p1/12,p1/13'. */
+    questions: (lessonItemId: string, refs: string) =>
+      ['sv', 'embeds', 'questions', lessonItemId, refs] as const,
   },
   files: {
     all: ['sv', 'files'] as const,

@@ -52,6 +52,14 @@ describe('extractBlocks', () => {
     expect(texts).toEqual(['Chạy npm ci trước.', 'Xem hình sơ đồ khối bên dưới.', 'Hết']);
   });
 
+  it('bỏ câu hỏi :::quiz nhúng (đáp án, giải thích)', () => {
+    const root = dom(
+      '<p>Đầu.</p><section data-quiz-embed="question"><p>Câu hỏi?</p><p>Giải thích.</p></section>' +
+        '<p>Cuối.</p>',
+    );
+    expect(extractBlocks(root).map((b) => b.text.trim())).toEqual(['Đầu.', 'Cuối.']);
+  });
+
   it('công thức: đọc aria-label nếu có, không thì bỏ', () => {
     const root = dom(
       '<p>Ta có <span class="katex" aria-label="x bình phương">x²<span class="katex-mathml">x^2</span></span> nhé.</p>' +

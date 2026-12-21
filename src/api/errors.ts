@@ -100,6 +100,9 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
   in_trash: 'trash.error.inTrash',
   space_in_trash: 'trash.error.spaceInTrash',
   not_in_trash: 'trash.error.notInTrash',
+  // 018_duplicate + Edge Function `files` action `copy` (W4, D-44)
+  asset_name_conflict: 'duplicate.error.assetConflictShort',
+  invalid_pairs: 'error.invalidInput',
 };
 
 /** Mã kèm detail (`mã:detail`) có thông báo riêng, chính xác hơn thông báo chung của mã. */

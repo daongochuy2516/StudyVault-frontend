@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { useSiteSettings } from '../api/settings';
 import { useAccountIdentity, useAuth } from '../auth/AuthContext';
 import { loginHref } from '../features/auth/loginHref';
+import { SearchButton } from '../features/search/SearchButton';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
 import { BottomNav } from './BottomNav';
@@ -72,12 +73,14 @@ export function AppLayout() {
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <Link
             to="/"
-            className="flex min-h-11 items-center gap-2 font-semibold text-text sm:min-h-0"
+            className="flex min-h-11 min-w-0 items-center gap-2 font-semibold text-text sm:min-h-0"
           >
-            <BookOpenCheck className="size-6 text-accent" aria-hidden="true" />
-            <span>{siteName}</span>
+            <BookOpenCheck className="size-6 shrink-0 text-accent" aria-hidden="true" />
+            {/* Tên site tới 60 ký tự: cắt "…" để header h-14 không vỡ ở 375px. */}
+            <span className="truncate">{siteName}</span>
           </Link>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <SearchButton />
             <ThemeMenu />
             <AccountArea />
           </div>

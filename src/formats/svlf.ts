@@ -1,4 +1,5 @@
-// SVLF v1 (StudyVault Lesson Format): Markdown có front matter YAML. Tách front matter + thân bài,
+// SVLF v1 / v2 (StudyVault Lesson Format): Markdown có front matter YAML. v2 thêm khối `:::quiz`
+// (câu hỏi nhúng, P6-16, ./quizBlocks); parser nhận cả hai version. Tách front matter + thân bài,
 // kiểm bằng zod, cảnh báo, mục lục, thời gian đọc, tham chiếu `asset:`.
 // Đặc tả: docs/project/baseline/07-content-formats.md §2. Schema ở đây là nguồn sự thật.
 //
@@ -16,9 +17,20 @@ import { z } from 'zod';
 import { slugify } from '../lib/text';
 import { normalizeText } from './extractJson';
 import { type IssueParams, pathToString } from './issues';
+import { parseInlineQuestion } from './quizEmbed';
+import { QUIZ_EMBED_MAX_REFS, scanQuizBlocks, type QuizBlock } from './quizBlocks';
 
 export const SVLF_FORMAT = 'studyvault.lesson';
+/**
+ * Version mẫu prompt và trình soạn ghi ra. Còn 1 cho tới bước 2 của P6-16 (khi trình hiển thị
+ * `:::quiz` đã lên mọi nơi người học đọc); parser đã nhận cả v2 (SVLF_SUPPORTED_VERSIONS).
+ */
 export const SVLF_VERSION = 1;
+/** Các version parser nhận. */
+export const SVLF_SUPPORTED_VERSIONS = [1, 2] as const;
+export type SvlfVersion = (typeof SVLF_SUPPORTED_VERSIONS)[number];
+/** Version đầu tiên có khối `:::quiz`. */
+export const SVLF_QUIZ_VERSION = 2;
 
 /** Giới hạn; SQL (009_lessons_files: lessons, items) phải khớp. */
 export const SVLF_LIMITS = {
@@ -73,6 +85,12 @@ export const SVLF_WARNING_CODES = [
   'W_ASSET_NAME',
   'W_LARGE',
   'W_TOC_LIMIT',
+  // Khối `:::quiz` (v2, 07 §2.7)
+  'W_QUIZ_V1',
+  'W_QUIZ_SYNTAX',
+  'W_QUIZ_REFS',
+  'W_QUIZ_JSON',
+  'W_QUIZ_QUESTION',
 ] as const;
 export type SvlfWarningCode = (typeof SVLF_WARNING_CODES)[number];
 
@@ -566,6 +584,7 @@ function htmlBlockStart(text: string, inParagraph: boolean): HtmlBlockEnd | null
 /** Mọi heading (ATX và setext, ngoài code fence) theo thứ tự, kèm slug. */
 export function listHeadings(body: string): LessonHeading[] {
   const lines = scanLines(body);
+  const quizLines = quizBlockLines(scanQuizBlocks(body));
   const slug = createSlugger();
   const out: LessonHeading[] = [];
   // Các dòng đoạn văn liền nhau ngay trước dòng hiện tại (cho heading setext).
@@ -573,7 +592,8 @@ export function listHeadings(body: string): LessonHeading[] {
   // Đang trong khối HTML: điều kiện kết thúc.
   let html: HtmlBlockEnd | null = null;
   for (const line of lines) {
-    if (line.kind !== 'text') {
+    // Dòng của khối `:::quiz` không phải văn bản Markdown (trình đọc thay bằng câu hỏi).
+    if (line.kind !== 'text' || quizLines.has(line.index)) {
       para = [];
       html = null;
       continue;
@@ -612,6 +632,13 @@ export function listHeadings(body: string): LessonHeading[] {
   return out;
 }
 
+/** Chỉ số các dòng thuộc khối `:::quiz`. */
+function quizBlockLines(blocks: readonly QuizBlock[]): Set<number> {
+  const out = new Set<number>();
+  for (const b of blocks) for (let i = b.start; i < b.end; i++) out.add(i);
+  return out;
+}
+
 /** Mục lục: heading cấp 2 (mục chính) và 3 (mục con), bỏ heading rỗng, tối đa 1000 mục. */
 export function computeToc(body: string): TocEntry[] {
   const out: TocEntry[] = [];
@@ -630,7 +657,16 @@ export function computeToc(body: string): TocEntry[] {
 
 /** Phút đọc ước tính: số chữ (kể cả trong code) / 200, làm tròn lên; thân bài rỗng = 0. */
 export function readingMinutes(body: string): number {
-  const text = body
+  // Khối `:::quiz` không tính (JSON của câu viết thẳng làm phồng số chữ).
+  const blocks = scanQuizBlocks(body);
+  const lines = blocks.length > 0 ? quizBlockLines(blocks) : null;
+  const prose = lines
+    ? body
+        .split('\n')
+        .filter((_, i) => !lines.has(i))
+        .join('\n')
+    : body;
+  const text = prose
     .replace(MD_IMAGE_OR_LINK_RE, '$1')
     .replace(/<\/?[A-Za-z][^<>]*>/g, ' ')
     .replace(/https?:\/\/\S+/g, ' ');
@@ -804,6 +840,52 @@ export function collectSvlfWarnings(body: string, options: SvlfWarningOptions = 
     }
     if (known && !known.has(ref.name)) warn('W_MISSING_ASSET', ref.index, { name: ref.name });
   }
+
+  out.push(...quizBlockWarnings(scanQuizBlocks(body), first));
+  return out;
+}
+
+/** Số lỗi tối đa báo cho một câu inline (câu hỏng nặng không làm ngập danh sách). */
+const MAX_QUESTION_ISSUES = 5;
+
+/** Cảnh báo của các khối `:::quiz` (cú pháp, số tham chiếu, JSON, schema câu hỏi SVQF). */
+function quizBlockWarnings(blocks: readonly QuizBlock[], first: number): SvlfIssue[] {
+  const out: SvlfIssue[] = [];
+  const push = (code: SvlfWarningCode, index: number, params?: IssueParams) => {
+    const issue: SvlfIssue = { code, path: 'body', line: first + index };
+    if (params) issue.params = params;
+    out.push(issue);
+  };
+  for (const block of blocks) {
+    if (block.kind === 'error') {
+      if (block.error === 'refs_limit')
+        push('W_QUIZ_REFS', block.start, { max: QUIZ_EMBED_MAX_REFS });
+      else {
+        // detail: tham chiếu / thuộc tính sai đúng như người soạn viết (để biết sửa chỗ nào).
+        const detail = block.detail?.trim();
+        push(
+          'W_QUIZ_SYNTAX',
+          block.start,
+          detail ? { reason: block.error, detail } : { reason: block.error },
+        );
+      }
+      continue;
+    }
+    if (block.kind !== 'inline') continue;
+    const res = parseInlineQuestion(block.json);
+    if (res.ok) continue;
+    if (res.kind === 'json') {
+      push('W_QUIZ_JSON', res.line === null ? block.start : block.jsonStart + res.line);
+      continue;
+    }
+    for (const iss of res.issues.slice(0, MAX_QUESTION_ISSUES)) {
+      push('W_QUIZ_QUESTION', iss.line === null ? block.start : block.jsonStart + iss.line, {
+        ...iss.params,
+        field: iss.path,
+        code: iss.code,
+      });
+    }
+  }
   return out;
 }
 
@@ -816,7 +898,7 @@ export const svlfFrontMatterSchema = z.object({
   format: z.literal(SVLF_FORMAT, { error: 'E_FORMAT' }),
   version: z.preprocess(
     (v) => (typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : v),
-    z.literal(SVLF_VERSION, { error: 'E_FORMAT' }),
+    z.literal(SVLF_SUPPORTED_VERSIONS, { error: 'E_FORMAT' }),
   ),
   title: z.preprocess(
     toStr,
@@ -852,7 +934,7 @@ export const svlfFrontMatterSchema = z.object({
 
 export interface SvlfFrontMatter {
   format: typeof SVLF_FORMAT;
-  version: typeof SVLF_VERSION;
+  version: SvlfVersion;
   title: string;
   summary: string | null;
   tags: string[];
@@ -975,6 +1057,18 @@ export function parseSvlf(
   }
 
   result.warnings.push(...collectSvlfWarnings(body, { ...options, firstLine }));
+  // `:::quiz` cần v2: tài liệu v1 vẫn hiện câu hỏi trong trình đọc mới, nhưng nhắc nâng version.
+  if (fm.success && fm.data.version < SVLF_QUIZ_VERSION) {
+    const firstBlock = scanQuizBlocks(body)[0];
+    if (firstBlock) {
+      result.warnings.push({
+        code: 'W_QUIZ_V1',
+        path: 'frontMatter.version',
+        line: yaml.lines.get('version') ?? firstLine + firstBlock.start,
+        params: { version: SVLF_QUIZ_VERSION },
+      });
+    }
+  }
   result.toc = computeToc(body);
   result.readingMinutes = readingMinutes(body);
   result.assetRefs = extractAssetRefs(body);
@@ -982,7 +1076,7 @@ export function parseSvlf(
     result.data = {
       frontMatter: {
         format: SVLF_FORMAT,
-        version: SVLF_VERSION,
+        version: fm.data.version,
         title: fm.data.title,
         summary: fm.data.summary ? fm.data.summary : null,
         tags: dedupe(fm.data.tags ?? []),
@@ -1073,13 +1167,18 @@ export function parseLessonInput(
 
 // ---- Xuất và chuyển sang payload lưu -------------------------------------------------------------
 
-/** SVLF v1 đầy đủ (front matter + thân bài), để tải về / sửa ngoài rồi dán lại. */
+/**
+ * SVLF đầy đủ (front matter + thân bài), để tải về / sửa ngoài rồi dán lại. Version: của tài liệu,
+ * nâng lên 2 nếu thân bài có khối `:::quiz` (để dán lại không bị W_QUIZ_V1).
+ */
 export function serializeSvlf(doc: SvlfDocument): string {
   const fm = doc.frontMatter;
+  const needs = scanQuizBlocks(doc.body).length > 0 ? SVLF_QUIZ_VERSION : SVLF_VERSION;
+  const version = Math.max(fm.version, needs);
   const out = [
     '---',
     `format: ${SVLF_FORMAT}`,
-    `version: ${SVLF_VERSION}`,
+    `version: ${version}`,
     `title: ${yamlScalar(fm.title)}`,
   ];
   if (fm.summary) out.push(`summary: ${yamlScalar(fm.summary)}`);

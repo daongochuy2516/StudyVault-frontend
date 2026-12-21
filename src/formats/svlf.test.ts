@@ -150,7 +150,8 @@ describe('parseSvlf: lỗi', () => {
     expect(parseSvlf(doc('format: studyvault.quiz\nversion: 1\ntitle: A')).errors).toMatchObject([
       { code: 'E_FORMAT', path: 'frontMatter.format', line: 2 },
     ]);
-    expect(parseSvlf(doc('format: studyvault.lesson\nversion: 2\ntitle: A')).errors).toMatchObject([
+    // v2 (:::quiz, P6-16) hợp lệ; version chưa có thì sai.
+    expect(parseSvlf(doc('format: studyvault.lesson\nversion: 3\ntitle: A')).errors).toMatchObject([
       { code: 'E_FORMAT', path: 'frontMatter.version', line: 3 },
     ]);
     expect(parseSvlf(doc('format: studyvault.lesson\ntitle: A')).errors).toMatchObject([
@@ -460,6 +461,8 @@ describe('readingMinutes', () => {
     expect(readingMinutes('')).toBe(0);
     expect(readingMinutes('## \n\n---')).toBe(0);
     expect(readingMinutes('một')).toBe(1);
+    const json = `{"type":"single","stem":"${'chữ '.repeat(600)}","options":["a","b"],"answer":0}`;
+    expect(readingMinutes(`một\n\n:::quiz\n${json}\n:::\n`)).toBe(1);
     expect(readingMinutes(Array(200).fill('chữ').join(' '))).toBe(1);
     expect(readingMinutes(Array(201).fill('chữ').join(' '))).toBe(2);
   });

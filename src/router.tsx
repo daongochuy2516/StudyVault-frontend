@@ -31,6 +31,8 @@ const AccountPage = lazy(() =>
 );
 const HelpPage = lazy(() => import('./features/help/HelpPage'));
 const MePage = lazy(() => import('./features/progress/MePage'));
+// Tìm kiếm toàn site (P6-10, 019_search): ai cũng vào được, kết quả theo quyền xem.
+const SearchPage = lazy(() => import('./features/search/SearchPage'));
 
 // Admin tải lười (chunk riêng): người học không phải tải code quản trị.
 const AdminLayout = lazy(() => import('./features/admin/AdminLayout'));
@@ -47,6 +49,7 @@ const AdminInvitesPage = lazy(() => import('./features/admin/people/AdminInvites
 const AdminSettingsPage = lazy(() => import('./features/admin/people/AdminSettingsPage'));
 const PromptsPage = lazy(() => import('./features/admin/prompts/PromptsPage'));
 const TrashPage = lazy(() => import('./features/admin/trash/TrashPage'));
+const AuditPage = lazy(() => import('./features/admin/audit/AuditPage'));
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageSkeleton variant="detail" />}>{children}</Suspense>;
@@ -128,6 +131,14 @@ export const routes: RouteObject[] = [
         element: (
           <Lazy>
             <HelpPage />
+          </Lazy>
+        ),
+      },
+      {
+        path: 'search',
+        element: (
+          <Lazy>
+            <SearchPage />
           </Lazy>
         ),
       },
@@ -261,6 +272,17 @@ export const routes: RouteObject[] = [
               <Lazy>
                 <TrashPage />
               </Lazy>
+            ),
+          },
+          {
+            // Nhật ký thao tác (017_audit): toàn bộ chỉ admin; biên tập viên xem ở tab của không gian.
+            path: 'audit',
+            element: (
+              <RequireRole need="admin">
+                <Lazy>
+                  <AuditPage />
+                </Lazy>
+              </RequireRole>
             ),
           },
         ],

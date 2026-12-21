@@ -236,7 +236,12 @@ export function textRects(range: Range): DOMRect[] {
     const to = node === range.endContainer ? range.endOffset : len;
     if (to <= from || !(node.nodeValue ?? '').slice(from, to).trim()) continue;
     // Không tô chữ trong vùng ẩn / nút (KaTeX MathML…): chỉ chữ người đọc thấy.
-    if (node.parentElement?.closest('.katex-mathml, [aria-hidden="true"], button, svg')) continue;
+    if (
+      node.parentElement?.closest(
+        '.katex-mathml, [aria-hidden="true"], [data-quiz-embed], button, svg',
+      )
+    )
+      continue;
     const part = doc.createRange();
     part.setStart(node, from);
     part.setEnd(node, to);

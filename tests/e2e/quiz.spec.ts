@@ -126,3 +126,38 @@ test('Ctrl K mở kho đáp án và tìm không dấu', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(search).toHaveValue('');
 });
+
+// showExplanationInExam mặc định tắt (quiz mẫu trong seed không đặt settings).
+test('thi thử: kho đáp án khoá khi đang thi; xem lại không có giải thích', async ({ page }) => {
+  await openSetup(page);
+  await pickMode(page, 'Thi thử');
+  await page.getByRole('button', { name: 'Bắt đầu' }).click();
+  await expect(page).toHaveURL(/view=play/);
+
+  // Đang thi dở: kho đáp án không lộ đáp án / giải thích.
+  await page.goto(`${QUIZ}?view=bank`);
+  await expect(page.getByRole('heading', { name: 'Đang thi thử dở' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page).toHaveURL(/view=play/);
+
+  const q = await currentQuestion(page);
+  await choose(page, q.correct);
+  await page.getByRole('main').getByRole('button', { name: 'Nộp bài' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Nộp bài' }).click();
+  await expect(page).toHaveURL(/view=result/);
+
+  await page.getByRole('button', { name: 'Xem lại đáp án' }).click();
+  await expect(page).toHaveURL(/view=review/);
+  await page.getByRole('button', { name: /^Tất cả/ }).click();
+  await expect(page.getByText('Bạn chọn').first()).toBeVisible();
+  await expect(page.getByTestId('quiz-explanations-hidden')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Giải thích' })).toHaveCount(0);
+  await expect(page.getByText('Đó là quan điểm')).toHaveCount(0);
+
+  // Đã nộp: kho đáp án mở lại, vẫn có giải thích.
+  await page.goto(`${QUIZ}?view=bank`);
+  await expect(page.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeVisible();
+  await expect(page.getByText('Đó là quan điểm', { exact: false })).toBeVisible();
+});
