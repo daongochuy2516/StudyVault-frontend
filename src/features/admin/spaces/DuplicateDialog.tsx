@@ -1,5 +1,11 @@
+import { Lock } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
-import { copySlug, useDuplicateItem, useDuplicateSpace } from '../../../api/duplicate';
+import {
+  copySlug,
+  isDuplicateDisabled,
+  useDuplicateItem,
+  useDuplicateSpace,
+} from '../../../api/duplicate';
 import { ApiError, errorMessage } from '../../../api/errors';
 import { useCopyFiles, type FailedFileCopy, type FileCopyPair } from '../../../api/files';
 import { useAdminSpaces, useSpaceRights } from '../../../api/spaces';
@@ -69,11 +75,17 @@ export function DuplicateDialog({ open, onClose, source, onDone }: DuplicateDial
   const dupItem = useDuplicateItem();
   const dupSpace = useDuplicateSpace();
   const copy = useCopyFiles();
-  // Không gian đích (chỉ khi nhân bản mục): những không gian người gọi sửa được. Chép sang không
-  // gian khác cần quyền quản lý không gian nguồn (022_lockdown); người cùng sửa chỉ chép tại chỗ.
+  // Không gian đích (chỉ khi nhân bản mục): những không gian người gọi sửa được. Nhân bản (tại chỗ
+  // hay sang không gian khác) cần can_duplicate_space của nguồn (025_fork_toggle, D-55): người quản
+  // lý, hoặc người cùng sửa khi không gian bật "Cho phép nhân bản". Postgres tự kiểm lại.
   const spaces = useAdminSpaces();
-  const rights = useSpaceRights(isItem ? source.spaceId : '');
-  const copyOutAllowed = isItem && rights.data?.canManage === true;
+  const sourceSpaceId = isItem ? source.spaceId : source.space.id;
+  const rights = useSpaceRights(sourceSpaceId);
+  const copyOutAllowed = isItem && rights.data?.canDuplicate === true;
+  // Biết chắc là không được (quyền đã tải, hoặc server vừa từ chối duplicate_disabled): báo ngay
+  // trong hộp thoại thay vì để người dùng điền rồi mới bị từ chối.
+  const [refused, setRefused] = useState(false);
+  const disabled = refused || rights.data?.canDuplicate === false;
 
   const [title, setTitle] = useState(() => copyTitle(orig.title, titleMax));
   const [slug, setSlug] = useState(() => copySlug(orig.slug, slugMax));
@@ -113,14 +125,11 @@ export function DuplicateDialog({ open, onClose, source, onDone }: DuplicateDial
       value: source.spaceId,
       label: spaces.isPending ? t('duplicate.targetLoading') : t('duplicate.targetThis'),
     });
-  const targetHint =
-    isItem && rights.data !== undefined && !copyOutAllowed
-      ? t('duplicate.targetManageOnly')
-      : spaces.isError
-        ? t('duplicate.targetLoadFailed', { message: errorMessage(spaces.error) })
-        : spaces.isPending
-          ? t('duplicate.targetLoading')
-          : t('duplicate.targetHint');
+  const targetHint = spaces.isError
+    ? t('duplicate.targetLoadFailed', { message: errorMessage(spaces.error) })
+    : spaces.isPending
+      ? t('duplicate.targetLoading')
+      : t('duplicate.targetHint');
 
   const finish = (d: DuplicateDone) => {
     if (d.kind === 'space') notify.success(t('duplicate.done.space', { title: trimmedTitle }));
@@ -149,7 +158,7 @@ export function DuplicateDialog({ open, onClose, source, onDone }: DuplicateDial
     e.preventDefault();
     setSubmitted(true);
     setConflict(null);
-    if (!trimmedTitle || slugIssue || pending) return;
+    if (!trimmedTitle || slugIssue || pending || disabled) return;
     try {
       let d: DuplicateDone;
       let pairs: FileCopyPair[];
@@ -183,6 +192,10 @@ export function DuplicateDialog({ open, onClose, source, onDone }: DuplicateDial
         );
       else if (err instanceof ApiError && err.code === 'too_large')
         notify.error(t('duplicate.error.tooLarge'));
+      else if (isDuplicateDisabled(err))
+        // Người quản lý vừa tắt công tắc (quyền đã cache): báo trong hộp thoại. Mutation tự hỏi lại
+        // quyền để nút nhân bản ở danh sách ẩn đi.
+        setRefused(true);
       else notify.error(errorMessage(err));
     }
   };
@@ -273,13 +286,22 @@ export function DuplicateDialog({ open, onClose, source, onDone }: DuplicateDial
           <Button variant="secondary" onClick={onClose} disabled={pending}>
             {t('admin.action.cancel')}
           </Button>
-          <Button type="submit" form={formId} loading={pending}>
+          <Button type="submit" form={formId} loading={pending} disabled={disabled}>
             {t('duplicate.submit')}
           </Button>
         </div>
       }
     >
       <form id={formId} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        {disabled && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-border bg-surface-2 p-3 text-sm text-text"
+          >
+            <Lock className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
+            {t('duplicate.disabled')}
+          </p>
+        )}
         {isItem && (
           <Field label={t('duplicate.target')} hint={targetHint}>
             {(c) => (

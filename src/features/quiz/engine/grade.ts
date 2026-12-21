@@ -38,7 +38,7 @@ export function isBlank(choice: Choice | null | undefined): boolean {
 }
 
 /** Id phương án đúng (single / true_false / multiple); short_text trả mảng rỗng. */
-export function correctOptionIds(question: QuizQuestion): string[] {
+export function correctOptionIds(question: Pick<QuizQuestion, 'type' | 'answer'>): string[] {
   if (question.type === 'short_text') return [];
   return asList(question.answer);
 }
@@ -59,7 +59,10 @@ export function normalizeShortText(text: string): string {
     .toLowerCase();
 }
 
-export function grade(question: QuizQuestion, choice: Choice | null | undefined): GradeResult {
+export function grade(
+  question: Pick<QuizQuestion, 'type' | 'answer'>,
+  choice: Choice | null | undefined,
+): GradeResult {
   if (isBlank(choice)) return 'blank';
   switch (question.type) {
     case 'single':

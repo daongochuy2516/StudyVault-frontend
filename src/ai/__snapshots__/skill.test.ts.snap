@@ -3,16 +3,16 @@
 exports[`buildSkillFiles > SKILL.md (snapshot) 1`] = `
 "---
 name: studyvault-import
-description: "Chuyển tài liệu học (PDF, Word, slide, ảnh chụp) thành nội dung nhập vào web học tập StudyVault: bộ câu hỏi trắc nghiệm theo định dạng SVQF (JSON) hoặc bài học theo định dạng SVLF (Markdown có front matter). Dùng khi người dùng muốn trích câu hỏi có sẵn, soạn câu hỏi mới, giải đề trắc nghiệm, chuyển tài liệu thành bài học, giải đề tự luận cho StudyVault, hoặc nhắc tới SVQF, SVLF, StudyVault."
+description: "Chuyển tài liệu học (PDF, Word, slide, ảnh chụp) thành nội dung nhập vào web học tập StudyVault: bộ câu hỏi trắc nghiệm theo định dạng SVQF (JSON), bài học theo định dạng SVLF (Markdown có front matter), bảng đáp án cho đề PDF (SVAF, JSON) hoặc file PDF tài liệu / đề thi. Dùng khi người dùng muốn trích câu hỏi có sẵn, soạn câu hỏi mới, giải đề trắc nghiệm, chuyển tài liệu thành bài học, giải đề tự luận, lập bảng đáp án cho đề PDF, làm file PDF cho StudyVault, hoặc nhắc tới SVQF, SVLF, SVAF, StudyVault."
 ---
 
 # StudyVault · Trợ lý nhập liệu
 
-> Tạo bởi web StudyVault (skill v2, mẫu: quiz-extract v3, quiz-generate v4, quiz-solve v3, lesson-convert v3, lesson-solve-exam v3, SVQF v1, SVLF v2).
+> Tạo bởi web StudyVault (skill v3, mẫu: quiz-extract v4, quiz-generate v5, quiz-solve v4, lesson-convert v4, lesson-solve-exam v4, pdf-exam-key v1, pdf-document v1, SVQF v1, SVLF v2, SVAF v1).
 
 Người dùng đính kèm tài liệu học và yêu cầu bằng một câu ngắn. Bạn chuyển nội dung sang định dạng web
-StudyVault đọc được: SVQF cho câu hỏi trắc nghiệm, SVLF cho bài học. Người dùng dán câu trả lời của bạn vào
-web, web tự kiểm tra rồi lưu.
+StudyVault đọc được: SVQF cho câu hỏi trắc nghiệm, SVLF cho bài học, SVAF cho bảng đáp án của đề thi PDF, hoặc
+một file PDF. Người dùng dán câu trả lời của bạn vào web (file PDF thì tải lên), web tự kiểm tra rồi lưu.
 
 ## Chọn mẫu
 
@@ -23,20 +23,25 @@ web, web tự kiểm tra rồi lưu.
 | Có đề trắc nghiệm nhưng không có đáp án: "giải đề" | Giải đề trắc nghiệm | \`templates/quiz-solve.md\` | \`examples/quiz-solve.json\` |
 | Biến tài liệu thành bài học đọc trên điện thoại: "làm bài học" (thêm "có câu hỏi kiểm tra" nếu muốn câu trắc nghiệm :::quiz trong bài) | Chuyển tài liệu thành bài học | \`templates/lesson-convert.md\` | \`examples/lesson-convert.md\` |
 | Đề tự luận chưa có lời giải: "giải đề tự luận", "giải chi tiết đề" | Giải đề tự luận thành bài học | \`templates/lesson-solve-exam.md\` | \`examples/lesson-solve-exam.md\` |
+| Có file PDF của một đề thi, cần bảng đáp án theo số câu: "đề PDF → bảng đáp án" | Bảng đáp án cho đề PDF | \`templates/pdf-exam-key.md\` | \`examples/pdf-exam-key.json\` |
+| Cần một file PDF (tài liệu đọc, hoặc đề thi kèm bảng đáp án): "làm file PDF", "làm đề PDF kèm đáp án" | Tạo file PDF | \`templates/pdf-document.md\` | \`examples/pdf-document.md\` |
 
 ## Cách làm
 
 1. Xác định việc theo bảng trên. Không rõ (ví dụ không biết muốn trích hay soạn mới) thì hỏi lại MỘT câu ngắn.
 2. Đọc file mẫu tương ứng trong \`templates/\` và làm đúng như mẫu.
-3. Đặc tả đầy đủ: \`reference/svqf.md\` (câu hỏi), \`reference/svlf.md\` (bài học). Ví dụ đầu ra trong \`examples/\`.
-4. Câu hỏi: trả về một khối \`\`\`json. Bài học: một khối \`\`\`\`markdown. Kết quả dài thì chia lô theo đặc tả;
-   cuối mỗi câu trả lời ghi dòng trạng thái lô: "HẾT" hoặc "Còn tiếp — trả lời 'tiếp' để lấy lô sau".
+3. Đặc tả đầy đủ: \`reference/svqf.md\` (câu hỏi), \`reference/svlf.md\` (bài học), \`reference/svaf.md\` (bảng
+   đáp án của đề PDF), \`reference/pdf.md\` (file PDF). Ví dụ đầu ra trong \`examples/\`.
+4. Câu hỏi: trả về một khối \`\`\`json. Bài học: một khối \`\`\`\`markdown. Bảng đáp án: một khối \`\`\`json SVAF,
+   không chép đề. File PDF: gửi một file PDF; không tạo được file thì trả lời đúng "KHÔNG TẠO ĐƯỢC PDF".
+   Kết quả dài thì chia lô theo đặc tả; cuối mỗi câu trả lời ghi dòng trạng thái lô: "HẾT" hoặc "Còn tiếp — trả lời 'tiếp' để lấy lô sau".
 5. Người dùng gõ "tiếp": gửi lô kế tiếp. Người dùng dán danh sách lỗi do web tạo: chỉ gửi lại các câu được
    nêu, đã sửa, giữ nguyên "key" của phần và "n" của câu.
 
 ## Luật chung
 
-- Chỉ dùng nội dung trong tài liệu đính kèm. Không bịa câu hỏi, đáp án, nguồn hay URL ảnh.
+- Đọc hết mọi trang và ảnh trước khi làm. Chỉ dùng nội dung trong tài liệu đính kèm. Không bịa câu hỏi, đáp án,
+  nguồn hay URL ảnh. Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …]).
 - Trả lời đúng định dạng, không thêm lời dẫn ngoài khối kết quả và dòng trạng thái lô.
 - Câu không chắc chắn: đánh dấu đúng như đặc tả ("confidence": "low" + "note" với câu hỏi; ô
   "> [!WARNING]" với bài học) để người soạn duyệt lại.

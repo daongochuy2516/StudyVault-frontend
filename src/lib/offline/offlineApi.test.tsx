@@ -5,11 +5,15 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SESSION_WAIT_MS,
+  clearMyReveals,
   isUnreachable,
   offlineIdentity,
   readOfflineAccess,
   readOfflineLibrary,
+  readQuizReveals,
+  saveReveal,
   setOfflineCacheForTesting,
+  setRevealCacheForTesting,
   useOfflineSignOutPurge,
 } from '../../api/offline';
 import { ApiError } from '../../api/errors';
@@ -17,12 +21,13 @@ import {
   OFFLINE_COPY_RECHECK_MS,
   getQuizWithOfflineCopy,
   readOfflineQuiz,
-  useQuiz,
+  useLearnerQuiz,
   type OfflineQuizContext,
 } from '../../api/quizzes';
 import { createFakeDb, type FakeResult } from '../../api/testing';
 import { offlineCopyCachedAt } from './copies';
 import { createQuizCache } from './quizCache';
+import { createRevealStore } from './revealStore';
 import { memoryStore } from './store';
 
 // Tầng src/api của bản lưu offline (P6-20): danh tính phiên, ghi / đọc / xoá quanh get_quiz.
@@ -67,6 +72,9 @@ const QUIZ = {
   },
   question_count: 1,
   updated_at: '2026-12-01T00:00:00Z',
+  answers_included: true,
+  assets: [],
+  paper: null,
   sections: [{ id: 's1', key: 'p1', title: 'Phần 1', description: null, sort_order: 0 }],
   questions: [
     {
@@ -269,7 +277,7 @@ describe('getQuizWithOfflineCopy', () => {
     await getQuizWithOfflineCopy(ITEM, CTX);
     await settle();
     server(OFFLINE);
-    await expect(getQuizWithOfflineCopy(ITEM, CTX, () => true)).rejects.toMatchObject({
+    await expect(getQuizWithOfflineCopy(ITEM, CTX, 'practice', () => true)).rejects.toMatchObject({
       code: 'network',
     });
   });
@@ -287,7 +295,7 @@ describe('getQuizWithOfflineCopy', () => {
     localStorage.setItem('sb-test-auth-token', JSON.stringify({ user: { id: ANON } }));
     const copy = await getQuizWithOfflineCopy(ITEM, CTX);
     expect(offlineCopyCachedAt(copy)).toEqual(expect.any(Number));
-    await expect(getQuizWithOfflineCopy(ITEM, CTX, () => true)).rejects.toMatchObject({
+    await expect(getQuizWithOfflineCopy(ITEM, CTX, 'practice', () => true)).rejects.toMatchObject({
       code: 'network',
     });
     expect(rpcCalls).toBe(1);
@@ -296,6 +304,65 @@ describe('getQuizWithOfflineCopy', () => {
     // Danh tính khác trên máy (phiên lưu là của người khác): không có bản lưu.
     localStorage.setItem('sb-test-auth-token', JSON.stringify({ user: { id: ACCOUNT } }));
     await expect(getQuizWithOfflineCopy(ITEM, CTX)).rejects.toMatchObject({ code: 'network' });
+  });
+
+  it('phiếu thi (questions) của quiz cho luyện tập không ghi đè bản practice; quiz chỉ thi thì lưu', async () => {
+    fake.uid = ANON;
+    server(OK);
+    await getQuizWithOfflineCopy(ITEM, CTX, 'practice');
+    await settle();
+    const sheet = {
+      ...QUIZ,
+      answers_included: false,
+      questions: QUIZ.questions.map((x) => ({ ...x, answer: null, explanation_md: null })),
+    };
+    // Hai query (dò settings + practice) cùng tải lại khi có mạng; bản questions về sau.
+    server(() => ({ data: sheet }));
+    await getQuizWithOfflineCopy(ITEM, CTX, 'questions');
+    await settle();
+    const copy = await readOfflineQuiz(ITEM);
+    expect(copy?.answers_included).toBe(true);
+    expect(copy?.questions[0]?.answer).toBe('a');
+
+    // Quiz thành chỉ thi: bản phiếu thi thay bản cũ (không còn đáp án trên máy).
+    server(() => ({ data: { ...sheet, settings: { ...QUIZ.settings, modes: ['exam'] } } }));
+    await getQuizWithOfflineCopy(ITEM, CTX, 'questions');
+    await settle();
+    const exam = await readOfflineQuiz(ITEM);
+    expect(exam?.answers_included).toBe(false);
+    expect(exam?.questions[0]?.answer).toBeNull();
+  });
+
+  it('quiz vừa thành chỉ thi (practice bị từ chối): xoá bản practice có đáp án, giữ phiếu thi', async () => {
+    const REFUSED = () => ({
+      error: { code: '42501', message: 'forbidden', details: 'mode_not_allowed:practice' },
+    });
+    fake.uid = ANON;
+    server(OK);
+    await getQuizWithOfflineCopy(ITEM, CTX, 'practice');
+    await settle();
+    expect(store.dump().quizzes).toEqual([`${ANON}:${ITEM}`]);
+    server(REFUSED);
+    await expect(getQuizWithOfflineCopy(ITEM, CTX, 'practice')).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    expect(store.dump().quizzes).toEqual([]);
+
+    // Bản phiếu thi (không đáp án) của quiz chỉ thi: lần dò practice cũ bị từ chối không xoá nó.
+    const sheet = {
+      ...QUIZ,
+      settings: { ...QUIZ.settings, modes: ['exam'] },
+      answers_included: false,
+      questions: QUIZ.questions.map((x) => ({ ...x, answer: null, explanation_md: null })),
+    };
+    server(() => ({ data: sheet }));
+    await getQuizWithOfflineCopy(ITEM, CTX, 'questions');
+    await settle();
+    server(REFUSED);
+    await expect(getQuizWithOfflineCopy(ITEM, CTX, 'practice')).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    expect((await readOfflineQuiz(ITEM))?.answers_included).toBe(false);
   });
 
   it('không lưu khi space_access không phải ok', async () => {
@@ -314,6 +381,35 @@ describe('getQuizWithOfflineCopy', () => {
     await store.put('quizzes', key!, { ...rec, quiz: { item_id: ITEM } });
     expect(await readOfflineQuiz(ITEM)).toBeNull();
     expect(store.dump().quizzes).toEqual([]);
+  });
+});
+
+describe('saveReveal / clearMyReveals', () => {
+  const REVEAL = {
+    quizId: ITEM,
+    sessionId: 's1',
+    reveal: true,
+    key: [{ q: 'q1', answer: 'a', explanation_md: 'Lời giải' }],
+    assets: [],
+  };
+  beforeEach(() => setRevealCacheForTesting(createRevealStore(store)));
+  afterEach(() => setRevealCacheForTesting(null));
+
+  it('đăng xuất giữa lúc chấm: không ghi đáp án của tài khoản vào ngăn guest', async () => {
+    fake.uid = ACCOUNT;
+    const started = offlineIdentity();
+    fake.uid = null;
+    await saveReveal(REVEAL, started);
+    expect(await readQuizReveals(ITEM)).toEqual([]);
+    expect(store.dump().reveals ?? []).toEqual([]);
+  });
+
+  it('cùng danh tính: ghi bình thường; clearMyReveals xoá bản của danh tính hiện tại', async () => {
+    fake.uid = null;
+    await saveReveal(REVEAL, offlineIdentity());
+    expect((await readQuizReveals(ITEM)).map((r) => r.sessionId)).toEqual(['s1']);
+    await clearMyReveals();
+    expect(await readQuizReveals(ITEM)).toEqual([]);
   });
 });
 
@@ -352,7 +448,9 @@ describe('useQuiz với bản lưu (review W11: bản lưu không được kẹt
     await seedCopy();
     server(OFFLINE);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { result } = renderHook(() => useQuiz(ITEM, CTX), { wrapper: wrapper(client) });
+    const { result } = renderHook(() => useLearnerQuiz(ITEM, 'practice', CTX), {
+      wrapper: wrapper(client),
+    });
     await waitFor(() => expect(result.current.data).toBeDefined());
     expect(offlineCopyCachedAt(result.current.data)).not.toBeNull();
     expect(result.current.isStale).toBe(true);
@@ -374,7 +472,9 @@ describe('useQuiz với bản lưu (review W11: bản lưu không được kẹt
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     server(OFFLINE);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { result } = renderHook(() => useQuiz(ITEM, CTX), { wrapper: wrapper(client) });
+    const { result } = renderHook(() => useLearnerQuiz(ITEM, 'practice', CTX), {
+      wrapper: wrapper(client),
+    });
     await vi.advanceTimersByTimeAsync(100);
     expect(offlineCopyCachedAt(result.current.data)).not.toBeNull();
 
@@ -410,6 +510,7 @@ describe('useOfflineSignOutPurge', () => {
         title: 'x',
         summary: null,
         isDraft: false,
+        mode: 'practice',
         quiz: QUIZ,
         quizUpdatedAt: QUIZ.updated_at,
         spaceAccess: ACCESS,
@@ -436,6 +537,7 @@ describe('useOfflineSignOutPurge', () => {
       title: 'x',
       summary: null,
       isDraft: false,
+      mode: 'practice',
       quiz: QUIZ,
       quizUpdatedAt: QUIZ.updated_at,
       spaceAccess: ACCESS,
@@ -459,6 +561,7 @@ describe('useOfflineSignOutPurge', () => {
       title: 'x',
       summary: null,
       isDraft: false,
+      mode: 'practice',
       quiz: QUIZ,
       quizUpdatedAt: QUIZ.updated_at,
       spaceAccess: ACCESS,

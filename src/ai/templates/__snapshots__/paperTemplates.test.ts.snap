@@ -1,0 +1,239 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`pdf-document > nội dung prompt: tài liệu đọc (snapshot: prompt đổi thì phải tăng version mẫu) 1`] = `
+{
+  "prompt": "Bạn là trợ lý soạn tài liệu cho web học tập StudyVault. Tôi đính kèm tài liệu học (PDF, Word, slide hoặc
+ảnh chụp).
+
+NHIỆM VỤ: Tạo MỘT file PDF tài liệu đọc từ tài liệu đính kèm: tiêu đề, các mục đánh số "1.", "1.1.", bảng, công thức, hình rõ ràng.
+- Ngôn ngữ: viết bằng tiếng Việt có dấu.
+- Cách viết: giữ sát tài liệu: giữ thứ tự và câu chữ, chỉ trình bày lại cho dễ đọc; không tóm tắt, không thêm ý.
+- Chỉ dùng nội dung trong tài liệu đính kèm (trừ phần giải thích thêm khi cách viết cho phép).
+
+ĐỊNH DẠNG ĐẦU RA: MỘT file PDF (web nhập file này thành mục PDF để đọc).
+- Nếu bạn không tạo được file (không có công cụ tạo hay gửi file), trả lời đúng một dòng "KHÔNG TẠO ĐƯỢC PDF" rồi
+  dừng; không gửi LaTeX, HTML hay văn bản thay thế.
+- Khổ A4 dọc, lề 2 cm, chữ 11–12 pt, có số trang; tài liệu dài hơn 10 trang thì có mục lục và bookmark.
+- Chữ thật chọn được (không phải ảnh chụp trang). Dùng phông có đủ dấu tiếng Việt (Noto Sans, Noto Serif, DejaVu;
+  LaTeX thì XeLaTeX hoặc LuaLaTeX với fontspec). Kiểm tra lại: không có ô vuông, không chữ mất dấu.
+- Công thức dựng thành ký hiệu toán; hình TikZ, đồ thị vẽ thành hình, không để mã nguồn.
+- File tối đa 50 MB. Tên file chữ thường không dấu, nối bằng "-", đuôi .pdf, ví dụ "on-tap-chuong-1.pdf".
+- Không bịa nội dung ngoài yêu cầu; không chèn dấu trích dẫn của giao diện chat.
+- Sau khi gửi file, ghi dòng "Đã tạo: <tên file> (<số trang> trang)".
+- Dòng cuối cùng ghi "HẾT".",
+  "version": 1,
+}
+`;
+
+exports[`pdf-document > nội dung prompt: đề thi (snapshot: prompt đổi thì phải tăng version mẫu) 1`] = `
+{
+  "prompt": "Bạn là trợ lý soạn tài liệu cho web học tập StudyVault. Tôi đính kèm tài liệu học (PDF, Word, slide hoặc
+ảnh chụp).
+
+NHIỆM VỤ: Soạn một đề thi trắc nghiệm từ tài liệu đính kèm, xuất thành MỘT file PDF đề thi (không có đáp án), rồi gửi bảng đáp án SVAF của đề đó.
+- Ngôn ngữ: viết bằng tiếng Việt có dấu.
+- Cách viết: giữ sát tài liệu: giữ thứ tự và câu chữ, chỉ trình bày lại cho dễ đọc; không tóm tắt, không thêm ý.
+- Chỉ dùng nội dung trong tài liệu đính kèm (trừ phần giải thích thêm khi cách viết cho phép).
+
+ĐỊNH DẠNG ĐẦU RA: MỘT file PDF (web nhập file này thành mục PDF để đọc).
+- Nếu bạn không tạo được file (không có công cụ tạo hay gửi file), trả lời đúng một dòng "KHÔNG TẠO ĐƯỢC PDF" rồi
+  dừng; không gửi LaTeX, HTML hay văn bản thay thế.
+- Khổ A4 dọc, lề 2 cm, chữ 11–12 pt, có số trang; tài liệu dài hơn 10 trang thì có mục lục và bookmark.
+- Chữ thật chọn được (không phải ảnh chụp trang). Dùng phông có đủ dấu tiếng Việt (Noto Sans, Noto Serif, DejaVu;
+  LaTeX thì XeLaTeX hoặc LuaLaTeX với fontspec). Kiểm tra lại: không có ô vuông, không chữ mất dấu.
+- Công thức dựng thành ký hiệu toán; hình TikZ, đồ thị vẽ thành hình, không để mã nguồn.
+- File tối đa 50 MB. Tên file chữ thường không dấu, nối bằng "-", đuôi .pdf, ví dụ "on-tap-chuong-1.pdf".
+- Không bịa nội dung ngoài yêu cầu; không chèn dấu trích dẫn của giao diện chat.
+- Sau khi gửi file, ghi dòng "Đã tạo: <tên file> (<số trang> trang)".
+- Đề thi: 20 câu trắc nghiệm, đánh số "Câu 1.", "Câu 2."…, phương án "A.", "B.", "C.", "D.". KHÔNG có
+  đáp án hay lời giải ở bất kỳ đâu trong file PDF.
+- Sau dòng "Đã tạo: …", gửi bảng đáp án của đề theo đặc tả SVAF dưới đây: "pages" là số trang của file vừa tạo,
+  "page" của mỗi câu là trang thật trong file, không có "answerPages". Lời giải viết theo "Cách viết" ở trên.
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Answer-key Format (SVAF) v1, là JSON, đặt trong một khối \`\`\`json.
+CHỈ có bảng đáp án theo số câu: web hiện nguyên file PDF của đề và phiếu trả lời theo số câu, nên KHÔNG chép đề
+hay nội dung phương án.
+
+{
+  "format": "studyvault.answerkey",
+  "version": 1,
+  "title": "<tên đề>",
+  "language": "vi",
+  "examCode": "<mã đề, nếu đề có>",
+  "pages": <tổng số trang của file PDF>,
+  "answerPages": [<trang của file PDF chứa bảng đáp án hoặc lời giải>],
+  "sections": [
+    {
+      "key": "<mã phần, chữ thường không dấu, ví dụ p1>",
+      "title": "<tên phần như trên đề>",
+      "description": "<mô tả phần>",
+      "type": "single" | "multiple" | "true_false" | "short_text",
+      "options": <số phương án mặc định của phần>,
+      "count": <số câu của phần theo đề; mỗi ý a), b)… của câu đúng / sai tính là một câu>,
+      "questions": [
+        {
+          "n": <số câu in trên đề>,
+          "label": "<nhãn in trên đề nếu khác n, ví dụ 1a>",
+          "type": "single" | "multiple" | "true_false" | "short_text",
+          "options": <số phương án, chỉ ghi khi khác phần>,
+          "answer": "B" | ["A", "C"] | true | ["đáp án chấp nhận"],
+          "page": <trang của file PDF chứa câu>,
+          "explanation": "<lời giải, Markdown>",
+          "confidence": "low",
+          "note": "<ghi chú cho người soạn>"
+        }
+      ]
+    }
+  ]
+}
+
+QUY TẮC:
+- Bắt buộc: "format", "version", "sections"; mỗi phần có "title" và ít nhất một câu; mỗi câu có "n" và "answer".
+- "n": số câu IN TRÊN ĐỀ, số nguyên từ 1, không trùng trong một phần. Đề chia phần mà số câu bắt đầu lại từ 1 thì
+  mỗi phần là một "section" riêng ("key" lần lượt "p1", "p2"…, tối đa 32 ký tự a-z, 0-9, "-", "_").
+- Câu đúng / sai có các ý a), b), c), d): mỗi ý là một câu "true_false" riêng, "n" liên tiếp trong phần, "label"
+  là "1a", "1b"… "label" tối đa 16 ký tự (chữ, số, . ( ) / -), chỉ ghi khi khác "n".
+- "count" bằng số câu phải có trong "questions" của phần: đề in 4 câu đúng / sai, mỗi câu 4 ý, thì "count" là 16.
+- "type" và "options" của câu lấy theo phần; phần không ghi thì "single" và 4 phương án. Chỉ ghi ở câu khi khác
+  phần. "options" là SỐ phương án (2–10), không chép nội dung phương án.
+- "single": "answer" là MỘT chữ cái in hoa (A, B, C… ứng với phương án thứ 1, 2, 3…), kể cả khi đề in a, b, c.
+  "multiple": mảng chữ cái, không trùng. "true_false": true hoặc false. "short_text": mảng mọi cách viết đúng được
+  chấp nhận: số thập phân ghi cả "0,5" và "0.5"; phân số và số thập phân nếu cả hai đều đúng; không ghi đơn vị trừ
+  khi đề yêu cầu.
+- "page": số thứ tự trang trong FILE PDF (trang đầu tiên của file là 1), không phải số in ở chân trang. "pages":
+  tổng số trang của file. "answerPages": các trang của file có bảng đáp án hoặc lời giải (người soạn sẽ bỏ các
+  trang đó trước khi giao đề); không có thì bỏ trường này.
+- File có nhiều mã đề: hỏi lại người dùng muốn mã đề nào trước khi làm; mỗi lần chỉ một mã đề ("examCode", tối đa
+  32 ký tự).
+- Chỉ ghi "confidence": "low" cho câu bạn KHÔNG chắc (đáp án phải tự giải mà không chắc, chữ mờ, bảng đáp án có vẻ
+  sai), kèm "note" giải thích. Câu chắc chắn thì bỏ trường này.
+
+CÔNG THỨC, ẢNH TRONG LỜI GIẢI:
+- Công thức viết LaTeX trong $...$ (trong dòng) hoặc $$...$$ (công thức riêng).
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Trong chuỗi JSON mỗi dấu \\ viết thành \\\\: "$\\\\frac{1}{2}$", "$\\\\sqrt{3}$", "$a \\\\cdot b$". Viết một dấu \\ là sai
+  ("\\f" thành ký tự điều khiển). Xuống dòng trong chuỗi viết \\n. Ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$.
+- Ảnh: ![Hình: mô tả ngắn](asset:<tên>) đặt đúng chỗ trong "explanation".
+  Tên: "<key>-c<n>-giai.png" (thêm "-2", "-3"… nếu nhiều hình). <key> là "key" của phần, <n> là "n"
+  của câu; tên chỉ gồm a-z, 0-9, ".", "-", "_", tối đa 120 ký tự. Tên và mô tả ảnh không được để lộ đáp án.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
+
+QUY TẮC KHÁC:
+- Độ dài tối đa: "title" 200 ký tự, "title" của phần 200, "description" 2000, "explanation" 10000,
+  "note" 2000. "short_text": tối đa 20 đáp án chấp nhận, mỗi đáp án 200 ký tự.
+- Cả lần nhập (mọi lô cộng lại): tối đa 50 phần và 2000 câu.
+- Bỏ các trường tuỳ chọn không có thông tin. Không thêm trường lạ.
+- JSON phải hợp lệ: dùng nháy kép, escape dấu " bên trong chuỗi thành \\", không có dấu phẩy thừa.
+- Nếu đề dài hơn 200 câu: chia nhiều lô, mỗi lô tối đa 200 câu. Mỗi lô là một khối \`\`\`json
+  đầy đủ (có "format", "version", "sections"), chép y nguyên "title", "examCode" và "key", "title" của phần như ở
+  lô đầu tiên. Hết một lô thì dừng và ghi: "Còn tiếp — trả lời 'tiếp' để lấy lô sau". Lô cuối ghi: "HẾT".
+- Ngay sau khối \`\`\`json, nếu có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào, câu mấy, trang mấy>".
+- Ngoài file PDF, dòng "Đã tạo: …", khối \`\`\`json, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.
+- Dòng cuối cùng ghi "HẾT".",
+  "version": 1,
+}
+`;
+
+exports[`pdf-exam-key > nội dung prompt mặc định (snapshot: prompt đổi thì phải tăng version mẫu) 1`] = `
+{
+  "prompt": "Bạn là trợ lý nhập liệu cho web học tập StudyVault. Tôi đính kèm file PDF của một đề thi (có thể kèm
+bảng đáp án riêng, ví dụ ảnh chụp).
+
+NHIỆM VỤ: Lập bảng đáp án SVAF cho đề này. Web hiện nguyên file PDF làm đề và phiếu trả lời theo số câu, nên
+KHÔNG chép đề hay nội dung phương án.
+- Đọc hết mọi trang trước khi làm. Đếm đủ mọi câu theo đúng các phần in trên đề (Phần I, Phần II…); "count" của
+  mỗi phần là số câu đề in cho phần đó, mỗi ý a), b)… của câu đúng / sai tính là một câu.
+- Đáp án: lấy đúng đáp án có trong file (bảng đáp án cuối đề, trang lời giải) hoặc trong bảng đáp án đính kèm riêng (ví dụ ảnh chụp), kể cả khi bạn nghĩ đáp án đó sai (khi đó ghi "confidence": "low" và "note" nêu lý do). Câu không có đáp án: tự giải cẩn thận, ghi "confidence": "low" và "note": "Đáp án do AI giải".
+- Lời giải: không cần; bỏ trường "explanation".
+- Ghi "page" cho mọi câu (trang của file PDF chứa câu đó) và "pages" là tổng số trang của file. Trang có bảng đáp
+  án hoặc lời giải ghi vào "answerPages".
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Answer-key Format (SVAF) v1, là JSON, đặt trong một khối \`\`\`json.
+CHỈ có bảng đáp án theo số câu: web hiện nguyên file PDF của đề và phiếu trả lời theo số câu, nên KHÔNG chép đề
+hay nội dung phương án.
+
+{
+  "format": "studyvault.answerkey",
+  "version": 1,
+  "title": "<tên đề>",
+  "language": "vi",
+  "examCode": "<mã đề, nếu đề có>",
+  "pages": <tổng số trang của file PDF>,
+  "answerPages": [<trang của file PDF chứa bảng đáp án hoặc lời giải>],
+  "sections": [
+    {
+      "key": "<mã phần, chữ thường không dấu, ví dụ p1>",
+      "title": "<tên phần như trên đề>",
+      "description": "<mô tả phần>",
+      "type": "single" | "multiple" | "true_false" | "short_text",
+      "options": <số phương án mặc định của phần>,
+      "count": <số câu của phần theo đề; mỗi ý a), b)… của câu đúng / sai tính là một câu>,
+      "questions": [
+        {
+          "n": <số câu in trên đề>,
+          "label": "<nhãn in trên đề nếu khác n, ví dụ 1a>",
+          "type": "single" | "multiple" | "true_false" | "short_text",
+          "options": <số phương án, chỉ ghi khi khác phần>,
+          "answer": "B" | ["A", "C"] | true | ["đáp án chấp nhận"],
+          "page": <trang của file PDF chứa câu>,
+          "explanation": "<lời giải, Markdown>",
+          "confidence": "low",
+          "note": "<ghi chú cho người soạn>"
+        }
+      ]
+    }
+  ]
+}
+
+QUY TẮC:
+- Bắt buộc: "format", "version", "sections"; mỗi phần có "title" và ít nhất một câu; mỗi câu có "n" và "answer".
+- "n": số câu IN TRÊN ĐỀ, số nguyên từ 1, không trùng trong một phần. Đề chia phần mà số câu bắt đầu lại từ 1 thì
+  mỗi phần là một "section" riêng ("key" lần lượt "p1", "p2"…, tối đa 32 ký tự a-z, 0-9, "-", "_").
+- Câu đúng / sai có các ý a), b), c), d): mỗi ý là một câu "true_false" riêng, "n" liên tiếp trong phần, "label"
+  là "1a", "1b"… "label" tối đa 16 ký tự (chữ, số, . ( ) / -), chỉ ghi khi khác "n".
+- "count" bằng số câu phải có trong "questions" của phần: đề in 4 câu đúng / sai, mỗi câu 4 ý, thì "count" là 16.
+- "type" và "options" của câu lấy theo phần; phần không ghi thì "single" và 4 phương án. Chỉ ghi ở câu khi khác
+  phần. "options" là SỐ phương án (2–10), không chép nội dung phương án.
+- "single": "answer" là MỘT chữ cái in hoa (A, B, C… ứng với phương án thứ 1, 2, 3…), kể cả khi đề in a, b, c.
+  "multiple": mảng chữ cái, không trùng. "true_false": true hoặc false. "short_text": mảng mọi cách viết đúng được
+  chấp nhận: số thập phân ghi cả "0,5" và "0.5"; phân số và số thập phân nếu cả hai đều đúng; không ghi đơn vị trừ
+  khi đề yêu cầu.
+- "page": số thứ tự trang trong FILE PDF (trang đầu tiên của file là 1), không phải số in ở chân trang. "pages":
+  tổng số trang của file. "answerPages": các trang của file có bảng đáp án hoặc lời giải (người soạn sẽ bỏ các
+  trang đó trước khi giao đề); không có thì bỏ trường này.
+- File có nhiều mã đề: hỏi lại người dùng muốn mã đề nào trước khi làm; mỗi lần chỉ một mã đề ("examCode", tối đa
+  32 ký tự).
+- Chỉ ghi "confidence": "low" cho câu bạn KHÔNG chắc (đáp án phải tự giải mà không chắc, chữ mờ, bảng đáp án có vẻ
+  sai), kèm "note" giải thích. Câu chắc chắn thì bỏ trường này.
+
+CÔNG THỨC, ẢNH TRONG LỜI GIẢI:
+- Công thức viết LaTeX trong $...$ (trong dòng) hoặc $$...$$ (công thức riêng).
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Trong chuỗi JSON mỗi dấu \\ viết thành \\\\: "$\\\\frac{1}{2}$", "$\\\\sqrt{3}$", "$a \\\\cdot b$". Viết một dấu \\ là sai
+  ("\\f" thành ký tự điều khiển). Xuống dòng trong chuỗi viết \\n. Ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$.
+- Ảnh: ![Hình: mô tả ngắn](asset:<tên>) đặt đúng chỗ trong "explanation".
+  Tên: "<key>-c<n>-giai.png" (thêm "-2", "-3"… nếu nhiều hình). <key> là "key" của phần, <n> là "n"
+  của câu; tên chỉ gồm a-z, 0-9, ".", "-", "_", tối đa 120 ký tự. Tên và mô tả ảnh không được để lộ đáp án.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
+
+QUY TẮC KHÁC:
+- Độ dài tối đa: "title" 200 ký tự, "title" của phần 200, "description" 2000, "explanation" 10000,
+  "note" 2000. "short_text": tối đa 20 đáp án chấp nhận, mỗi đáp án 200 ký tự.
+- Cả lần nhập (mọi lô cộng lại): tối đa 50 phần và 2000 câu.
+- Bỏ các trường tuỳ chọn không có thông tin. Không thêm trường lạ.
+- JSON phải hợp lệ: dùng nháy kép, escape dấu " bên trong chuỗi thành \\", không có dấu phẩy thừa.
+- Nếu đề dài hơn 200 câu: chia nhiều lô, mỗi lô tối đa 200 câu. Mỗi lô là một khối \`\`\`json
+  đầy đủ (có "format", "version", "sections"), chép y nguyên "title", "examCode" và "key", "title" của phần như ở
+  lô đầu tiên. Hết một lô thì dừng và ghi: "Còn tiếp — trả lời 'tiếp' để lấy lô sau". Lô cuối ghi: "HẾT".
+- Ngay sau khối \`\`\`json, nếu có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào, câu mấy, trang mấy>".
+- Ngoài khối \`\`\`json, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.
+
+Trước khi trả lời, tự kiểm tra: số câu của mỗi phần bằng số câu in trên đề; mọi chữ cái đáp án nằm trong số
+phương án của câu; không chép đề hay phương án.",
+  "version": 1,
+}
+`;

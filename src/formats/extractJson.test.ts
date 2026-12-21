@@ -10,7 +10,12 @@ describe('normalizeText', () => {
 
 describe('extractJson', () => {
   it('JSON thuần', () => {
-    expect(extractJson('{"a": 1}')).toEqual({ text: '{"a": 1}', batches: [{ a: 1 }], errors: [] });
+    expect(extractJson('{"a": 1}')).toEqual({
+      text: '{"a": 1}',
+      batches: [{ a: 1 }],
+      errors: [],
+      repairs: [],
+    });
   });
 
   it('lấy mọi khối ```json, mỗi khối một lô, bỏ khối ngôn ngữ khác', () => {

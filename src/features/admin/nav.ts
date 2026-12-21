@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bot,
   FolderKanban,
   History,
   LayoutDashboard,
@@ -68,6 +69,7 @@ export const ADMIN_NAV: readonly AdminNavEntry[] = [
     icon: ScrollText,
     need: 'admin',
   },
+  { id: 'agent', to: '/admin/agent', labelKey: 'onboarding.nav', icon: Bot, need: 'editor' },
   { id: 'trash', to: '/admin/trash', labelKey: 'trash.nav', icon: Trash2, need: 'editor' },
   { id: 'audit', to: '/admin/audit', labelKey: 'audit.nav', icon: History, need: 'admin' },
   { id: 'status', to: '/admin/status', labelKey: 'ops.nav', icon: Activity, need: 'admin' },

@@ -168,6 +168,11 @@ export interface SpaceRights {
   canEdit: boolean;
   /** Quản lý: mức truy cập, mật khẩu, xuất bản, thành viên, xoá (can_manage_space). */
   canManage: boolean;
+  /**
+   * Nhân bản mục / cả không gian (can_duplicate_space, 025_fork_toggle, D-55): người quản lý, hoặc
+   * người sửa được khi không gian bật "Cho phép nhân bản". Chỉ để ẩn / hiện nút; Postgres tự kiểm.
+   */
+  canDuplicate: boolean;
 }
 
 /** Quyền của người đang xem trên một không gian, hỏi thẳng Postgres (giao diện chỉ phản ánh). */
@@ -179,12 +184,37 @@ export async function getSpaceRights(id: string): Promise<SpaceRights> {
   ]);
   if (edit.error) throw fromPostgrest(edit.error);
   const canEdit = edit.data === true;
+  let canManage: boolean;
   if (manage.error) {
     // Postgres chưa có 011 (PGRST202: không có hàm): khi đó chỉ admin sửa được, sửa = quản lý.
-    if (manage.error.code === 'PGRST202') return { canEdit, canManage: canEdit };
-    throw fromPostgrest(manage.error);
-  }
-  return { canEdit, canManage: canEdit && manage.data === true };
+    if (manage.error.code !== 'PGRST202') throw fromPostgrest(manage.error);
+    canManage = canEdit;
+  } else canManage = canEdit && manage.data === true;
+  // Chỉ hỏi can_duplicate_space khi kết quả chưa rõ: không sửa được thì không nhân bản được, người
+  // quản lý luôn nhân bản được (can_duplicate_from). Hàm chỉ cấp cho `authenticated`, khách chưa
+  // đăng nhập (anon, vd. trang bài học có nhúng quiz) gọi sẽ bị 42501.
+  if (!canEdit || canManage) return { canEdit, canManage, canDuplicate: canManage };
+  const duplicate = await client.rpc('can_duplicate_space', { p_space_id: id });
+  let canDuplicate: boolean;
+  if (duplicate.error) {
+    // Postgres chưa có 025 (PGRST202): luật 022 = chỉ người quản lý nhân bản được.
+    if (duplicate.error.code !== 'PGRST202') throw fromPostgrest(duplicate.error);
+    canDuplicate = false;
+  } else canDuplicate = duplicate.data === true;
+  return { canEdit, canManage, canDuplicate };
+}
+
+/**
+ * Công tắc "Cho phép nhân bản" của không gian (cột `allow_duplicate`, 025). Đọc thẳng dòng vì
+ * database.types.ts chỉ có cột này sau gen:types; thiếu cột (Postgres chưa có 025) = tắt.
+ */
+export function spaceAllowsDuplicate(space: object): boolean {
+  return (space as { allow_duplicate?: unknown }).allow_duplicate === true;
+}
+
+/** Dòng không gian có cột `allow_duplicate` chưa (Postgres đã chạy 025). */
+export function hasDuplicateToggle(space: object): boolean {
+  return typeof (space as { allow_duplicate?: unknown }).allow_duplicate === 'boolean';
 }
 
 export function useSpaceRights(id: string) {
@@ -226,8 +256,20 @@ export async function createSpace(input: SpaceInsert): Promise<Space> {
   return data;
 }
 
-export async function updateSpace(id: string, patch: SpaceUpdate): Promise<Space> {
-  const { data, error } = await db().from('spaces').update(patch).eq('id', id).select('*').single();
+/**
+ * Bản vá không gian. `allow_duplicate` (025) chưa có trong database.types.ts tới khi gen:types: khai
+ * báo thêm ở đây; chỉ người quản lý đổi được (check_space_row → forbidden_field).
+ */
+export type SpacePatch = SpaceUpdate & { allow_duplicate?: boolean };
+
+export async function updateSpace(id: string, patch: SpacePatch): Promise<Space> {
+  // Ép kiểu: supabase-js chặn khoá thừa so với kiểu sinh tự động (allow_duplicate trước gen:types).
+  const { data, error } = await db()
+    .from('spaces')
+    .update(patch as SpaceUpdate)
+    .eq('id', id)
+    .select('*')
+    .single();
   if (error) throw fromPostgrest(error);
   return data;
 }
@@ -266,7 +308,7 @@ export function useSpaceMutations() {
   return {
     create: useMutation({ mutationFn: createSpace, onSuccess: (s) => invalidate(s.id) }),
     update: useMutation({
-      mutationFn: ({ id, patch }: { id: string; patch: SpaceUpdate }) => updateSpace(id, patch),
+      mutationFn: ({ id, patch }: { id: string; patch: SpacePatch }) => updateSpace(id, patch),
       onSuccess: (s) => invalidate(s.id),
     }),
     /** Chuyển không gian vào thùng rác (015_trash, người quản lý). Trả purge_at. */

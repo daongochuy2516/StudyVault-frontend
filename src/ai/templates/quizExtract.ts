@@ -80,6 +80,8 @@ NHIỆM VỤ: Chép lại TOÀN BỘ câu hỏi trong tài liệu sang định d
 - Đáp án: {{answerSourceText}}
 - Giải thích: {{explanationText}}
 - Ghi "source" là trang chứa câu hỏi nếu tài liệu có số trang.
+- Hình trong đề: chép đúng hình gốc thành ảnh "asset:" (kèm danh sách ảnh cần tải lên); chỉ vẽ lại bằng bảng /
+  Mermaid khi chép lại được chính xác hoàn toàn.
 
 {{SPEC_SVQF}}
 
@@ -142,12 +144,12 @@ function vars(opts?: Record<string, unknown>): Record<string, OptionValue> {
 
 export const quizExtract: PromptTemplate = {
   id: 'quiz-extract',
-  version: 3,
+  version: 4,
   output: 'svqf',
   outputVersion: SVQF_VERSION,
   title: 'Trích câu hỏi có sẵn',
   description:
-    'Tài liệu đã có câu hỏi trắc nghiệm (đề cương, ngân hàng câu hỏi), có hoặc không có đáp án. Claude chép trung thành, không sáng tác.',
+    'Tài liệu đã có câu hỏi trắc nghiệm (đề cương, ngân hàng câu hỏi), có hoặc không có đáp án. AI chép trung thành, không sáng tác.',
   attachHint: 'Đính kèm file PDF, Word hoặc ảnh chụp chứa câu hỏi.',
   options,
   body: BODY,

@@ -1,6 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { extractJson, parseSvqf } from '../formats';
+import { extractJson, parseAnswerKey, parseSvqf } from '../formats';
 import { parseSvlf } from '../formats/svlf';
 import {
   SKILL_DESCRIPTION,
@@ -8,8 +8,9 @@ import {
   buildSkillFiles,
   buildSkillZip,
   exampleBody,
+  exampleExt,
 } from './skill';
-import { ALL_TEMPLATES, getTemplate } from './templates';
+import { ALL_TEMPLATES, PDF_FALLBACK_LINE, getTemplate } from './templates';
 import { QUIZ_ON } from './templates/lessonConvert';
 
 const files = buildSkillFiles();
@@ -20,11 +21,13 @@ describe('buildSkillFiles', () => {
     expect(paths).toEqual(
       [
         'studyvault-import/SKILL.md',
+        'studyvault-import/reference/pdf.md',
+        'studyvault-import/reference/svaf.md',
         'studyvault-import/reference/svlf.md',
         'studyvault-import/reference/svqf.md',
         ...ALL_TEMPLATES.flatMap((t) => [
           `studyvault-import/templates/${t.id}.md`,
-          `studyvault-import/examples/${t.id}.${t.output === 'svqf' ? 'json' : 'md'}`,
+          `studyvault-import/examples/${t.id}.${exampleExt(t)}`,
         ]),
       ].sort(),
     );
@@ -63,13 +66,27 @@ describe('buildSkillFiles', () => {
   });
 
   it('ví dụ đầu ra qua parser không lỗi; quiz-generate có câu short_text không cảnh báo', () => {
+    expect(ALL_TEMPLATES.map((t) => `${t.output}:${exampleExt(t)}`)).toEqual(
+      expect.arrayContaining(['svqf:json', 'svlf:md', 'svaf:json', 'pdf:md']),
+    );
     for (const t of ALL_TEMPLATES) {
-      const body =
-        files[`studyvault-import/examples/${t.id}.${t.output === 'svqf' ? 'json' : 'md'}`]!;
+      const body = files[`studyvault-import/examples/${t.id}.${exampleExt(t)}`]!;
       expect(body).toBe(exampleBody(t));
+      // Ví dụ PDF không parse (kiểm riêng bên dưới).
+      if (t.output === 'pdf') continue;
       const errors =
-        t.output === 'svqf' ? parseSvqf([JSON.parse(body)]).errors : parseSvlf(body).errors;
+        t.output === 'svqf'
+          ? parseSvqf([JSON.parse(body)]).errors
+          : t.output === 'svaf'
+            ? parseAnswerKey([JSON.parse(body)]).errors
+            : parseSvlf(body).errors;
       expect(errors).toEqual([]);
+    }
+    for (const t of ALL_TEMPLATES.filter((x) => x.output === 'pdf')) {
+      // Ví dụ PDF: dòng báo đã tạo file, không phải dòng "không tạo được".
+      const body = files[`studyvault-import/examples/${t.id}.md`]!;
+      expect(body).toContain('Đã tạo: ');
+      expect(body).not.toContain(PDF_FALLBACK_LINE);
     }
     const gen = files['studyvault-import/examples/quiz-generate.json']!;
     const r = parseSvqf(extractJson(`\`\`\`json\n${gen}\`\`\``).batches);
@@ -99,7 +116,9 @@ describe('buildSkillFiles', () => {
     ]);
     expect(withOv['studyvault-import/templates/quiz-solve.md']).toContain('GIẢI KỸ\n');
     expect(withOv['studyvault-import/templates/quiz-solve.md']).toContain('do admin sửa trong web');
-    expect(withOv['studyvault-import/SKILL.md']).toContain('quiz-solve v3 (đã sửa trong web)');
+    expect(withOv['studyvault-import/SKILL.md']).toContain(
+      `quiz-solve v${t.version} (đã sửa trong web)`,
+    );
     expect(withOv['studyvault-import/templates/quiz-extract.md']).toBe(
       files['studyvault-import/templates/quiz-extract.md'],
     );

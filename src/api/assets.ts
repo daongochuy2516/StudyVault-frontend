@@ -4,7 +4,13 @@ import { z } from 'zod';
 import { ASSET_NAME_RE, SVLF_LIMITS } from '../formats/svlf';
 import { contentPath, normalizeMime, sha256Hex, withType } from './content';
 import { ApiError, fromPostgrest, isAmbiguousError } from './errors';
-import { deleteFilesQuietly, safeFileName, uploadFile, useSignedUrls } from './files';
+import {
+  deleteFilesQuietly,
+  safeFileName,
+  uploadFile,
+  useSignedUrls,
+  type ExamSignContext,
+} from './files';
 import { queryKeys } from './keys';
 import { callRpc, untypedDb } from './untyped';
 
@@ -138,21 +144,33 @@ export function findAssetBySha256(
   return assets?.find((a) => a.sha256 === sha256);
 }
 
+export interface AssetUrlOptions {
+  /** Chỉ ký các tên này (vd. extractAssetRefs(body) trong trình soạn); bỏ trống = ký hết danh sách. */
+  names?: readonly string[];
+  /** Ký kèm phiên thi đã nộp: ảnh lời giải được mở của quiz kín (024, D-52; khách cần `secret`). */
+  exam?: ExamSignContext | null;
+}
+
 /**
  * URL đã ký cho các asset (tối đa 200 đường dẫn mỗi lần gọi, tự chia lô), dạng mà
- * <MarkdownAssetsProvider resolve pending> cần. `names`: chỉ ký các tên này (vd.
- * extractAssetRefs(body) trong trình soạn); bỏ trống = ký hết danh sách.
+ * <MarkdownAssetsProvider resolve pending> cần. `assets`: dòng `assets` hoặc ref ảnh của quiz
+ * (`get_quiz_content.assets`, `exam_result.assets`), chỉ cần `name` + `storage_path`.
+ * Tham số thứ hai: danh sách tên (cách gọi cũ) hoặc AssetUrlOptions.
  */
 export function useAssetUrls(
   assets: readonly Pick<Asset, 'name' | 'storage_path'>[] | undefined,
-  names?: readonly string[],
+  namesOrOpts?: readonly string[] | AssetUrlOptions,
 ) {
+  const opts: AssetUrlOptions = Array.isArray(namesOrOpts)
+    ? { names: namesOrOpts as readonly string[] }
+    : ((namesOrOpts as AssetUrlOptions | undefined) ?? {});
+  const { names, exam } = opts;
   const wanted = useMemo(() => {
     const filter = names ? new Set(names) : null;
     return (assets ?? []).filter((a) => !filter || filter.has(a.name));
   }, [assets, names]);
   const paths = useMemo(() => [...new Set(wanted.map((a) => a.storage_path))].sort(), [wanted]);
-  const query = useSignedUrls(paths);
+  const query = useSignedUrls(paths, true, exam);
   const urls = query.data;
   const byName = useMemo(() => {
     const map = new Map<string, string>();

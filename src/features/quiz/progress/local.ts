@@ -29,6 +29,11 @@ export function useLocalProgressStore(itemId: string, guest: GuestProgressStore)
       recordFinished(_session, summary) {
         update((p) => applyResult(p, itemId, summary));
       },
+      // Bài thi chấm trên máy chủ: chỉ biết đúng / sai từng câu khi công tắc bật.
+      recordExamGraded(_session, summary) {
+        if (!summary.detail) return;
+        update((p) => applyResult(p, itemId, summary));
+      },
       setFlag() {},
       resetWrong() {
         update((p) => resetWrong(p, itemId));

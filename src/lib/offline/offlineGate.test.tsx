@@ -131,6 +131,7 @@ async function seed(identity: string) {
     title: 'Trắc nghiệm chương 1',
     summary: null,
     isDraft: false,
+    mode: 'practice',
     quiz: {},
     quizUpdatedAt: '2026-12-01T00:00:00Z',
     spaceAccess: ACCESS,

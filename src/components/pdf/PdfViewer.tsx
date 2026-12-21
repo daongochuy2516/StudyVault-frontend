@@ -96,6 +96,12 @@ export interface PdfViewerProps {
   allowDownload?: boolean;
   /** Trang mở đầu, đếm từ 1. */
   initialPage?: number;
+  /**
+   * Yêu cầu nhảy tới trang (đếm từ 1) từ bên ngoài, ví dụ phiếu trả lời của đề PDF bấm "tr. 3".
+   * Đổi `nonce` để nhảy lại cùng trang. Yêu cầu tới trước khi trình xem đo xong khung (đang tải, khung
+   * đang ẩn) được giữ lại và thực hiện khi trình xem sẵn sàng.
+   */
+  pageRequest?: PdfPageRequest | null;
   onPageChange?: (page: number) => void;
   /**
    * Mở file lỗi (trước khi hiện thông báo lỗi). Trang mục PDF dùng để ký lại URL khi lỗi mạng
@@ -110,6 +116,11 @@ export interface PdfViewerProps {
    * (P6-17). Không truyền (xem trước khi soạn) thì không có dấu trang.
    */
   itemId?: string;
+}
+
+export interface PdfPageRequest {
+  page: number;
+  nonce: number;
 }
 
 type Status =
@@ -159,6 +170,7 @@ function LoadingViewer({
   title,
   allowDownload = false,
   initialPage = 1,
+  pageRequest,
   onPageChange,
   className,
   loader = defaultLoader,
@@ -237,6 +249,7 @@ function LoadingViewer({
       title={title}
       allowDownload={allowDownload}
       initialPage={initialPage}
+      pageRequest={pageRequest}
       onPageChange={onPageChange}
       className={className}
       itemId={itemId}
@@ -252,6 +265,7 @@ interface ReadyViewerProps {
   title: string;
   allowDownload: boolean;
   initialPage: number;
+  pageRequest?: PdfPageRequest | null;
   onPageChange?: (page: number) => void;
   className?: string;
   itemId?: string;
@@ -292,6 +306,7 @@ function ReadyViewerImpl({
   title,
   allowDownload,
   initialPage,
+  pageRequest,
   onPageChange,
   className,
   itemId,
@@ -507,6 +522,20 @@ function ReadyViewerImpl({
     },
     [layout, numPages],
   );
+
+  // Nhảy trang theo yêu cầu từ ngoài (pageRequest). Chưa đặt vị trí đầu (khung chưa đo, đang ẩn):
+  // ghi vào neo để lần đặt vị trí đầu dùng luôn, rồi nhảy lại khi đã sẵn sàng.
+  const doneRequest = useRef<number | null>(null);
+  useEffect(() => {
+    if (!pageRequest || doneRequest.current === pageRequest.nonce) return;
+    const index = Math.max(0, Math.min(numPages - 1, Math.trunc(pageRequest.page) - 1));
+    if (!positioned) {
+      anchorRef.current = { index, frac: 0, left: 0 };
+      return;
+    }
+    doneRequest.current = pageRequest.nonce;
+    goTo(index);
+  }, [pageRequest, positioned, goTo, numPages]);
 
   const setZoom = useCallback(
     (next: ZoomMode) => {

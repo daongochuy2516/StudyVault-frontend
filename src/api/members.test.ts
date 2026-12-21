@@ -116,23 +116,82 @@ describe('listEditableSpaces', () => {
 });
 
 describe('getSpaceRights', () => {
-  it('ghép can_edit_space và can_manage_space', async () => {
+  const fns = () => h.calls.map((c) => c.fn).sort();
+
+  it('người sửa (không quản lý): hỏi thêm can_duplicate_space', async () => {
     h.results.can_edit_space = { data: true, error: null };
     h.results.can_manage_space = { data: false, error: null };
-    await expect(getSpaceRights('s1')).resolves.toEqual({ canEdit: true, canManage: false });
-    expect(h.calls.map((c) => c.fn).sort()).toEqual(['can_edit_space', 'can_manage_space']);
+    h.results.can_duplicate_space = { data: true, error: null };
+    await expect(getSpaceRights('s1')).resolves.toEqual({
+      canEdit: true,
+      canManage: false,
+      canDuplicate: true,
+    });
+    expect(fns()).toEqual(['can_duplicate_space', 'can_edit_space', 'can_manage_space']);
+    h.results.can_duplicate_space = { data: false, error: null };
+    await expect(getSpaceRights('s1')).resolves.toMatchObject({ canDuplicate: false });
   });
 
-  it('không sửa được thì cũng không quản lý được', async () => {
+  it('người quản lý luôn nhân bản được, không hỏi can_duplicate_space', async () => {
+    h.results.can_edit_space = { data: true, error: null };
+    h.results.can_manage_space = { data: true, error: null };
+    await expect(getSpaceRights('s1')).resolves.toEqual({
+      canEdit: true,
+      canManage: true,
+      canDuplicate: true,
+    });
+    expect(fns()).toEqual(['can_edit_space', 'can_manage_space']);
+  });
+
+  it('không sửa được thì cũng không quản lý / nhân bản được', async () => {
     h.results.can_edit_space = { data: false, error: null };
     h.results.can_manage_space = { data: true, error: null };
-    await expect(getSpaceRights('s1')).resolves.toEqual({ canEdit: false, canManage: false });
+    h.results.can_duplicate_space = { data: true, error: null };
+    await expect(getSpaceRights('s1')).resolves.toEqual({
+      canEdit: false,
+      canManage: false,
+      canDuplicate: false,
+    });
+  });
+
+  it('khách chưa đăng nhập: không gọi can_duplicate_space (chỉ cấp cho authenticated, anon bị 42501)', async () => {
+    // Hồi quy: trang bài học công khai có nhúng quiz hỏi quyền cho mọi người xem.
+    h.results.can_edit_space = { data: false, error: null };
+    h.results.can_manage_space = { data: false, error: null };
+    h.results.can_duplicate_space = { data: null, error: { code: '42501', message: 'x' } };
+    await expect(getSpaceRights('s1')).resolves.toEqual({
+      canEdit: false,
+      canManage: false,
+      canDuplicate: false,
+    });
+    expect(fns()).toEqual(['can_edit_space', 'can_manage_space']);
   });
 
   it('server chưa có 011 (PGRST202): quản lý = sửa', async () => {
     h.results.can_edit_space = { data: true, error: null };
     h.results.can_manage_space = { data: null, error: { code: 'PGRST202', message: 'x' } };
-    await expect(getSpaceRights('s1')).resolves.toEqual({ canEdit: true, canManage: true });
+    h.results.can_duplicate_space = { data: null, error: { code: 'PGRST202', message: 'x' } };
+    await expect(getSpaceRights('s1')).resolves.toEqual({
+      canEdit: true,
+      canManage: true,
+      canDuplicate: true,
+    });
+  });
+
+  it('server chưa có 025 (PGRST202): nhân bản = quản lý (luật 022)', async () => {
+    h.results.can_edit_space = { data: true, error: null };
+    h.results.can_manage_space = { data: false, error: null };
+    h.results.can_duplicate_space = { data: null, error: { code: 'PGRST202', message: 'x' } };
+    await expect(getSpaceRights('s1')).resolves.toMatchObject({ canDuplicate: false });
+    h.results.can_manage_space = { data: true, error: null };
+    await expect(getSpaceRights('s1')).resolves.toMatchObject({ canDuplicate: true });
+  });
+
+  it('lỗi khác của can_duplicate_space (người sửa) thì báo lỗi', async () => {
+    h.results.can_edit_space = { data: true, error: null };
+    h.results.can_manage_space = { data: false, error: null };
+    h.results.can_duplicate_space = { data: null, error: { code: '42501', message: 'x' } };
+    await expect(getSpaceRights('s1')).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 

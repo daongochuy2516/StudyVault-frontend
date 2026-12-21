@@ -1,4 +1,4 @@
-import { FolderPlus, Plus, Sparkles, Ticket } from 'lucide-react';
+import { Bot, FolderPlus, Plus, Sparkles, Ticket } from 'lucide-react';
 import { Link, Navigate } from 'react-router';
 import { useAdminSpaces, type Space } from '../../api/spaces';
 import { useAuth } from '../../auth/AuthContext';
@@ -97,6 +97,8 @@ function AdminOverview() {
         </div>
       </section>
 
+      <AgentCard />
+
       <TopSpacesCard />
 
       <section aria-labelledby="admin-recent" className="flex flex-col gap-3">
@@ -129,6 +131,27 @@ function AdminOverview() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Thẻ dẫn tới trang "Hướng dẫn AI của bạn" (Phase 7, D-54). */
+function AgentCard() {
+  return (
+    <section
+      aria-labelledby="admin-agent"
+      className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center"
+    >
+      <Bot className="size-6 shrink-0 text-accent" aria-hidden="true" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2 id="admin-agent" className="text-base font-semibold text-text">
+          {t('onboarding.home.title')}
+        </h2>
+        <p className="text-sm text-muted">{t('onboarding.home.body')}</p>
+      </div>
+      <ButtonLink to="/admin/agent" variant="secondary" className="w-fit shrink-0">
+        {t('onboarding.home.cta')}
+      </ButtonLink>
+    </section>
   );
 }
 

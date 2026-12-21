@@ -82,6 +82,8 @@ NHIỆM VỤ: Soạn {{count}} câu hỏi trắc nghiệm kiểm tra hiểu bi�
 - Mỗi câu một ý; câu "single" / "multiple" có 4 phương án; phương án nhiễu hợp lý, cùng độ dài và văn phong
   với đáp án đúng; tránh "Tất cả đều đúng" trừ khi thật cần (nếu dùng thì bật lockOptions).
 - Phân bố đáp án đúng đều giữa A/B/C/D, không dồn vào một chữ cái.
+- Hình: chỉ dùng hình có sẵn trong tài liệu (ảnh "asset:", ghi trang trong danh sách ảnh cần tải lên) hoặc bảng /
+  Mermaid tự vẽ khi thật cần.
 - Giải thích: {{explanationText}}
 - Chia phần theo chương/mục lớn của tài liệu, mỗi phần là một "section" ("key" lần lượt "p1", "p2"…).
   Trong mỗi phần, "n" đánh số liên tục từ 1.
@@ -135,6 +137,15 @@ const EXAMPLE = {
         },
         {
           n: 4,
+          stem: 'Lưu đồ sau in ra gì khi nhập $n = 3$?\n\n```mermaid\nflowchart TD\n  A([Bắt đầu]) --> B[/Nhập n/]\n  B --> C["S = 0, i = 1"]\n  C --> D{"i <= n?"}\n  D -- Đúng --> E["S = S + i, i = i + 1"]\n  E --> D\n  D -- Sai --> F[/In S/]\n  F --> G([Kết thúc])\n```',
+          options: ['3', '6', '10', '4'],
+          answer: 'B',
+          explanation: 'Vòng lặp cộng $i$ từ 1 đến 3: $S = 1 + 2 + 3 = 6$.',
+          difficulty: 2,
+          source: 'Mục 1.4',
+        },
+        {
+          n: 5,
           type: 'short_text',
           stem: 'Hệ đếm dùng hai ký số 0 và 1 gọi là hệ gì?',
           answer: ['nhị phân', 'hệ nhị phân', 'cơ số 2'],
@@ -164,12 +175,12 @@ function vars(opts?: Record<string, unknown>): Record<string, OptionValue> {
 
 export const quizGenerate: PromptTemplate = {
   id: 'quiz-generate',
-  version: 4,
+  version: 5,
   output: 'svqf',
   outputVersion: SVQF_VERSION,
   title: 'Soạn câu hỏi mới',
   description:
-    'Tài liệu là bài giảng, giáo trình hoặc tóm tắt, chưa có câu hỏi. Claude soạn câu hỏi mới chỉ dựa trên nội dung tài liệu.',
+    'Tài liệu là bài giảng, giáo trình hoặc tóm tắt, chưa có câu hỏi. AI soạn câu hỏi mới chỉ dựa trên nội dung tài liệu.',
   attachHint: 'Đính kèm bài giảng, slide hoặc giáo trình (PDF, Word, ảnh).',
   options,
   body: BODY,

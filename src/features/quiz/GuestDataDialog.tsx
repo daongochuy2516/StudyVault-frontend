@@ -1,5 +1,6 @@
 import { Download, Eraser, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
+import { clearMyReveals } from '../../api/offline';
 import { Button, ConfirmDialog, Modal, useNotify } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { formatBytes, formatCount } from '../../lib/format';
@@ -216,6 +217,8 @@ export function GuestDataDialog({
         danger
         onConfirm={() => {
           clearGuestData(storage ?? quizStorage());
+          // Đáp án / lời giải đã mở sau khi nộp bài thi (IndexedDB) cũng là dữ liệu làm bài.
+          void clearMyReveals();
           store.reload();
           onCleared();
           onPrefsReset();

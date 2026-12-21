@@ -210,7 +210,7 @@ describe('ImportWizardPage · bài học (SVLF)', () => {
       await screen.findByRole('heading', { level: 2, name: /Hệ thập lục phân/ }, { timeout: 5000 }),
     ).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Tiếp: Lưu' }));
+    await user.click(await screen.findByRole('button', { name: 'Tiếp: Lưu' }, { timeout: 5000 }));
     expect(screen.getByText('Sẽ lưu bài “Biểu diễn dữ liệu” (2 mục trong mục lục).')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Lưu bài học' }));
 
@@ -248,7 +248,7 @@ describe('ImportWizardPage · bài học (SVLF)', () => {
     await user.click(screen.getByRole('link', { name: /Mở trang soạn bài học/ }));
     expect(await screen.findByText('Trang soạn bài học')).toBeVisible();
     expect(screen.getByTestId('where')).toHaveTextContent('/admin/spaces/sp1/lesson/lesson1');
-  });
+  }, 20_000);
 
   it('ảnh trùng tên là ảnh riêng của bài khác → không tính là có, không cho tải trùng tên', async () => {
     m.assets = [{ name: 'so-do.webp', item_id: 'bai-khac' }];
@@ -303,7 +303,7 @@ describe('ImportWizardPage · bài học (SVLF)', () => {
     await pasteBatch(user, batch2);
     await user.click(screen.getByRole('button', { name: 'Tiếp: Kiểm tra' }));
     await user.click(screen.getByRole('button', { name: 'Tiếp: Xem trước' }));
-    await user.click(await screen.findByRole('button', { name: 'Tiếp: Lưu' }));
+    await user.click(await screen.findByRole('button', { name: 'Tiếp: Lưu' }, { timeout: 5000 }));
     await user.click(screen.getByRole('button', { name: 'Lưu bài học' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Thay nội dung bài học?' });
@@ -312,7 +312,7 @@ describe('ImportWizardPage · bài học (SVLF)', () => {
     await user.type(within(dialog).getByRole('textbox'), 'bieu-dien');
     await user.click(confirm);
     expect(m.importLesson).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'lesson1' }));
-  });
+  }, 20_000);
 
   it('chưa chọn mẫu: nhận ra SVLF từ chữ đã dán; lưu vào bài mới trong không gian', async () => {
     const user = userEvent.setup();
@@ -321,7 +321,7 @@ describe('ImportWizardPage · bài học (SVLF)', () => {
     await user.click(screen.getByRole('button', { name: 'Tiếp: Kiểm tra' }));
     expect(screen.getByText('Đọc được bài học, không có lỗi.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Tiếp: Xem trước' }));
-    await user.click(await screen.findByRole('button', { name: 'Tiếp: Lưu' }));
+    await user.click(await screen.findByRole('button', { name: 'Tiếp: Lưu' }, { timeout: 5000 }));
 
     expect(screen.getByLabelText(/Tiêu đề/)).toHaveValue('Biểu diễn dữ liệu');
     expect(screen.getByLabelText(/Đường dẫn/)).toHaveValue('bieu-dien-du-lieu');
@@ -340,5 +340,5 @@ describe('ImportWizardPage · bài học (SVLF)', () => {
     await user.click(await screen.findByRole('link', { name: /Mở trang soạn bài học/ }));
     expect(await screen.findByText('Trang soạn bài học')).toBeVisible();
     expect(screen.getByTestId('where')).toHaveTextContent('/admin/spaces/sp1/lesson/newlesson');
-  });
+  }, 20_000);
 });

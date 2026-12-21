@@ -16,13 +16,17 @@ import {
   OPTION_IDS,
   SVQF_LIMITS,
   TRUE_FALSE_OPTIONS,
-  fixDuplicateNumbers,
-  fixLockSuggestions,
-  fixOptionPrefixes,
+  autoFixPayload,
   letterToOptionId,
   type FormatIssue,
 } from '../../../formats';
-import { isAutoFixable, type Analysis, type ErrorRow, type QuestionRow } from './analyze';
+import {
+  isAutoFixable,
+  isInformational,
+  type Analysis,
+  type ErrorRow,
+  type QuestionRow,
+} from './analyze';
 
 const L = SVQF_LIMITS;
 
@@ -130,11 +134,14 @@ export function inputToImportQuestion(input: QuestionInput): ImportQuestion {
 
 // ---- Sửa tự động ----------------------------------------------------------------------------
 
-/** Câu đổi khi chạy cả ba bản sửa tự động (bỏ tiền tố, khoá thứ tự, bỏ số trùng). */
+/**
+ * Câu đổi khi chạy mọi bản sửa tự động (autoFixPayload: bỏ tiền tố, khoá thứ tự, bỏ số trùng, đổi dấu
+ * công thức, bỏ dấu trích dẫn, thêm cách viết số).
+ */
 export function autoFixChanges(analysis: Analysis): { qid: string; question: ImportQuestion }[] {
   const payload = analysis.payload;
   if (!payload) return [];
-  const fixed = fixDuplicateNumbers(fixLockSuggestions(fixOptionPrefixes(payload)));
+  const fixed = autoFixPayload(payload, { answerKey: analysis.format === 'svaf' });
   const out: { qid: string; question: ImportQuestion }[] = [];
   for (const row of analysis.rows) {
     const before = payload.sections[row.si]?.questions[row.qi];
@@ -147,7 +154,7 @@ export function autoFixChanges(analysis: Analysis): { qid: string; question: Imp
 }
 
 export function autoFixCount(analysis: Analysis): number {
-  return analysis.warnings.filter(isAutoFixable).length;
+  return analysis.warnings.filter((w) => isAutoFixable(w, analysis.format)).length;
 }
 
 /** Câu trùng số trong cùng phần: import_quiz từ chối cả lô (`number_conflict`), chặn bước Lưu. */
@@ -162,12 +169,15 @@ export function duplicateNumberCount(analysis: Analysis): number {
 /** Lỗi đưa vào prompt sửa lỗi: mọi E_*, kèm cảnh báo (trừ loại sửa tự động được) nếu muốn. */
 export function fixPromptIssues(analysis: Analysis, includeWarnings: boolean): FormatIssue[] {
   if (!includeWarnings) return analysis.errors;
-  return [...analysis.errors, ...analysis.warnings.filter((w) => !isAutoFixable(w))];
+  return [
+    ...analysis.errors,
+    ...analysis.warnings.filter((w) => !isAutoFixable(w, analysis.format) && !isInformational(w)),
+  ];
 }
 
 /** Chia lỗi thành các prompt liên tiếp (mỗi prompt tối đa 50 lỗi, phần còn lại gửi sau). */
 export function fixPromptParts(analysis: Analysis, includeWarnings: boolean): FixPrompt[] {
-  const ctx = { batches: analysis.blocks, payload: analysis.payload };
+  const ctx = { batches: analysis.blocks, payload: analysis.payload, format: analysis.format };
   const parts: FixPrompt[] = [];
   let rest = fixPromptIssues(analysis, includeWarnings);
   while (rest.length > 0 && parts.length < 100) {

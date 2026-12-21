@@ -44,7 +44,7 @@ import { QuestionGrid, type GridCell } from './QuestionGrid';
 import { QuizText } from './QuizText';
 import { MAX_TEXT_CHOICE } from './progress/payload';
 import { QuizTimer } from './QuizTimer';
-import type { QuizData, QuizQuestion } from './types';
+import { isKeyed, type PlayerQuestion, type PlayerQuiz } from './types';
 import { isDialogOpen, isTypingTarget } from './util';
 
 /** Từ 1024px lưới câu nằm ở cột phải; nhỏ hơn thì mở bằng nút (bottom sheet dưới 640px). */
@@ -53,18 +53,19 @@ const WIDE_QUERY = '(min-width: 64rem)';
 const OPTION_KEYS = 'abcdeghij'; // bỏ "f": phím F là đánh dấu
 
 export interface PlayScreenProps {
-  quiz: QuizData;
+  /** Quiz có đáp án (luyện tập) hoặc phiếu thi (bài thi chấm trên máy chủ, không có đáp án). */
+  quiz: PlayerQuiz;
   /** Tên mục (tiêu đề trang cho trình đọc màn hình). */
   title: string;
   session: Session;
-  questionsById: ReadonlyMap<string, QuizQuestion>;
+  questionsById: ReadonlyMap<string, PlayerQuestion>;
   sectionTitles: ReadonlyMap<string, string>;
   onChange: (fn: (s: Session) => Session) => void;
   onFinish: (timedOut: boolean) => void;
   onExit: () => void;
 }
 
-function gridCells(session: Session, questionsById: ReadonlyMap<string, QuizQuestion>) {
+function gridCells(session: Session, questionsById: ReadonlyMap<string, PlayerQuestion>) {
   const practice = session.config.mode === 'practice';
   const flagged = new Set(session.flagged);
   const skipped = new Set(session.skipped);
@@ -73,7 +74,7 @@ function gridCells(session: Session, questionsById: ReadonlyMap<string, QuizQues
     let status: GridCell['status'] = isBlank(choice) ? 'empty' : 'answered';
     if (practice && session.checked[qid]) {
       const q = questionsById.get(qid);
-      if (skipped.has(qid) || !q) status = 'skipped';
+      if (skipped.has(qid) || !q || !isKeyed(q)) status = 'skipped';
       else status = grade(q, choice) === 'correct' ? 'correct' : 'wrong';
     }
     return { status, flagged: flagged.has(qid) };
@@ -254,7 +255,8 @@ export function PlayScreen({
     primary();
   }
 
-  const result = question && revealed ? grade(question, choice) : null;
+  const keyedQuestion = question && isKeyed(question) ? question : undefined;
+  const result = keyedQuestion && revealed ? grade(keyedQuestion, choice) : null;
   const skipped = qid ? session.skipped.includes(qid) : false;
 
   const grid = (
@@ -267,12 +269,12 @@ export function PlayScreen({
     />
   );
   const feedbackText =
-    revealed && result && question
+    revealed && result && keyedQuestion
       ? result === 'correct'
         ? t('quiz.play.correct')
         : skipped || result === 'blank'
-          ? t('quiz.play.skippedAnswer', { answer: correctAnswerLabel(question, options) })
-          : t('quiz.play.wrongAnswer', { answer: correctAnswerLabel(question, options) })
+          ? t('quiz.play.skippedAnswer', { answer: correctAnswerLabel(keyedQuestion, options) })
+          : t('quiz.play.wrongAnswer', { answer: correctAnswerLabel(keyedQuestion, options) })
       : '';
 
   return (

@@ -1,0 +1,17 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AGENT_PREAMBLE > nội dung (đổi thì tăng AGENT_PREAMBLE_VERSION) 1`] = `
+"[StudyVault · lời dặn chung cho trợ lý AI v1]
+Bạn là trợ lý AI giúp tôi đưa tài liệu học vào web học tập StudyVault. Đọc hết tin nhắn này trước khi làm.
+- Phần NHIỆM VỤ và ĐỊNH DẠNG ĐẦU RA bên dưới là bắt buộc. Phần trả lời bằng văn bản được dán nguyên văn vào web;
+  web tự kiểm tra định dạng, nên sai một dấu ngoặc, một dấu phẩy là cả lô bị từ chối.
+- Đọc hết mọi trang, mọi ảnh của tài liệu đính kèm trước khi bắt đầu. Không có tài liệu đính kèm hoặc không mở /
+  không đọc được (file hỏng, chữ mờ, trang chỉ là ảnh mà bạn không đọc được) thì nói rõ trong một câu và dừng,
+  không đoán nội dung.
+- Không tìm trên mạng, không bịa nội dung, nguồn hay đường dẫn ảnh. Không chèn dấu trích dẫn của giao diện chat.
+- Chỉ dùng công cụ chạy code hay tạo file khi nhiệm vụ yêu cầu một file; còn lại trả lời bằng văn bản đúng khối
+  code mà đặc tả yêu cầu, không thêm lời dẫn hay lời kết.
+- Kết quả dài: chia lô đúng như đặc tả, không rút gọn cho vừa một câu trả lời; tôi nhắn "tiếp" để nhận lô sau.
+- Thiếu thông tin quan trọng thì hỏi lại MỘT câu ngắn trước khi làm.
+---"
+`;

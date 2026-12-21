@@ -91,10 +91,27 @@ export const help = {
   'help.warning.W_ANSWER_SKEW':
     'Đáp án đúng dồn vào một chữ cái. Với đề Claude tự soạn, nhờ Claude đổi thứ tự phương án bằng prompt sửa lỗi (bật “Kèm cảnh báo”).',
 
+  // AI của bạn (Phase 7, D-54): trang /admin/agent
+  'help.agent.title': 'Dùng AI của bạn',
+  'help.agent.intro':
+    'Trang Quản trị → AI của bạn soạn prompt cho bất kỳ trợ lý AI nào đọc được file đính kèm. Không cần khoá API; tài liệu chỉ gửi cho AI bạn chọn, web không đọc tài liệu.',
+  'help.agent.step1':
+    'Chọn việc cần làm: trích / soạn / giải quiz, chuyển tài liệu thành bài học, lập bảng đáp án cho đề PDF, hoặc tạo file PDF.',
+  'help.agent.step2': 'Chỉnh tuỳ chọn, bấm “Copy prompt” (hoặc tải prompt về thành file .md).',
+  'help.agent.step3':
+    'Mở AI của bạn, đính kèm tài liệu, dán prompt rồi gửi. Kết quả dài được chia lô: nhắn “tiếp” để nhận lô sau.',
+  'help.agent.step4':
+    'Đưa kết quả về: JSON / Markdown dán vào Nhập bằng AI; bảng đáp án dán vào trình nhập đề PDF; file PDF tải lên thành mục PDF.',
+  'help.agent.pdf':
+    'AI không tạo được file thì trả lời đúng một dòng “KHÔNG TẠO ĐƯỢC PDF”; trang sẽ gợi ý việc thay thế nhập thẳng vào web (bài học hoặc quiz).',
+  'help.agent.preamble':
+    'Mỗi prompt (ở trang AI của bạn và ở bước Copy prompt của wizard) có lời dặn chung ở đầu: đọc hết tài liệu, không bịa, trả đúng định dạng. Prompt dựng ở trang AI của bạn luôn dưới 24.000 ký tự để dán vừa ô chat.',
+  'help.agent.open': 'Mở trang AI của bạn',
+
   // Dữ liệu của bạn (P5-10c, D-20)
   'help.data.title': 'Dữ liệu của bạn',
   'help.data.guest':
-    'Chưa đăng nhập: câu sai và tuỳ chọn chỉ lưu trên trình duyệt này, không gửi lên máy chủ.',
+    'Chưa đăng nhập: câu sai và tuỳ chọn chỉ lưu trên trình duyệt này, không gửi lên máy chủ. Riêng bài thi chấm trên máy chủ được gửi lên để chấm, kết quả bị xoá sau 12 giờ; khách làm tối đa 10 bài thi như vậy mỗi ngày trên một mạng.',
   'help.data.account':
     'Đã đăng nhập: lượt làm bài, câu sai, câu đánh dấu và vị trí đọc được lưu trên máy chủ để xem trên mọi thiết bị.',
   'help.data.admin': 'Admin xem được lịch sử làm bài của từng người để theo dõi tiến độ học.',

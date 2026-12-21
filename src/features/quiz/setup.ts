@@ -1,7 +1,15 @@
 // Bản nháp của màn Thiết lập (P2-30) và cách đổi sang SessionConfig. Hàm thuần.
 import type { GuestPrefs, SessionConfig } from './engine';
-import type { QuizData, QuizMode } from './types';
+import type { QuestionBase, QuizMode, QuizShape } from './types';
 import { parsePositiveInt } from './util';
+
+type AnyQuiz = QuizShape<QuestionBase>;
+
+/** Chế độ người xem được dùng (từ quizPolicy; người soạn được luyện tập cả quiz chỉ thi). */
+export interface ModeRights {
+  practice: boolean;
+  exam: boolean;
+}
 
 export interface SetupDraft {
   /** Rỗng = tất cả phần. */
@@ -23,7 +31,7 @@ export interface SetupDraft {
 }
 
 /** L4: 20 / 40 / 60 / 100 / Tất cả; thêm số mặc định của quiz nếu khác. */
-export function countChoices(quiz: QuizData): (number | null)[] {
+export function countChoices(quiz: AnyQuiz): (number | null)[] {
   const base = [20, 40, 60, 100];
   const d = quiz.settings.defaultCount;
   if (d !== null && d > 0 && !base.includes(d)) base.push(d);
@@ -31,21 +39,35 @@ export function countChoices(quiz: QuizData): (number | null)[] {
 }
 
 /** L6: không giới hạn / 15 / 30 / 45 / 60 phút; thêm số mặc định của quiz nếu khác. */
-export function timeChoices(quiz: QuizData): (number | null)[] {
+export function timeChoices(quiz: AnyQuiz): (number | null)[] {
   const base = [15, 30, 45, 60];
   const d = quiz.settings.defaultTimeMin;
   if (d !== null && d > 0 && !base.includes(d)) base.push(d);
   return [null, ...base.sort((a, b) => a - b)];
 }
 
-export function allowedModes(quiz: QuizData): QuizMode[] {
+/**
+ * Chế độ hiện ở màn Thiết lập: theo quyền (`rights`) nếu có (có thể rỗng: khách gặp quiz chỉ thi chỉ
+ * cho tài khoản), không thì theo cài đặt của quiz.
+ */
+export function allowedModes(quiz: AnyQuiz, rights?: ModeRights): QuizMode[] {
+  if (rights) {
+    const out: QuizMode[] = [];
+    if (rights.practice) out.push('practice');
+    if (rights.exam) out.push('exam');
+    return out;
+  }
   const modes = quiz.settings.modes.filter((m) => m === 'practice' || m === 'exam');
   return modes.length > 0 ? modes : ['practice', 'exam'];
 }
 
 /** Lần đầu: theo cài đặt của quiz; đã từng bắt đầu: theo tuỳ chọn khách đã lưu. */
-export function initialDraft(quiz: QuizData, prefs: GuestPrefs | null): SetupDraft {
-  const modes = allowedModes(quiz);
+export function initialDraft(
+  quiz: AnyQuiz,
+  prefs: GuestPrefs | null,
+  rights?: ModeRights,
+): SetupDraft {
+  const modes = allowedModes(quiz, rights);
   const fallbackMode = modes[0] ?? 'practice';
   if (prefs) {
     return {
@@ -80,14 +102,14 @@ export function initialDraft(quiz: QuizData, prefs: GuestPrefs | null): SetupDra
  * khi nhiều phần. Số câu đánh lại từ 1 trong từng phần, nên khoảng "Từ câu – Đến câu" chỉ có
  * nghĩa với một phần (L5, như trietgk1).
  */
-export function rangeSectionId(quiz: QuizData, sectionIds: readonly string[]): string | null {
+export function rangeSectionId(quiz: AnyQuiz, sectionIds: readonly string[]): string | null {
   const withQuestions = new Set(quiz.questions.map((q) => q.section_id));
   const [only] = sectionIds.length > 0 ? sectionIds : [...withQuestions];
   const count = sectionIds.length > 0 ? sectionIds.length : withQuestions.size;
   return count === 1 && only !== undefined && withQuestions.has(only) ? only : null;
 }
 
-export function draftToConfig(draft: SetupDraft, quiz: QuizData): SessionConfig {
+export function draftToConfig(draft: SetupDraft, quiz: AnyQuiz): SessionConfig {
   // Nhiều phần: bỏ khoảng (ô nhập cũng ẩn), không lọc nhầm câu cùng số ở mọi phần.
   const single = rangeSectionId(quiz, draft.sectionIds) !== null;
   const from = single ? parsePositiveInt(draft.rangeFrom) : null;
@@ -113,7 +135,7 @@ export function draftToConfig(draft: SetupDraft, quiz: QuizData): SessionConfig 
  */
 export function onlyIdsConfig(
   draft: SetupDraft,
-  quiz: QuizData,
+  quiz: AnyQuiz,
   ids: readonly string[],
 ): SessionConfig {
   const config = draftToConfig(draft, quiz);
@@ -146,14 +168,14 @@ export function toggleSection(selected: readonly string[], id: string, all: read
 }
 
 /** Các thẻ có trong quiz, không trùng, sắp theo kiểu tiếng Việt. */
-export function quizTags(quiz: QuizData): string[] {
+export function quizTags(quiz: AnyQuiz): string[] {
   const set = new Set<string>();
   for (const q of quiz.questions) for (const tag of q.tags) if (tag.trim()) set.add(tag);
   return [...set].sort((a, b) => a.localeCompare(b, 'vi'));
 }
 
 /** Có câu nào được đặt độ khó không (không có thì ẩn bộ lọc độ khó). */
-export function quizHasDifficulty(quiz: QuizData): boolean {
+export function quizHasDifficulty(quiz: AnyQuiz): boolean {
   return quiz.questions.some((q) => q.difficulty !== null);
 }
 

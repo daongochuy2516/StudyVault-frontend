@@ -1,0 +1,92 @@
+import { Check } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { cx } from '../../../components/ui';
+import { t } from '../../../i18n/t';
+import type { TranslationKey } from '../../../i18n/vi';
+import { PAPER_STEPS, type PaperStep } from './paperSteps';
+
+export const PAPER_STEP_LABELS: Record<PaperStep, TranslationKey> = {
+  target: 'paperImport.step.target',
+  pdf: 'paperImport.step.pdf',
+  prompt: 'paperImport.step.prompt',
+  paste: 'paperImport.step.paste',
+  check: 'paperImport.step.check',
+  preview: 'paperImport.step.preview',
+  save: 'paperImport.step.save',
+};
+
+export interface PaperStepBarProps {
+  current: PaperStep;
+  blockers: Record<PaperStep, TranslationKey | null>;
+  completed: Record<PaperStep, boolean>;
+  onSelect: (step: PaperStep) => void;
+}
+
+/**
+ * Thanh bước 1–7 của trình nhập đề PDF (cùng cách với thanh bước của wizard "Nhập bằng AI"): trên điện
+ * thoại cuộn ngang, mỗi bước cao 44px; bước chưa vào được vẫn focus được (aria-disabled) kèm lý do.
+ */
+export function PaperStepBar({ current, blockers, completed, onSelect }: PaperStepBarProps) {
+  const activeRef = useRef<HTMLButtonElement>(null);
+  const shown = useRef<PaperStep | null>(null);
+  useEffect(() => {
+    if (shown.current === current) return;
+    shown.current = current;
+    activeRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  });
+
+  return (
+    <nav aria-label={t('import.steps')} className="relative -mx-4 overflow-x-auto px-4">
+      <ol className="flex min-w-max gap-1">
+        {PAPER_STEPS.map((step, i) => {
+          const active = step === current;
+          const done = !active && completed[step];
+          const blocker = active ? null : blockers[step];
+          const reasonId = `paper-step-reason-${step}`;
+          return (
+            <li key={step}>
+              <button
+                ref={active ? activeRef : undefined}
+                type="button"
+                aria-current={active ? 'step' : undefined}
+                aria-disabled={blocker !== null ? true : undefined}
+                aria-describedby={blocker ? reasonId : undefined}
+                data-tooltip={blocker ? t(blocker) : undefined}
+                onClick={() => {
+                  if (blocker === null) onSelect(step);
+                }}
+                className={cx(
+                  'inline-flex h-11 items-center gap-2 rounded-lg px-2.5 text-sm transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-50 sm:h-9',
+                  active
+                    ? 'bg-accent-soft font-semibold text-accent'
+                    : 'text-muted hover:bg-surface-2 hover:text-text',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cx(
+                    'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                    active
+                      ? 'bg-accent text-accent-fg'
+                      : done
+                        ? 'bg-success/15 text-success'
+                        : 'bg-surface-2 text-muted',
+                  )}
+                >
+                  {done ? <Check className="size-3.5" /> : i + 1}
+                </span>
+                <span className="whitespace-nowrap">{t(PAPER_STEP_LABELS[step])}</span>
+                {done && <span className="sr-only">{t('import.step.doneSr')}</span>}
+              </button>
+              {blocker && (
+                <span id={reasonId} className="sr-only">
+                  {t(blocker)}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}

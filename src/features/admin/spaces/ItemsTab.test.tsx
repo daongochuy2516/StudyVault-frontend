@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -43,6 +44,12 @@ const createQuizAsync = vi.fn<
 
 let items: Item[] = [];
 let reorderPending = false;
+let rights: { canEdit: boolean; canManage: boolean; canDuplicate: boolean } | undefined;
+
+vi.mock('../../../api/spaces', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/spaces')>();
+  return { ...actual, useSpaceRights: () => ({ data: rights }) };
+});
 
 vi.mock('../../../api/items', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/items')>();
@@ -70,21 +77,26 @@ vi.mock('../../../api/quizItems', () => ({
 }));
 
 function renderTab() {
+  // Hộp thoại nhân bản dùng mutation (cần QueryClient); truy vấn thật không chạy lại khi lỗi.
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={['/admin/spaces/sp1?tab=items']}>
-      <ToastProvider>
-        <Routes>
-          <Route path="/admin/spaces/sp1" element={<ItemsTab spaceId="sp1" />} />
-          <Route path="/admin/spaces/sp1/quiz/:itemId" element={<p>Trang soạn quiz</p>} />
-        </Routes>
-      </ToastProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/admin/spaces/sp1?tab=items']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/admin/spaces/sp1" element={<ItemsTab spaceId="sp1" />} />
+            <Route path="/admin/spaces/sp1/quiz/:itemId" element={<p>Trang soạn quiz</p>} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   reorderPending = false;
+  rights = { canEdit: true, canManage: true, canDuplicate: true };
   items = [
     makeItem('a', 'Mục A', { group_label: 'Chương 1' }),
     makeItem('b', 'Mục B', { status: 'draft' }),
@@ -309,5 +321,27 @@ describe('ItemsTab', () => {
       await screen.findByText('Nội dung này đang nằm trong thùng rác. Khôi phục trước khi sửa.'),
     ).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Hoàn tác xoá' })).toBeNull();
+  });
+  it('nút nhân bản theo can_duplicate_space: hiện khi được, ẩn khi công tắc tắt / chưa biết quyền', async () => {
+    const view = renderTab();
+    expect(screen.getByRole('button', { name: 'Nhân bản “Mục A”' })).toBeVisible();
+    view.unmount();
+
+    rights = { canEdit: true, canManage: false, canDuplicate: false };
+    const off = renderTab();
+    expect(screen.queryByRole('button', { name: /^Nhân bản/ })).toBeNull();
+    off.unmount();
+
+    rights = undefined;
+    renderTab();
+    expect(screen.queryByRole('button', { name: /^Nhân bản/ })).toBeNull();
+  });
+
+  it('người cùng sửa khi công tắc bật: mở được hộp thoại nhân bản', async () => {
+    const user = userEvent.setup();
+    rights = { canEdit: true, canManage: false, canDuplicate: true };
+    renderTab();
+    await user.click(screen.getByRole('button', { name: 'Nhân bản “Mục B”' }));
+    expect(await screen.findByRole('dialog', { name: 'Nhân bản mục' })).toBeVisible();
   });
 });

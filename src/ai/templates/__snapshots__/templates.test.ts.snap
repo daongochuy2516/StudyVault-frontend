@@ -14,6 +14,8 @@ NHIỆM VỤ: Chép lại TOÀN BỘ câu hỏi trong tài liệu sang định d
 - Đáp án: lấy đúng đáp án ghi trong tài liệu (in đậm, gạch chân, bảng đáp án cuối tài liệu…), kể cả khi bạn nghĩ đáp án đó sai (khi đó ghi "confidence": "low" và "note" nêu lý do). Câu tài liệu không ghi đáp án: điền phương án bạn cho là đúng nhất, ghi "confidence": "low" và "note": "Tài liệu không ghi đáp án".
 - Giải thích: không cần; chỉ ghi "explanation" khi tài liệu có sẵn lời giải.
 - Ghi "source" là trang chứa câu hỏi nếu tài liệu có số trang.
+- Hình trong đề: chép đúng hình gốc thành ảnh "asset:" (kèm danh sách ảnh cần tải lên); chỉ vẽ lại bằng bảng /
+  Mermaid khi chép lại được chính xác hoàn toàn.
 
 ĐỊNH DẠNG ĐẦU RA: StudyVault Quiz Format (SVQF) v1, là JSON, đặt trong một khối \`\`\`json.
 
@@ -55,8 +57,25 @@ QUY TẮC:
   "true_false": không có options, answer là true/false. "short_text": không có options, answer là mảng đáp án chấp nhận.
 - "single" và "multiple" có từ 2 đến 10 phương án. Chữ cái A, B, C… J ứng với phương án thứ 1, 2, 3… 10 trong "options".
 - KHÔNG ghi tiền tố "A.", "B)", "a/" trong nội dung phương án.
-- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Công thức viết LaTeX trong $...$; ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$ trong chuỗi JSON;
-  code dùng \`\`\`ngôn-ngữ.
+- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Code dùng \`\`\`ngôn-ngữ.
+
+CÔNG THỨC, ẢNH, SƠ ĐỒ:
+- Công thức viết LaTeX trong $...$ (trong dòng) hoặc $$...$$ (công thức riêng).
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Trong chuỗi JSON mỗi dấu \\ viết thành \\\\: "$\\\\frac{1}{2}$", "$\\\\sqrt{3}$", "$a \\\\cdot b$". Viết một dấu \\ là sai
+  ("\\f" thành ký tự điều khiển). Xuống dòng trong chuỗi viết \\n. Ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$.
+- Hình: bảng số liệu → bảng Markdown. Lưu đồ, sơ đồ khối, cây, sơ đồ quan hệ → khối \`\`\`mermaid ngay trong
+  chuỗi (các dòng nối bằng \\n, dùng "flowchart TD"; nhãn có ký tự đặc biệt đặt trong nháy kép, trong JSON viết \\").
+  Hình khác (hình học, đồ thị hàm số, hình TikZ, mạch điện, bản đồ, ảnh chụp) → ảnh "asset:" như dòng dưới.
+  KHÔNG chép mã TikZ, không bịa URL, không dùng ảnh ngoài.
+- Ảnh: ![Hình: mô tả ngắn](asset:<tên>) đặt đúng chỗ trong "stem", phương án hoặc "explanation".
+  Tên: "<key>-c<n>.png" cho hình của câu (thêm "-2", "-3"… nếu nhiều hình), "<key>-c<n>-<a|b|…>.png" cho hình
+  của một phương án, "<key>-c<n>-giai.png" cho hình chỉ có trong lời giải. <key> là "key" của phần, <n> là "n"
+  của câu; tên chỉ gồm a-z, 0-9, ".", "-", "_", tối đa 120 ký tự. Tên và mô tả ảnh không được để lộ đáp án.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
+
+QUY TẮC KHÁC:
 - Đặt "lockOptions": true nếu có phương án phụ thuộc vị trí như "Cả A và B", "Tất cả đều đúng",
   "Không có phương án nào đúng".
 - "difficulty": 1 là dễ, 2 là vừa, 3 là khó.
@@ -72,11 +91,13 @@ QUY TẮC:
 - Nếu nội dung dài hơn 80 câu: chia nhiều lô, mỗi lô tối đa 80 câu. Mỗi lô là một khối
   \`\`\`json đầy đủ (có "format", "version", "sections"), chép y nguyên "title" của bộ câu hỏi và "key",
   "title" của phần như ở lô đầu tiên (giống từng ký tự, không viết lại cho gọn), "n" của lô sau đánh tiếp lô trước. Hết một lô thì dừng và ghi: "Còn tiếp — trả lời 'tiếp' để lấy lô sau". Lô cuối ghi: "HẾT".
-- Ngoài khối \`\`\`json và dòng trạng thái lô, không viết gì thêm.
+- Ngay sau khối \`\`\`json, nếu có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào, câu mấy, trang mấy>".
+- Ngoài khối \`\`\`json, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.
 
 Trước khi trả lời, tự kiểm tra: số câu đã chép bằng số câu trong tài liệu; mỗi câu đúng số phương án;
 mọi đáp án nằm trong phạm vi phương án.",
-  "version": 3,
+  "version": 4,
 }
 `;
 
@@ -91,6 +112,8 @@ NHIỆM VỤ: Soạn 40 câu hỏi trắc nghiệm kiểm tra hiểu biết về
 - Mỗi câu một ý; câu "single" / "multiple" có 4 phương án; phương án nhiễu hợp lý, cùng độ dài và văn phong
   với đáp án đúng; tránh "Tất cả đều đúng" trừ khi thật cần (nếu dùng thì bật lockOptions).
 - Phân bố đáp án đúng đều giữa A/B/C/D, không dồn vào một chữ cái.
+- Hình: chỉ dùng hình có sẵn trong tài liệu (ảnh "asset:", ghi trang trong danh sách ảnh cần tải lên) hoặc bảng /
+  Mermaid tự vẽ khi thật cần.
 - Giải thích: mỗi câu có "explanation" ngắn (1–3 câu) nêu vì sao đáp án đúng, dựa trên tài liệu.
 - Chia phần theo chương/mục lớn của tài liệu, mỗi phần là một "section" ("key" lần lượt "p1", "p2"…).
   Trong mỗi phần, "n" đánh số liên tục từ 1.
@@ -135,8 +158,25 @@ QUY TẮC:
   "true_false": không có options, answer là true/false. "short_text": không có options, answer là mảng đáp án chấp nhận.
 - "single" và "multiple" có từ 2 đến 10 phương án. Chữ cái A, B, C… J ứng với phương án thứ 1, 2, 3… 10 trong "options".
 - KHÔNG ghi tiền tố "A.", "B)", "a/" trong nội dung phương án.
-- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Công thức viết LaTeX trong $...$; ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$ trong chuỗi JSON;
-  code dùng \`\`\`ngôn-ngữ.
+- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Code dùng \`\`\`ngôn-ngữ.
+
+CÔNG THỨC, ẢNH, SƠ ĐỒ:
+- Công thức viết LaTeX trong $...$ (trong dòng) hoặc $$...$$ (công thức riêng).
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Trong chuỗi JSON mỗi dấu \\ viết thành \\\\: "$\\\\frac{1}{2}$", "$\\\\sqrt{3}$", "$a \\\\cdot b$". Viết một dấu \\ là sai
+  ("\\f" thành ký tự điều khiển). Xuống dòng trong chuỗi viết \\n. Ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$.
+- Hình: bảng số liệu → bảng Markdown. Lưu đồ, sơ đồ khối, cây, sơ đồ quan hệ → khối \`\`\`mermaid ngay trong
+  chuỗi (các dòng nối bằng \\n, dùng "flowchart TD"; nhãn có ký tự đặc biệt đặt trong nháy kép, trong JSON viết \\").
+  Hình khác (hình học, đồ thị hàm số, hình TikZ, mạch điện, bản đồ, ảnh chụp) → ảnh "asset:" như dòng dưới.
+  KHÔNG chép mã TikZ, không bịa URL, không dùng ảnh ngoài.
+- Ảnh: ![Hình: mô tả ngắn](asset:<tên>) đặt đúng chỗ trong "stem", phương án hoặc "explanation".
+  Tên: "<key>-c<n>.png" cho hình của câu (thêm "-2", "-3"… nếu nhiều hình), "<key>-c<n>-<a|b|…>.png" cho hình
+  của một phương án, "<key>-c<n>-giai.png" cho hình chỉ có trong lời giải. <key> là "key" của phần, <n> là "n"
+  của câu; tên chỉ gồm a-z, 0-9, ".", "-", "_", tối đa 120 ký tự. Tên và mô tả ảnh không được để lộ đáp án.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
+
+QUY TẮC KHÁC:
 - Đặt "lockOptions": true nếu có phương án phụ thuộc vị trí như "Cả A và B", "Tất cả đều đúng",
   "Không có phương án nào đúng".
 - "difficulty": 1 là dễ, 2 là vừa, 3 là khó.
@@ -152,8 +192,10 @@ QUY TẮC:
 - Nếu nội dung dài hơn 80 câu: chia nhiều lô, mỗi lô tối đa 80 câu. Mỗi lô là một khối
   \`\`\`json đầy đủ (có "format", "version", "sections"), chép y nguyên "title" của bộ câu hỏi và "key",
   "title" của phần như ở lô đầu tiên (giống từng ký tự, không viết lại cho gọn), "n" của lô sau đánh tiếp lô trước. Hết một lô thì dừng và ghi: "Còn tiếp — trả lời 'tiếp' để lấy lô sau". Lô cuối ghi: "HẾT".
-- Ngoài khối \`\`\`json và dòng trạng thái lô, không viết gì thêm.",
-  "version": 4,
+- Ngay sau khối \`\`\`json, nếu có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào, câu mấy, trang mấy>".
+- Ngoài khối \`\`\`json, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.",
+  "version": 5,
 }
 `;
 
@@ -169,6 +211,8 @@ NHIỆM VỤ: Chép từng câu sang SVQF và chọn đáp án đúng.
 - Với mỗi câu, suy luận cẩn thận rồi điền "answer" và "explanation" ngắn gọn nêu lý do.
 - Câu nào không chắc chắn (kiến thức mơ hồ, đề có vẻ sai, nhiều đáp án hợp lý) thì ghi
   "confidence": "low" và "note" nói rõ vì sao. Người soạn sẽ duyệt lại các câu này.
+- Hình trong đề: chép đúng hình gốc thành ảnh "asset:" (kèm danh sách ảnh cần tải lên); chỉ vẽ lại bằng bảng /
+  Mermaid khi chép lại được chính xác hoàn toàn.
 
 ĐỊNH DẠNG ĐẦU RA: StudyVault Quiz Format (SVQF) v1, là JSON, đặt trong một khối \`\`\`json.
 
@@ -210,8 +254,25 @@ QUY TẮC:
   "true_false": không có options, answer là true/false. "short_text": không có options, answer là mảng đáp án chấp nhận.
 - "single" và "multiple" có từ 2 đến 10 phương án. Chữ cái A, B, C… J ứng với phương án thứ 1, 2, 3… 10 trong "options".
 - KHÔNG ghi tiền tố "A.", "B)", "a/" trong nội dung phương án.
-- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Công thức viết LaTeX trong $...$; ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$ trong chuỗi JSON;
-  code dùng \`\`\`ngôn-ngữ.
+- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Code dùng \`\`\`ngôn-ngữ.
+
+CÔNG THỨC, ẢNH, SƠ ĐỒ:
+- Công thức viết LaTeX trong $...$ (trong dòng) hoặc $$...$$ (công thức riêng).
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Trong chuỗi JSON mỗi dấu \\ viết thành \\\\: "$\\\\frac{1}{2}$", "$\\\\sqrt{3}$", "$a \\\\cdot b$". Viết một dấu \\ là sai
+  ("\\f" thành ký tự điều khiển). Xuống dòng trong chuỗi viết \\n. Ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$.
+- Hình: bảng số liệu → bảng Markdown. Lưu đồ, sơ đồ khối, cây, sơ đồ quan hệ → khối \`\`\`mermaid ngay trong
+  chuỗi (các dòng nối bằng \\n, dùng "flowchart TD"; nhãn có ký tự đặc biệt đặt trong nháy kép, trong JSON viết \\").
+  Hình khác (hình học, đồ thị hàm số, hình TikZ, mạch điện, bản đồ, ảnh chụp) → ảnh "asset:" như dòng dưới.
+  KHÔNG chép mã TikZ, không bịa URL, không dùng ảnh ngoài.
+- Ảnh: ![Hình: mô tả ngắn](asset:<tên>) đặt đúng chỗ trong "stem", phương án hoặc "explanation".
+  Tên: "<key>-c<n>.png" cho hình của câu (thêm "-2", "-3"… nếu nhiều hình), "<key>-c<n>-<a|b|…>.png" cho hình
+  của một phương án, "<key>-c<n>-giai.png" cho hình chỉ có trong lời giải. <key> là "key" của phần, <n> là "n"
+  của câu; tên chỉ gồm a-z, 0-9, ".", "-", "_", tối đa 120 ký tự. Tên và mô tả ảnh không được để lộ đáp án.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
+
+QUY TẮC KHÁC:
 - Đặt "lockOptions": true nếu có phương án phụ thuộc vị trí như "Cả A và B", "Tất cả đều đúng",
   "Không có phương án nào đúng".
 - "difficulty": 1 là dễ, 2 là vừa, 3 là khó.
@@ -227,7 +288,9 @@ QUY TẮC:
 - Nếu nội dung dài hơn 80 câu: chia nhiều lô, mỗi lô tối đa 80 câu. Mỗi lô là một khối
   \`\`\`json đầy đủ (có "format", "version", "sections"), chép y nguyên "title" của bộ câu hỏi và "key",
   "title" của phần như ở lô đầu tiên (giống từng ký tự, không viết lại cho gọn), "n" của lô sau đánh tiếp lô trước. Hết một lô thì dừng và ghi: "Còn tiếp — trả lời 'tiếp' để lấy lô sau". Lô cuối ghi: "HẾT".
-- Ngoài khối \`\`\`json và dòng trạng thái lô, không viết gì thêm.",
-  "version": 3,
+- Ngay sau khối \`\`\`json, nếu có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào, câu mấy, trang mấy>".
+- Ngoài khối \`\`\`json, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.",
+  "version": 4,
 }
 `;

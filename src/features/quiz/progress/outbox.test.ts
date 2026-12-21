@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../../../api/errors';
+import { ApiError, fromPostgrest } from '../../../api/errors';
 import type { AttemptPayload } from '../../../api/progress';
 import { createMemoryStorage, isGuestDataKey } from '../engine';
 import { flushOutbox, outboxKey, OUTBOX_MAX, pushOutbox, readOutbox } from './outbox';
@@ -51,5 +51,46 @@ describe('outbox', () => {
     });
     expect(sent).toEqual(['client-1']);
     expect(readOutbox(s, 'u1').map((p) => p.client_id)).toEqual(['client-3', 'client-4']);
+  });
+
+  it('mô phỏng hàng chờ cũ (trước batch E) gặp server 023: bài thi bị từ chối hẳn thì bỏ, rate_limited giữ', async () => {
+    // Hàng chờ ghi bởi bản cũ: có lượt thi thử (chấm trên máy) và lượt luyện tập của quiz nay đã kín.
+    const old = [
+      payload(1),
+      { ...payload(2), mode: 'practice' },
+      payload(3),
+      { ...payload(4), mode: 'practice' },
+      { ...payload(5), mode: 'practice' },
+    ];
+    const s = createMemoryStorage({ [outboxKey('u1')]: JSON.stringify(old) });
+    let limited = true;
+    const server = (p: AttemptPayload) => {
+      // 023: submit_attempt không nhận thi thử nữa (forbidden kèm lý do ở detail).
+      if (p.mode === 'exam')
+        return Promise.reject(
+          fromPostgrest({ code: '42501', message: 'forbidden', details: 'exam_server_only' }),
+        );
+      if (p.client_id === 'client-2')
+        return Promise.reject(
+          fromPostgrest({
+            code: '42501',
+            message: 'forbidden',
+            details: 'mode_not_allowed:practice',
+          }),
+        );
+      if (p.client_id === 'client-4' && limited)
+        return Promise.reject(
+          fromPostgrest({ code: 'P0001', message: 'rate_limited', details: '30' }),
+        );
+      return Promise.resolve();
+    };
+
+    expect(await flushOutbox(s, 'u1', server)).toEqual([]);
+    // Lượt 1–3 bị từ chối hẳn: bỏ; lượt 4 bị giới hạn: dừng, giữ lượt 4 và 5.
+    expect(readOutbox(s, 'u1').map((p) => p.client_id)).toEqual(['client-4', 'client-5']);
+
+    limited = false;
+    expect(await flushOutbox(s, 'u1', server)).toEqual(['client-4', 'client-5']);
+    expect(readOutbox(s, 'u1')).toEqual([]);
   });
 });

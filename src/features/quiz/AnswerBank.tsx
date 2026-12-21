@@ -1,22 +1,31 @@
-import { ArrowLeft, Eye, EyeOff, Search, SearchX, X } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Info, LockKeyhole, Search, SearchX, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Button, EmptyState, IconButton, cx } from '../../components/ui';
+import { Button, EmptyState, IconButton, Spinner, cx } from '../../components/ui';
 import { inputClass } from '../../components/ui/fieldStyles';
 import { t } from '../../i18n/t';
 import type { TranslationKey } from '../../i18n/vi';
 import { highlight, normalizeForSearch } from '../../lib/text';
 import { markdownToPlainText } from '../space/plainText';
+import { acceptedAnswers } from './answers';
 import { correctOptionIds, optionLetter, orderedQuestions } from './engine';
 import { OptionList } from './OptionList';
+import type { BankMode } from './policy';
 import { QuizText } from './QuizText';
-import type { QuizData, QuizQuestion } from './types';
+import { isKeyed, type PlayerQuestion, type PlayerQuiz } from './types';
 import { BackToTop } from './BackToTop';
 import { useChunkedList } from './useChunkedList';
 import { BANK_DISPLAYS, type BankDisplay } from './useQuizView';
 import { parsePositiveInt } from './util';
 
 export interface AnswerBankProps {
-  quiz: QuizData;
+  /**
+   * Quiz đã lọc theo chế độ kho: `full` có đáp án mọi câu; `reveals` chỉ câu đã có trong một lần nộp
+   * bài thi mới có đáp án; `questions` không câu nào có đáp án.
+   */
+  quiz: PlayerQuiz;
+  mode?: Exclude<BankMode, 'locked'>;
+  /** Đang tải đáp án đã mở (chế độ `reveals`). */
+  loading?: boolean;
   sectionTitles: ReadonlyMap<string, string>;
   display: BankDisplay;
   onDisplay: (display: BankDisplay) => void;
@@ -34,25 +43,21 @@ const DISPLAY_KEY: Record<BankDisplay, TranslationKey> = {
 };
 
 interface Indexed {
-  q: QuizQuestion;
+  q: PlayerQuestion;
   haystack: string;
 }
 
-function buildIndex(quiz: QuizData): Indexed[] {
+function buildIndex(quiz: PlayerQuiz): Indexed[] {
   return orderedQuestions(quiz).map((q) => ({
     q,
     haystack: normalizeForSearch(
       [q.stem_md, ...q.options.map((o) => o.md), q.explanation_md ?? '']
         .map(markdownToPlainText)
         // short_text không có phương án: tìm được theo các đáp án chấp nhận (P6-11).
-        .concat(q.type === 'short_text' ? acceptedAnswers(q) : [])
+        .concat(q.type === 'short_text' && isKeyed(q) ? acceptedAnswers(q) : [])
         .join(' '),
     ),
   }));
-}
-
-function acceptedAnswers(q: QuizQuestion): string[] {
-  return typeof q.answer === 'string' ? [q.answer] : q.answer;
 }
 
 /** Chữ thường (không phải Markdown) có tô sáng phần khớp (không dấu). */
@@ -84,7 +89,28 @@ function scrollBelowBar(el: HTMLElement, bar: HTMLElement | null) {
   window.scrollTo({ top: Math.max(0, top) });
 }
 
-function CorrectOnly({ q, query }: { q: QuizQuestion; query: string }) {
+function CorrectOnly({
+  q,
+  query,
+  lockedNote = true,
+}: {
+  q: PlayerQuestion;
+  query: string;
+  /** Câu chưa mở đáp án: hiện dòng "mở sau khi nộp" (kho `reveals`); false = không hiện gì. */
+  lockedNote?: boolean;
+}) {
+  if (!isKeyed(q)) {
+    if (!lockedNote) return null;
+    return (
+      <p
+        data-testid="bank-answer-locked"
+        className="flex items-start gap-2 rounded-xl border border-dashed border-border p-3 text-sm text-muted"
+      >
+        <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        {t('examGrading.bank.answerLocked')}
+      </p>
+    );
+  }
   if (q.type === 'short_text') {
     const accepted = acceptedAnswers(q);
     return (
@@ -122,6 +148,8 @@ function CorrectOnly({ q, query }: { q: QuizQuestion; query: string }) {
 /** Kho đáp án (L17–L20): thứ tự gốc, không trộn; 3 chế độ; tìm không dấu; Ctrl K. */
 export function AnswerBank({
   quiz,
+  mode = 'full',
+  loading = false,
   sectionTitles,
   display,
   onDisplay,
@@ -250,6 +278,23 @@ export function AnswerBank({
         <h1 className="text-xl font-bold">{t('quiz.bank.title')}</h1>
       </div>
 
+      {mode !== 'full' && (
+        <p
+          data-testid="bank-mode-note"
+          data-mode={mode}
+          className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 p-3 text-sm text-muted"
+        >
+          {loading ? (
+            <Spinner size="sm" />
+          ) : (
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          )}
+          {mode === 'reveals'
+            ? t('examGrading.bank.revealsNote')
+            : t('examGrading.bank.questionsNote')}
+        </p>
+      )}
+
       <div
         ref={stickyRef}
         className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 space-y-2 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-3"
@@ -369,18 +414,29 @@ export function AnswerBank({
                   />
                   {display === 'full' &&
                     (question.type === 'short_text' ? (
-                      <CorrectOnly q={question} query={q ?? ''} />
+                      <CorrectOnly q={question} query={q ?? ''} lockedNote={mode === 'reveals'} />
                     ) : (
-                      <OptionList
-                        question={question}
-                        options={question.options}
-                        selected={[]}
-                        reveal
-                        interactive={false}
-                        query={q}
-                      />
+                      <>
+                        <OptionList
+                          question={question}
+                          options={question.options}
+                          selected={[]}
+                          reveal
+                          interactive={false}
+                          query={q}
+                        />
+                        {!isKeyed(question) && (
+                          <CorrectOnly
+                            q={question}
+                            query={q ?? ''}
+                            lockedNote={mode === 'reveals'}
+                          />
+                        )}
+                      </>
                     ))}
-                  {display === 'answer' && <CorrectOnly q={question} query={q ?? ''} />}
+                  {display === 'answer' && (
+                    <CorrectOnly q={question} query={q ?? ''} lockedNote={mode === 'reveals'} />
+                  )}
                   {display === 'cards' && (
                     <>
                       <Button
@@ -398,7 +454,9 @@ export function AnswerBank({
                       >
                         {open ? t('quiz.bank.hide') : t('quiz.bank.reveal')}
                       </Button>
-                      {open && <CorrectOnly q={question} query={q ?? ''} />}
+                      {open && (
+                        <CorrectOnly q={question} query={q ?? ''} lockedNote={mode === 'reveals'} />
+                      )}
                     </>
                   )}
                   {question.explanation_md && (display !== 'cards' || open) && (

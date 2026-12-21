@@ -1,7 +1,7 @@
-// Tuỳ chọn và đoạn prompt dùng chung giữa các mẫu (quiz: SVQF, bài học: SVLF).
+// Tuỳ chọn và đoạn prompt dùng chung giữa các mẫu (quiz: SVQF, bài học: SVLF, bảng đáp án: SVAF).
 import { SVQF_LIMITS } from '../../formats';
 import { fillTemplate } from './options';
-import { BATCH_END, SPEC_SVLF, SPEC_SVQF } from './specs';
+import { BATCH_END, IMAGE_LIST_TITLE, SPEC_SVAF, SPEC_SVLF, SPEC_SVQF } from './specs';
 import type { OptionValues, TemplateOption } from './types';
 
 export const FENCE = '```';
@@ -23,7 +23,7 @@ export const batchSizeOption: TemplateOption = {
   key: 'batchSize',
   kind: 'number',
   label: 'Số câu mỗi lô',
-  hint: 'Tài liệu dài thì Claude chia nhiều lô; gõ "tiếp" để lấy lô sau.',
+  hint: 'Tài liệu dài thì AI chia nhiều lô; gõ "tiếp" để lấy lô sau.',
   default: 80,
   min: 10,
   max: 200,
@@ -38,10 +38,44 @@ export function renderSpec(values: OptionValues): string {
   });
 }
 
-/** Ghép ví dụ đầu ra như Claude trả lời: một khối ```json rồi dòng trạng thái lô. */
-export function exampleOutput(doc: unknown, status = 'HẾT'): string {
-  return `${FENCE}json\n${JSON.stringify(doc, null, 2)}\n${FENCE}\n\n${status}`;
+/** Danh sách "Ảnh cần tải lên" sau khối kết quả (rỗng khi không có ảnh). */
+function imageList(images: readonly (readonly [name: string, where: string])[]): string {
+  return images.length > 0
+    ? `\n\n${IMAGE_LIST_TITLE}\n${images.map(([name, where]) => `- ${name}: ${where}`).join('\n')}`
+    : '';
 }
+
+/**
+ * Ghép ví dụ đầu ra như AI trả lời: một khối ```json, danh sách ảnh cần tải lên (nếu có), rồi dòng
+ * trạng thái lô.
+ */
+export function exampleOutput(
+  doc: unknown,
+  status = BATCH_END,
+  images: readonly (readonly [name: string, where: string])[] = [],
+): string {
+  return `${FENCE}json\n${JSON.stringify(doc, null, 2)}\n${FENCE}${imageList(images)}\n\n${status}`;
+}
+
+/** `SPEC_SVAF` đã điền ngôn ngữ và cỡ lô (mẫu bảng đáp án, mẫu đề thi PDF). */
+export function renderKeySpec(values: { language?: unknown; batchSize?: unknown }): string {
+  return fillTemplate(SPEC_SVAF, {
+    language: String(values.language ?? 'vi'),
+    batchSize: Number(values.batchSize ?? keyBatchSizeOption.default),
+  });
+}
+
+/** Cỡ lô của bảng đáp án: mỗi câu chỉ một dòng nên lô lớn hơn lô câu hỏi. */
+export const keyBatchSizeOption: TemplateOption = {
+  key: 'batchSize',
+  kind: 'number',
+  label: 'Số câu mỗi lô',
+  hint: 'Đề dài thì AI chia nhiều lô; gõ "tiếp" để lấy lô sau.',
+  default: 200,
+  min: 50,
+  max: 500,
+  step: 50,
+};
 
 export const MAX_COUNT = SVQF_LIMITS.questionsPerImport;
 
@@ -78,7 +112,7 @@ export function renderLessonSpec(batchRule: string): string {
 }
 
 /**
- * Ghép ví dụ đầu ra như Claude trả lời: một khối ````markdown, danh sách ảnh cần tải lên (nếu có),
+ * Ghép ví dụ đầu ra như AI trả lời: một khối ````markdown, danh sách ảnh cần tải lên (nếu có),
  * rồi dòng trạng thái lô.
  */
 export function lessonExampleOutput(
@@ -86,9 +120,5 @@ export function lessonExampleOutput(
   images: readonly (readonly [name: string, where: string])[] = [],
   status = BATCH_END,
 ): string {
-  const list =
-    images.length > 0
-      ? `\n\nẢnh cần tải lên:\n${images.map(([name, where]) => `- ${name}: ${where}`).join('\n')}`
-      : '';
-  return `${FENCE}\`markdown\n${svlf.trim()}\n${FENCE}\`${list}\n\n${status}`;
+  return `${FENCE}\`markdown\n${svlf.trim()}\n${FENCE}\`${imageList(images)}\n\n${status}`;
 }

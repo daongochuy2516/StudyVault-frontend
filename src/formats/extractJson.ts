@@ -1,6 +1,7 @@
-// Bóc JSON từ văn bản dán vào (câu trả lời của Claude). Đặc tả: 07-content-formats.md §1.6.
+// Bóc JSON từ văn bản dán vào (câu trả lời của AI). Đặc tả: 07-content-formats.md §1.6.
 import JSON5 from 'json5';
 import type { FormatIssue } from './issues';
+import { repairJsonLatex, type LatexRepair } from './jsonRepair';
 
 export interface JsonContextLine {
   /** Số dòng (từ 1) trong văn bản đã chuẩn hoá. */
@@ -25,6 +26,19 @@ export interface ExtractResult {
   /** Mỗi lô một giá trị đã parse, theo thứ tự xuất hiện. Lô hỏng bị bỏ (có lỗi tương ứng). */
   batches: unknown[];
   errors: JsonIssue[];
+  /**
+   * Khối có dấu `\` của LaTeX đã được tự sửa trước khi parse (jsonRepair.ts): `batch` = khối thứ mấy
+   * (từ 0, như `batch` của lỗi), `seq` / `line` = chỗ sửa đầu tiên (dòng trong `text`), `count` = số chỗ.
+   * Giao diện báo W_LATEX_ESCAPE.
+   */
+  repairs: BatchRepair[];
+}
+
+export interface BatchRepair {
+  batch: number;
+  seq: string;
+  line: number;
+  count: number;
 }
 
 /** Bỏ BOM, khoảng trắng đầu/cuối, `\r\n` → `\n`, chuẩn hoá Unicode NFC. */
@@ -126,28 +140,39 @@ interface ParseFailure {
   message: string;
 }
 
-/** `JSON.parse`, lỗi thì `JSON5.parse` (dấu phẩy thừa, chú thích, nháy đơn, khoá không nháy). */
+/**
+ * Sửa dấu `\` của LaTeX (repairJsonLatex), rồi `JSON.parse`, lỗi thì `JSON5.parse` (dấu phẩy thừa, chú
+ * thích, nháy đơn, khoá không nháy). Văn bản đã sửa vẫn hỏng thì thử bản gốc (phòng khi bản sửa làm hỏng),
+ * vị trí lỗi tính trên bản gốc. `repairs` = các chỗ đã sửa (rỗng khi dùng bản gốc).
+ */
 export function parseJsonLenient(
   source: string,
-): { ok: true; value: unknown } | { ok: false; error: ParseFailure } {
+): { ok: true; value: unknown; repairs: LatexRepair[] } | { ok: false; error: ParseFailure } {
+  const repaired = repairJsonLatex(source);
   try {
-    return { ok: true, value: JSON.parse(source) as unknown };
+    return { ok: true, value: JSON.parse(repaired.text) as unknown, repairs: repaired.repairs };
   } catch {
     // thử JSON5
   }
   try {
-    return { ok: true, value: JSON5.parse(source) as unknown };
+    return { ok: true, value: JSON5.parse(repaired.text) as unknown, repairs: repaired.repairs };
   } catch (e) {
-    const err = e as { message?: unknown; lineNumber?: unknown; columnNumber?: unknown };
-    return {
-      ok: false,
-      error: {
-        line: typeof err.lineNumber === 'number' ? err.lineNumber : 1,
-        column: typeof err.columnNumber === 'number' ? err.columnNumber : 1,
-        message: typeof err.message === 'string' ? err.message : String(e),
-      },
-    };
+    if (repaired.repairs.length === 0) return { ok: false, error: parseFailure(e) };
   }
+  try {
+    return { ok: true, value: JSON5.parse(source) as unknown, repairs: [] };
+  } catch (e) {
+    return { ok: false, error: parseFailure(e) };
+  }
+}
+
+function parseFailure(e: unknown): ParseFailure {
+  const err = e as { message?: unknown; lineNumber?: unknown; columnNumber?: unknown };
+  return {
+    line: typeof err.lineNumber === 'number' ? err.lineNumber : 1,
+    column: typeof err.columnNumber === 'number' ? err.columnNumber : 1,
+    message: typeof err.message === 'string' ? err.message : String(e),
+  };
 }
 
 const CONTEXT_WIDTH = 160;
@@ -204,18 +229,24 @@ export function extractJson(input: string): ExtractResult {
   const chunks = fenced.length > 0 ? fenced : brace ? [brace] : [];
   if (chunks.length === 0) {
     const issue = makeJsonIssue(text, null, 1, 1, 'No JSON object found');
-    return { text, batches: [], errors: [issue] };
+    return { text, batches: [], errors: [issue], repairs: [] };
   }
   const batches: unknown[] = [];
   const errors: JsonIssue[] = [];
+  const repairs: BatchRepair[] = [];
   chunks.forEach((chunk, i) => {
     const res = parseJsonLenient(chunk.source);
     if (res.ok) {
       batches.push(res.value);
+      const first = res.repairs[0];
+      if (first) {
+        const pos = absolutePosition(text, chunk.offset, first.line, 1);
+        repairs.push({ batch: i, seq: first.seq, line: pos.line, count: res.repairs.length });
+      }
       return;
     }
     const pos = absolutePosition(text, chunk.offset, res.error.line, res.error.column);
     errors.push(makeJsonIssue(text, i, pos.line, pos.column, res.error.message));
   });
-  return { text, batches, errors };
+  return { text, batches, errors, repairs };
 }

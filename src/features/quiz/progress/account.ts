@@ -131,7 +131,8 @@ export function useAccountProgressStore(
 
   const recordFinished = useCallback(
     (session: Session, result: GradedIds) => {
-      if (userId === null) return;
+      // Bài thi chấm trên máy chủ không bao giờ gửi submit_attempt (D-51).
+      if (userId === null || session.exam) return;
       patchWrong(result);
       const payload: AttemptPayload | null = payloadOf(session, true);
       if (!payload) return;
@@ -157,6 +158,18 @@ export function useAccountProgressStore(
       );
     },
     [userId, patchWrong, sendAttempt, queryClient, itemId],
+  );
+
+  // Bài thi đã được submit_exam chấm và ghi lượt làm: chỉ tải lại số liệu (tóm tắt, /me, lịch ôn,
+  // kho đáp án).
+  const recordExamGraded = useCallback(
+    (_session: Session, _summary: GradedIds) => {
+      if (userId === null) return;
+      setSyncState('saved');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.progress.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.exams.reveals(itemId) });
+    },
+    [userId, queryClient, itemId],
   );
 
   const setFlag = useCallback(
@@ -189,9 +202,20 @@ export function useAccountProgressStore(
       syncState,
       recordGraded,
       recordFinished,
+      recordExamGraded,
       setFlag,
       resetWrong,
     }),
-    [data, summary.error, reload, syncState, recordGraded, recordFinished, setFlag, resetWrong],
+    [
+      data,
+      summary.error,
+      reload,
+      syncState,
+      recordGraded,
+      recordFinished,
+      recordExamGraded,
+      setFlag,
+      resetWrong,
+    ],
   );
 }

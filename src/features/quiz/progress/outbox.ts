@@ -71,7 +71,11 @@ function removeFromOutbox(storage: StorageLike, userId: string, clientId: string
 
 const PERMANENT_CODES = new Set(['not_found', 'invalid_input', 'too_large', 'forbidden']);
 
-/** Server đã từ chối hẳn (gửi lại cũng vậy), khác với mất mạng / lỗi tạm. */
+/**
+ * Server đã từ chối hẳn (gửi lại cũng vậy), khác với mất mạng / lỗi tạm. `forbidden` gồm mọi lý do
+ * ở detail (023: `exam_server_only` với lượt thi thử cũ của quiz chỉ thi, `mode_not_allowed:*`):
+ * bỏ lượt đó thay vì kẹt cả hàng chờ. `rate_limited` là lỗi tạm: giữ, gửi lại lần sau.
+ */
 export function isPermanentError(error: unknown): boolean {
   return error instanceof ApiError && PERMANENT_CODES.has(error.code);
 }

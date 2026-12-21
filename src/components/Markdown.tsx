@@ -41,7 +41,9 @@ import { rehypeClobberedLinks, rehypeEnhance, textOf } from './markdown/rehype';
   hoặc từ Claude qua prompt mẫu nên coi là không tin cậy.
 
   Hai chế độ:
-  - compact (quiz, mô tả thẻ): như Phase 2, HTML thô bị bỏ hẳn, không thêm gì.
+  - compact (quiz, mô tả thẻ): như Phase 2, HTML thô bị bỏ hẳn, không thêm gì. Riêng quiz (batch E,
+    D-52): `diagrams` bật Mermaid; có nguồn URL asset (MarkdownAssetsProvider hoặc prop resolveAsset)
+    thì ảnh `asset:` chưa có URL hiện khung giữ chỗ như bản đầy đủ (không có nguồn thì bỏ ảnh).
   - đầy đủ (bài học, mô tả không gian): thêm HTML thô trong danh sách cho phép (details, summary,
     kbd, sub, sup, mark, br), callout GFM, nút copy code, Mermaid (lười), khung giữ chỗ cho asset
     chưa có URL, ngắt trang in `<!-- pagebreak -->`. Id + neo heading chỉ khi `headingIds`
@@ -128,6 +130,8 @@ const COMPACT =
 
 interface RenderOptions {
   full: boolean;
+  /** Vẽ khối ```mermaid cả ở bản gọn (quiz). Bản đầy đủ luôn vẽ. */
+  diagrams?: boolean;
   /** Prop resolveAsset (cũ) thắng MarkdownAssetsProvider nếu cả hai cùng có. */
   resolveAsset?: AssetResolver;
 }
@@ -138,7 +142,8 @@ const RenderContext = createContext<RenderOptions>({ full: false });
 
 type ResolvedUrl =
   | { kind: 'url'; url: string }
-  | { kind: 'asset-missing'; name: string; pending: boolean }
+  // provided: trang có nguồn URL asset (provider / prop), tức ảnh này thật sự thiếu hoặc đang tải.
+  | { kind: 'asset-missing'; name: string; pending: boolean; provided: boolean }
   | { kind: 'none' };
 
 function useResolveUrl(): (url: string | undefined) => ResolvedUrl {
@@ -151,7 +156,12 @@ function useResolveUrl(): (url: string | undefined) => ResolvedUrl {
       const name = assetName(url);
       const resolved = safeResolvedUrl(resolve?.(name));
       if (resolved) return { kind: 'url', url: resolved };
-      return { kind: 'asset-missing', name, pending: assets.pending === true };
+      return {
+        kind: 'asset-missing',
+        name,
+        pending: assets.pending === true,
+        provided: resolve !== undefined,
+      };
     }
     return { kind: 'url', url };
   };
@@ -181,7 +191,8 @@ const MarkdownImage: NonNullable<Components['img']> = ({ node, src, alt, title }
   void node;
   const { full } = useContext(RenderContext);
   const resolved = useResolveUrl()(typeof src === 'string' ? src : undefined);
-  if (resolved.kind === 'asset-missing' && full) {
+  // Bản gọn (quiz) chỉ hiện khung khi trang có nguồn URL asset: không có thì bỏ ảnh như trước.
+  if (resolved.kind === 'asset-missing' && (full || resolved.provided)) {
     const label = resolved.pending
       ? t('reader.asset.loading', { name: resolved.name })
       : t('reader.asset.missing', { name: resolved.name });
@@ -190,7 +201,11 @@ const MarkdownImage: NonNullable<Components['img']> = ({ node, src, alt, title }
         role="img"
         aria-label={label}
         data-asset-missing=""
-        className="inline-flex min-h-24 max-w-full items-center gap-2 rounded-lg border border-dashed border-border bg-surface-2 px-4 py-3 align-middle text-sm text-muted"
+        className={
+          full
+            ? 'inline-flex min-h-24 max-w-full items-center gap-2 rounded-lg border border-dashed border-border bg-surface-2 px-4 py-3 align-middle text-sm text-muted'
+            : 'inline-flex min-h-16 max-w-full items-center gap-2 rounded-lg border border-dashed border-border bg-surface-2 px-3 py-2 align-middle text-sm text-muted'
+        }
       >
         <ImageOff className="size-5 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-all" aria-hidden="true">
@@ -274,9 +289,9 @@ function withCopy(block: ReactNode, text: string): ReactNode {
 }
 
 // Khối code có ngôn ngữ thì giao cho CodeBlock (Shiki lười); ```mermaid thì vẽ sơ đồ (chế độ đầy
-// đủ). Inline code không đi qua đây (chỉ <pre> mới bị thay).
+// đủ, hoặc bản gọn có `diagrams`). Inline code không đi qua đây (chỉ <pre> mới bị thay).
 const MarkdownPre: NonNullable<Components['pre']> = ({ node, ...rest }) => {
-  const { full } = useContext(RenderContext);
+  const { full, diagrams } = useContext(RenderContext);
   const plain = <pre {...rest} />;
   const code = node?.children.find(
     (child): child is HastElement => child.type === 'element' && child.tagName === 'code',
@@ -285,7 +300,7 @@ const MarkdownPre: NonNullable<Components['pre']> = ({ node, ...rest }) => {
   const source = code ? textOf(code) : '';
   const trimmed = source.endsWith('\n') ? source.slice(0, -1) : source;
 
-  if (full && language?.toLowerCase() === 'mermaid') {
+  if ((full || diagrams) && language?.toLowerCase() === 'mermaid') {
     return <MermaidBlock code={trimmed} fallback={plain} />;
   }
   const block =
@@ -405,6 +420,11 @@ export interface MarkdownProps {
   /** Bản gọn cho quiz / mô tả thẻ: không HTML thô, callout, neo, copy, Mermaid. */
   compact?: boolean;
   /**
+   * Vẽ khối ```mermaid ngay cả khi compact (đề / phương án / lời giải quiz, batch E). Bản đầy đủ
+   * luôn vẽ, prop này không đổi gì.
+   */
+  diagrams?: boolean;
+  /**
    * Gắn id `h-<slug>` + neo cho heading (chỉ trình đọc bài học, cần cho mục lục `toc`). Mô tả
    * không gian, ghi chú link không bật. Bỏ qua khi compact.
    */
@@ -416,6 +436,7 @@ export function Markdown({
   className,
   resolveAsset,
   compact = false,
+  diagrams = false,
   headingIds = false,
 }: MarkdownProps) {
   const classes = [BASE, compact ? COMPACT : FULL, className].filter(Boolean).join(' ');
@@ -463,7 +484,7 @@ export function Markdown({
 
   return (
     <div className={classes}>
-      <RenderContext value={{ full: !compact, resolveAsset }}>
+      <RenderContext value={{ full: !compact, diagrams, resolveAsset }}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath, remarkDisplayMath]}
           remarkRehypeOptions={{

@@ -8,19 +8,31 @@
 // một lần dán, câu trùng số được giữ cả hai (cảnh báo W_NUMBER_GAP, chặn bước Lưu vì import_quiz từ
 // chối).
 //
+// Bảng đáp án SVAF (đề PDF, D-53): mỗi khối được đổi sang SVQF giả (svafToSvqf) rồi đi đúng đường trên,
+// nên thay câu theo key + n và prompt sửa lỗi dùng lại nguyên vẹn; thêm cảnh báo riêng (W_KEY_*).
+//
 // Định danh câu (`qid`) để ghi chỉnh sửa: `${key}|${n}|${thứ tự trong các câu cùng n của phần}`,
 // không đổi khi dán thêm lô khác phần / khác số. Câu lỗi (chưa qua được kiểm tra) dùng vị trí trong
 // lô: `err|${lô}|${khối}|${phần}|${câu}`.
 import {
-  extractJson,
-  normalizeSectionKey,
-  parseSvqf,
-  uniqueSectionKey,
+  answerKeySectionCounts,
+  collectKeyWarnings,
   collectWarnings,
   describeIssuePath,
+  detectFormat,
+  EMPTY_SVAF_META,
+  extractJson,
   LANGUAGE_RE,
+  latexRepairWarnings,
+  mergeAnswerKeyMeta,
+  mergeKeyErrors,
+  normalizeSectionKey,
+  parseSvqf,
+  svafToSvqf,
   SVQF_LIMITS,
+  uniqueSectionKey,
   type FormatIssue,
+  type SvafMeta,
 } from '../../../formats';
 import { normalizeForSearch, slugify } from '../../../lib/text';
 import type { ImportPayload, ImportQuestion } from '../../quiz/types';
@@ -102,11 +114,24 @@ export interface Analysis {
   globalWarnings: FormatIssue[];
   questionCount: number;
   title: string | null;
+  /** Định dạng đã phân tích. */
+  format: 'svqf' | 'svaf';
+  /** Thông tin bảng đáp án đã gộp (chỉ có ý nghĩa với `format: 'svaf'`). */
+  meta: SvafMeta;
 }
 
 export interface AnalyzeOptions {
   /** Đề các câu đã có trong quiz đích (W_DUP_STEM). */
   existingStems?: readonly string[];
+  /** Tên ảnh quiz đích dùng được (+ ảnh đã chọn chờ tải); không truyền thì bỏ qua W_MISSING_ASSET. */
+  assets?: Iterable<string>;
+  /** 'svqf' (mặc định): bộ câu hỏi. 'svaf': bảng đáp án của đề PDF (trình nhập đề PDF). */
+  format?: 'svqf' | 'svaf';
+  /** Số trang của file PDF đã chọn (SVAF, W_KEY_PAGE_RANGE). */
+  pdfPages?: number;
+  /** Quiz đích là quiz kín và tên ảnh dùng chung của không gian (W_SHARED_EXPLANATION_ASSET). */
+  secretQuiz?: boolean;
+  sharedAssets?: Iterable<string>;
 }
 
 // ---- Tiện ích đọc dữ liệu thô --------------------------------------------------------------
@@ -185,6 +210,9 @@ interface BlockContext {
   overrides: ReadonlyMap<string, QuestionOverride>;
   errorRows: ErrorRow[];
   sectionErrors: SectionError[];
+  format: 'svqf' | 'svaf';
+  /** Thông tin bảng đáp án của từng khối (theo chỉ số toàn cục). */
+  metas: (SvafMeta | null)[];
 }
 
 function blockRow(ctx: BlockContext, qid: string, issues: FormatIssue[]): ErrorRow {
@@ -218,9 +246,34 @@ function errorPosition(issue: FormatIssue): { si: number | null; qi: number | nu
  * gốc khối làm hỏng cả khối, lỗi của phần (thiếu tiêu đề…) làm hỏng cả phần. Khoá phần chưa đặt ở đây
  * mà đặt lúc gộp, trên mọi phần của mọi lô (như parseSvqf).
  */
-function processBlock(raw: unknown, ctx: BlockContext): BlockSection[] {
-  const full = parseSvqf(raw);
-  const errors = full.errors.map((e) => ({ ...e, batch: ctx.global }));
+function processBlock(input: unknown, ctx: BlockContext): BlockSection[] {
+  let raw = input;
+  let errors: FormatIssue[];
+  if (ctx.format === 'svaf') {
+    // Bảng đáp án: kiểm SVAF rồi dùng tài liệu SVQF giả (cùng chỉ số phần / câu) cho mọi bước sau.
+    const conv = svafToSvqf(input, ctx.global);
+    ctx.metas[ctx.global] = conv.meta;
+    const svqfErrors = conv.doc ? parseSvqf(conv.doc).errors : [];
+    errors = mergeKeyErrors(
+      conv.errors,
+      svqfErrors.map((e) => ({ ...e, batch: ctx.global })),
+    );
+    if (!conv.doc) {
+      ctx.errorRows.push(blockRow(ctx, `blk|${ctx.batch.id}|${ctx.chunk}`, errors));
+      return [];
+    }
+    raw = conv.doc;
+  } else if (detectFormat(input) === 'svaf') {
+    // Dán nhầm bảng đáp án vào trình nhập quiz.
+    ctx.errorRows.push(
+      blockRow(ctx, `blk|${ctx.batch.id}|${ctx.chunk}`, [
+        { code: 'E_FORMAT', path: 'format', batch: ctx.global, params: { reason: 'answer_key' } },
+      ]),
+    );
+    return [];
+  } else {
+    errors = parseSvqf(input).errors.map((e) => ({ ...e, batch: ctx.global }));
+  }
   const rootErrors = errors.filter((e) => errorPosition(e).si === null);
   if (rootErrors.length > 0) {
     ctx.errorRows.push(blockRow(ctx, `blk|${ctx.batch.id}|${ctx.chunk}`, rootErrors));
@@ -393,6 +446,9 @@ export function analyzeBatches(
   options: AnalyzeOptions = {},
 ): Analysis {
   const overrides = new Map(overrideList.map((o) => [o.qid, o]));
+  const format = options.format ?? 'svqf';
+  const metas: (SvafMeta | null)[] = [];
+  const repairWarnings: FormatIssue[] = [];
   const blocks: unknown[] = [];
   const allErrorRows: ErrorRow[] = [];
   const sectionErrors: SectionError[] = [];
@@ -487,7 +543,15 @@ export function analyzeBatches(
     reports.push(report);
     const ex = extractJson(batch.text);
     const noJson = ex.errors.find((e) => e.batch === null);
-    const ctxBase = { batch, batchIndex, overrides, errorRows: allErrorRows, sectionErrors };
+    const ctxBase = {
+      batch,
+      batchIndex,
+      overrides,
+      errorRows: allErrorRows,
+      sectionErrors,
+      format,
+      metas,
+    };
     if (noJson) {
       allErrorRows.push(
         blockRow({ ...ctxBase, chunk: 0, global: blocks.length }, `blk|${batch.id}|0`, [noJson]),
@@ -497,6 +561,10 @@ export function analyzeBatches(
     const failed = new Map(ex.errors.map((e) => [e.batch, e]));
     const chunkCount = ex.batches.length + ex.errors.length;
     report.blocks = chunkCount;
+    // Dấu \ của LaTeX đã tự sửa: cảnh báo theo khối (chỉ số toàn cục).
+    repairWarnings.push(
+      ...latexRepairWarnings(ex.repairs.map((r) => ({ ...r, batch: blocks.length + r.batch }))),
+    );
     let next = 0;
     for (let chunk = 0; chunk < chunkCount; chunk++) {
       const ctx: BlockContext = { ...ctxBase, chunk, global: blocks.length };
@@ -636,8 +704,31 @@ export function analyzeBatches(
           })),
         };
 
+  // Mã đề khác nhau giữa các khối của bảng đáp án: lỗi chặn Lưu.
+  const metaErrors: FormatIssue[] = [];
+  const meta = format === 'svaf' ? mergeAnswerKeyMeta(metas, metaErrors) : EMPTY_SVAF_META;
+  globalErrors.push(...metaErrors);
+
   const warnings = payload
-    ? collectWarnings(payload, { existingStems: options.existingStems })
+    ? [
+        ...repairWarnings,
+        ...collectWarnings(payload, {
+          existingStems: options.existingStems,
+          assets: options.assets,
+          ...(options.secretQuiz && options.sharedAssets
+            ? { secretQuiz: true, sharedAssets: options.sharedAssets }
+            : {}),
+          answerKey: format === 'svaf',
+        }),
+        ...(format === 'svaf'
+          ? collectKeyWarnings(
+              payload,
+              meta,
+              answerKeySectionCounts(blocks, payload),
+              options.pdfPages !== undefined ? { pdfPages: options.pdfPages } : {},
+            )
+          : []),
+      ]
     : [];
   const issuesAt = new Map<string, FormatIssue[]>();
   const globalWarnings: FormatIssue[] = [];
@@ -693,6 +784,8 @@ export function analyzeBatches(
     globalWarnings,
     questionCount,
     title,
+    format,
+    meta,
   };
 }
 
@@ -705,11 +798,30 @@ function languageOf(blocks: readonly unknown[]): string {
   return 'vi';
 }
 
-/** Cảnh báo sửa được bằng "Sửa tự động" (W_PREFIX, W_LOCK_SUGGEST, số câu trùng). */
-export function isAutoFixable(issue: FormatIssue): boolean {
+/**
+ * Cảnh báo sửa được bằng "Sửa tự động" (autoFixPayload): W_PREFIX, W_LOCK_SUGGEST, số câu trùng,
+ * W_MATH_DELIM, W_AI_ARTIFACT, W_NUMERIC_VARIANT.
+ *
+ * Bảng đáp án (`format: 'svaf'`): số câu trùng KHÔNG sửa tự động. Bỏ số của câu sau thì import_quiz
+ * đánh số tiếp, phiếu trả lời có hai dòng "Câu 2" và câu in trên đề không còn khớp đáp án; số câu
+ * là thứ duy nhất nối đáp án với đề, nên phải để người soạn (hoặc AI qua prompt sửa lỗi) sửa.
+ */
+export function isAutoFixable(issue: FormatIssue, format: 'svqf' | 'svaf' = 'svqf'): boolean {
   return (
     issue.code === 'W_PREFIX' ||
     issue.code === 'W_LOCK_SUGGEST' ||
-    (issue.code === 'W_NUMBER_GAP' && issue.params?.reason === 'duplicate')
+    issue.code === 'W_MATH_DELIM' ||
+    issue.code === 'W_AI_ARTIFACT' ||
+    issue.code === 'W_NUMERIC_VARIANT' ||
+    (format === 'svqf' && issue.code === 'W_NUMBER_GAP' && issue.params?.reason === 'duplicate')
   );
+}
+
+/**
+ * Cảnh báo chỉ để báo, không gửi vào prompt sửa lỗi: W_LATEX_ESCAPE (dấu \ của LaTeX đã được sửa
+ * trước khi parse), W_KEY_ANSWER_PAGES (người soạn bỏ trang đáp án khỏi file PDF; AI không sửa được,
+ * và không được mời AI bỏ "answerPages").
+ */
+export function isInformational(issue: FormatIssue): boolean {
+  return issue.code === 'W_LATEX_ESCAPE' || issue.code === 'W_KEY_ANSWER_PAGES';
 }

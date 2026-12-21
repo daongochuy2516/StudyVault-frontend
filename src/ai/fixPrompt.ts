@@ -1,9 +1,12 @@
-// Prompt sửa lỗi tự sinh từ kết quả kiểm SVQF (08 §4.7). Nội dung gửi Claude, không qua t().
+// Prompt sửa lỗi tự sinh từ kết quả kiểm SVQF / SVAF (08 §4.7). Nội dung gửi AI, không qua t().
 // Lỗi được nhóm theo phần / câu và gọi bằng "key" của phần + "n" của câu, để khi dán kết quả sửa,
 // wizard thay đúng các câu trùng (key + n).
 import type { ImportPayload } from '../features/quiz/types';
 import {
   OPTION_LETTERS,
+  SVAF_FORMAT,
+  SVAF_LIMITS,
+  SVAF_VERSION,
   SVQF_FORMAT,
   SVQF_LIMITS,
   SVQF_VERSION,
@@ -11,7 +14,7 @@ import {
   type FormatIssue,
   type IssueLocation,
 } from '../formats';
-import { SPEC_SVQF_RULES_SHORT } from './templates/specs';
+import { SPEC_SVAF_RULES_SHORT, SPEC_SVQF_RULES_SHORT } from './templates/specs';
 
 /** Số lỗi tối đa trong một prompt; còn nữa thì gửi ở prompt sau. */
 export const FIX_PROMPT_MAX_ISSUES = 50;
@@ -25,6 +28,8 @@ export interface FixPromptContext {
   payload?: ImportPayload | null;
   /** Mặc định FIX_PROMPT_MAX_ISSUES. */
   maxIssues?: number;
+  /** Định dạng đã dán: SVQF (bộ câu hỏi, mặc định) hay SVAF (bảng đáp án của đề PDF). */
+  format?: 'svqf' | 'svaf';
 }
 
 export interface FixPrompt {
@@ -166,6 +171,17 @@ function invalidText(loc: IssueLocation, path: string): string {
       return '"language" phải là mã ngôn ngữ như "vi", "en"';
     case 'lockOptions':
       return '"lockOptions" phải là true hoặc false';
+    case 'label':
+      return `"label" là nhãn in trên đề (ví dụ "1a"), tối đa ${SVAF_LIMITS.label} ký tự, chỉ gồm chữ, số và . ( ) / -`;
+    case 'examCode':
+      return `"examCode" là mã đề (ví dụ "101"), tối đa ${SVAF_LIMITS.examCode} ký tự`;
+    case 'page':
+    case 'pages':
+      return `${quote(loc.field, path)} phải là số trang trong FILE PDF (trang đầu là 1), tối đa ${SVAF_LIMITS.page}`;
+    case 'answerPages':
+      return `"answerPages" là mảng số trang chứa đáp án / lời giải trong file PDF, tối đa ${SVAF_LIMITS.answerPages} trang`;
+    case 'count':
+      return `"count" là số câu in trên đề của phần, số nguyên từ 1`;
     default:
       if (loc.index !== null) return `${elementName(loc.field, loc.index)} phải là chuỗi`;
       return `${quote(loc.field, path)} sai kiểu dữ liệu`;
@@ -210,7 +226,7 @@ function answerTypeText(loc: IssueLocation, p: Record<string, unknown>): string 
 
 function jsonText(issue: FormatIssue): string {
   // `batch: null` chỉ đến từ nhánh "không tìm thấy JSON" của extractJson; khi đó `context` là vài dòng
-  // đầu của bài dán (thường là lời Claude), không phải chỗ lỗi cú pháp.
+  // đầu của bài dán (thường là lời của AI), không phải chỗ lỗi cú pháp.
   if (issue.batch === null) return `không tìm thấy khối ${FENCE}json nào`;
   const ctx = (issue as { context?: { line: number; text: string }[] }).context;
   const line = (issue as { line?: number }).line;
@@ -237,16 +253,29 @@ function describeIssue(item: Located, ctx: FixPromptContext): string {
   switch (issue.code) {
     case 'E_JSON':
       return jsonText(issue);
-    case 'E_FORMAT':
-      if (loc.field === 'format') return `"format" phải là "${SVQF_FORMAT}"`;
-      if (loc.field === 'version') return `"version" phải là ${SVQF_VERSION}`;
-      return `không phải SVQF: phải là object có "format": "${SVQF_FORMAT}" và "version": ${SVQF_VERSION}`;
+    case 'E_FORMAT': {
+      const key = ctx.format === 'svaf' || p.reason === 'svaf';
+      const format = key ? SVAF_FORMAT : SVQF_FORMAT;
+      const version = key ? SVAF_VERSION : SVQF_VERSION;
+      if (p.reason === 'quiz') {
+        return `đây là bộ câu hỏi SVQF, không phải bảng đáp án: chỉ gửi đáp án theo số câu với "format": "${SVAF_FORMAT}"`;
+      }
+      if (p.reason === 'answer_key') {
+        return `đây là bảng đáp án SVAF, không phải bộ câu hỏi: gửi đầy đủ đề, phương án và đáp án với "format": "${SVQF_FORMAT}"`;
+      }
+      if (loc.field === 'format') return `"format" phải là "${format}"`;
+      if (loc.field === 'version') return `"version" phải là ${version}`;
+      return `không phải ${key ? 'SVAF' : 'SVQF'}: phải là object có "format": "${format}" và "version": ${version}`;
+    }
     case 'E_REQUIRED':
       if (loc.index === null && loc.field !== null && ARRAY_FIELDS.has(loc.field)) {
         return `thiếu ${field} hoặc ${field} rỗng`;
       }
       return `thiếu ${field}`;
     case 'E_INVALID':
+      if (p.reason === 'mismatch' && loc.field === 'examCode') {
+        return `"examCode" là "${String(p.examCode)}" nhưng lô trước là "${String(p.expected)}"; mỗi lần chỉ gửi đáp án của MỘT mã đề`;
+      }
       return invalidText(loc, issue.path);
     case 'E_OPTIONS_COUNT':
       return `có ${String(p.count)} phương án, cần từ ${String(p.min ?? SVQF_LIMITS.minOptions)} đến ${String(p.max ?? SVQF_LIMITS.maxOptions)}`;
@@ -286,7 +315,38 @@ function describeIssue(item: Located, ctx: FixPromptContext): string {
       return `${where} dùng ảnh "asset:${String(p.name)}" chưa có; bỏ ảnh hoặc ghi đúng tên tệp`;
     }
     case 'W_ANSWER_SKEW':
-      return `đáp án đúng dồn vào "${String(p.letter)}" (${String(p.percent)}% số câu "single"); đổi thứ tự phương án của một số câu (sửa "answer" theo) để đáp án phân bố đều và gửi lại các câu đã đổi`;
+      return ctx.format === 'svaf'
+        ? `đáp án dồn vào "${String(p.letter)}" (${String(p.percent)}% số câu "single"); đối chiếu lại bảng đáp án gốc, chỉ sửa câu chép sai`
+        : `đáp án đúng dồn vào "${String(p.letter)}" (${String(p.percent)}% số câu "single"); đổi thứ tự phương án của một số câu (sửa "answer" theo) để đáp án phân bố đều và gửi lại các câu đã đổi`;
+    case 'W_ASSET_NAME': {
+      const where = loc.index !== null ? elementName(loc.field, loc.index) : field;
+      return `${where} dùng tên ảnh "asset:${String(p.name)}" không hợp lệ; tên chỉ gồm a-z, 0-9, ".", "-", "_", tối đa 120 ký tự, ví dụ "p1-c4.png"`;
+    }
+    case 'W_LATEX_ESCAPE':
+      return `dấu \\ của LaTeX (ví dụ ${String(p.seq)}) viết một lần trong chuỗi JSON; mỗi dấu \\ phải viết thành \\\\, ví dụ "$\\\\frac{1}{2}$"`;
+    case 'W_MATH_DELIM': {
+      const where = loc.index !== null ? elementName(loc.field, loc.index) : field;
+      return `${where} viết công thức bằng \\( \\) hoặc \\[ \\]; chỉ dùng $...$ và $$...$$`;
+    }
+    case 'W_AI_ARTIFACT': {
+      const where = loc.index !== null ? elementName(loc.field, loc.index) : field;
+      return `${where} còn dấu trích dẫn của giao diện chat (【…】, [cite: …]); bỏ đi`;
+    }
+    case 'W_NUMERIC_VARIANT':
+      return `"answer" có "${String(p.answer)}" nhưng thiếu cách viết "${String(p.variant)}"; liệt kê cả hai`;
+    case 'W_SHARED_EXPLANATION_ASSET':
+      return `lời giải dùng ảnh dùng chung "asset:${String(p.name)}"; đặt tên ảnh riêng cho câu này (ví dụ "<key>-c<n>-giai.png")`;
+    case 'W_KEY_COUNT':
+      return `phần có ${String(p.count)} câu nhưng đề ghi ${String(p.expected)} câu; kiểm tra có sót hoặc thừa câu không`;
+    case 'W_KEY_LABEL_DUP':
+      return `nhãn "${String(p.label)}" trùng với câu thứ ${String(p.question)} trong phần`;
+    case 'W_KEY_PAGE_RANGE':
+      if (loc.field === 'pages') {
+        return `"pages" là ${String(p.pages)} nhưng file PDF có ${String(p.actual)} trang`;
+      }
+      return `trang ${String(p.page)} lớn hơn số trang của file PDF (${String(p.pages)}); "page" là số trang trong FILE, trang đầu là 1`;
+    case 'W_KEY_ANSWER_PAGES':
+      return `file PDF còn trang đáp án / lời giải (${String(p.pages)}); người soạn sẽ bỏ các trang đó trước khi giao đề`;
   }
 }
 
@@ -298,7 +358,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const unitKey = (x: Located) => `${x.issue.batch}|${x.loc.section}|${x.loc.question}`;
 
 /**
- * Vị trí cắt ≤ `max` không chia đôi lỗi của một câu: Claude gửi lại cả câu và wizard thay cả câu theo
+ * Vị trí cắt ≤ `max` không chia đôi lỗi của một câu: AI gửi lại cả câu và wizard thay cả câu theo
  * key + n, nên lỗi để lại cho prompt sau sẽ bị câu "đã sửa" đè mất. Câu đầu tiên đã nhiều hơn `max`
  * lỗi thì lấy trọn câu đó.
  */
@@ -315,7 +375,7 @@ function cutIndex(sorted: readonly Located[], max: number): number {
 }
 
 /**
- * Prompt nhờ Claude gửi lại CHỈ các câu bị lỗi đã sửa (giữ "key" của phần và "n" của câu).
+ * Prompt nhờ AI gửi lại CHỈ các câu bị lỗi đã sửa (giữ "key" của phần và "n" của câu).
  * Tối đa `maxIssues` lỗi một lần, không tách lỗi của một câu ra hai prompt; phần còn lại trả trong
  * `remaining` và được nhắc "sẽ gửi sau".
  */
@@ -352,8 +412,11 @@ export function buildFixPrompt(
   if (rest.length > 0) lines.push(`… và ${rest.length} lỗi khác, sẽ gửi sau.`);
 
   const wholeBlock = shown.some((x) => x.loc.section === null && x.issue.code.startsWith('E_'));
+  const key = context.format === 'svaf';
   const intro = [
-    `Kết quả SVQF bạn gửi có lỗi. Hãy gửi lại CHỈ những câu bị lỗi đã sửa, giữ nguyên "key" của phần và "n" của câu, theo đúng định dạng SVQF v${SVQF_VERSION} (khối ${FENCE}json đầy đủ có "format", "version", "sections"; mỗi phần ghi lại "key" và "title" như cũ).`,
+    key
+      ? `Kết quả bảng đáp án (SVAF) bạn gửi có lỗi. Hãy gửi lại CHỈ những câu bị lỗi đã sửa, giữ nguyên "key" của phần và "n" của câu, theo đúng định dạng SVAF v${SVAF_VERSION} (khối ${FENCE}json đầy đủ có "format": "${SVAF_FORMAT}", "version", "sections"; mỗi phần ghi lại "key" và "title" như cũ). Không chép đề hay phương án.`
+      : `Kết quả SVQF bạn gửi có lỗi. Hãy gửi lại CHỈ những câu bị lỗi đã sửa, giữ nguyên "key" của phần và "n" của câu, theo đúng định dạng SVQF v${SVQF_VERSION} (khối ${FENCE}json đầy đủ có "format", "version", "sections"; mỗi phần ghi lại "key" và "title" như cũ).`,
     ...(wholeBlock
       ? ['Lỗi thuộc cả một khối JSON (không chỉ một câu): gửi lại đầy đủ khối đó, đã sửa.']
       : []),
@@ -362,7 +425,7 @@ export function buildFixPrompt(
   const text = [
     intro.join('\n'),
     `LỖI CẦN SỬA:\n${lines.join('\n')}`,
-    `Nhắc lại quy tắc:\n${SPEC_SVQF_RULES_SHORT}`,
+    `Nhắc lại quy tắc:\n${key ? SPEC_SVAF_RULES_SHORT : SPEC_SVQF_RULES_SHORT}`,
   ].join('\n\n');
   return { text, included: shown.map((x) => x.issue), remaining: rest.map((x) => x.issue) };
 }

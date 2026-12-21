@@ -14,8 +14,8 @@ export const duplicate = {
   'duplicate.target': 'Copy to space',
   'duplicate.targetHint':
     'Only spaces you can edit are listed. Copying to another space also copies the shared images the lesson uses.',
-  'duplicate.targetManageOnly':
-    'You are a co-editor: you can only duplicate within this space. Copying to another space requires the space owner or an admin.',
+  'duplicate.disabled':
+    'This space has “Allow duplicating” turned off: only the space owner and admins can duplicate. Ask the space owner to turn it on in the Access tab.',
   'duplicate.targetCurrent': '{title} (this space)',
   'duplicate.targetLoading': 'Loading spaces…',
   'duplicate.targetThis': 'This space',
@@ -37,6 +37,11 @@ export const duplicate = {
   'duplicate.failed.list': 'Files not copied',
   'duplicate.retry': 'Retry files',
   'duplicate.closeAnyway': 'Close, skip failed files',
+
+  // Công tắc ở tab Truy cập (025_fork_toggle, D-55)
+  'duplicate.toggle.label': 'Allow duplicating',
+  'duplicate.toggle.hint':
+    'On: co-editors can also duplicate items and the whole space (a duplicated space belongs to whoever makes it). Off (default): only the space owner and admins.',
 
   // Kết quả
   'duplicate.done.item': 'Duplicated “{title}”.',
@@ -68,5 +73,5 @@ export const duplicate = {
   'duplicate.help.embeds':
     'Questions embedded in a lesson point to a quiz by slug in the same space. Copying the lesson to another space does not copy that quiz: duplicate the quiz there first (keeping its slug), or edit the slug in the copied lesson’s embed block.',
   'duplicate.help.who':
-    'Duplicating an item within the same space needs edit access (owner, co-editor or admin), not just view access. Copying an item to another space and duplicating a whole space are limited to the space owner or an admin (the copy belongs to whoever makes it); duplicating a space also requires permission to create spaces.',
+    'Space owners and admins can always duplicate. Co-editors can duplicate (items, within this space or into another one, and the whole space) only when the space owner turns on “Allow duplicating” in the Access tab; it is off by default and is not copied to duplicates. The target must be a space you can edit; duplicating a space also requires permission to create spaces, and the copy belongs to whoever makes it.',
 } satisfies EnPart<typeof vi>;

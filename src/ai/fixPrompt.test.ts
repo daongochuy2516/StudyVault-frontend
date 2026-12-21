@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { extractJson, parseSvqf, type FormatIssue } from '../formats';
+import { extractJson, parseAnswerKey, parseSvqf, type FormatIssue } from '../formats';
 import { FIX_PROMPT_MAX_ISSUES, buildFixPrompt } from './fixPrompt';
-import { SPEC_SVQF_RULES_SHORT } from './templates/specs';
+import { SPEC_SVAF_RULES_SHORT, SPEC_SVQF_RULES_SHORT } from './templates/specs';
 
 type Q = Record<string, unknown>;
 
@@ -259,5 +259,106 @@ describe('buildFixPrompt', () => {
 
   it('không có lỗi → prompt rỗng', () => {
     expect(buildFixPrompt([])).toEqual({ text: '', included: [], remaining: [] });
+  });
+
+  it('bảng đáp án SVAF: đầu prompt và quy tắc rút gọn của SVAF, mô tả trường riêng', () => {
+    const batches = [
+      {
+        format: 'studyvault.answerkey',
+        version: 1,
+        sections: [
+          {
+            key: 'p1',
+            title: 'Phần I',
+            questions: [
+              { n: 1, answer: 'B' },
+              { n: 2, answer: 'E' },
+              { n: 3, label: 'câu 3!', answer: 'A', page: 0 },
+            ],
+          },
+        ],
+      },
+    ];
+    const r0 = parseAnswerKey(batches);
+    expect(r0.errors.length).toBeGreaterThan(0);
+    const r = buildFixPrompt(r0.errors, { batches, format: 'svaf' });
+    expect(r.text).toContain('Kết quả bảng đáp án (SVAF) bạn gửi có lỗi');
+    expect(r.text).toContain('Không chép đề hay phương án.');
+    expect(r.text).toContain(`Nhắc lại quy tắc:\n${SPEC_SVAF_RULES_SHORT}`);
+    expect(r.text).not.toContain(SPEC_SVQF_RULES_SHORT);
+    const lines = lessonOf(r.text)!;
+    expect(lines).toContain('- Câu 2: "answer" là "E" nhưng chỉ có 4 phương án.');
+    expect(lines).toContain('"label" là nhãn in trên đề');
+    expect(lines).toContain('số trang trong FILE PDF');
+    // Quy tắc dấu \ hiển thị như SVQF: một dấu \ viết thành hai (không phải bốn thành tám).
+    expect(r.text).toContain('mỗi dấu \\ viết thành \\\\ ("$\\\\frac{1}{2}$")');
+    expect(r.text).not.toContain('\\\\\\');
+    expect(r.text).toMatchSnapshot();
+  });
+
+  it('dán nhầm định dạng: nói rõ dùng SVQF hay SVAF', () => {
+    const quiz = buildFixPrompt(
+      [{ code: 'E_FORMAT', path: 'format', batch: 0, params: { reason: 'answer_key' } }],
+      { batches: [{}] },
+    );
+    expect(quiz.text).toContain('Đây là bảng đáp án SVAF, không phải bộ câu hỏi');
+    const key = buildFixPrompt(
+      [{ code: 'E_FORMAT', path: 'format', batch: 0, params: { reason: 'quiz' } }],
+      { batches: [{}], format: 'svaf' },
+    );
+    expect(key.text).toContain('Đây là bộ câu hỏi SVQF, không phải bảng đáp án');
+  });
+
+  it('cảnh báo mới (D-52): mỗi mã có mô tả riêng', () => {
+    const c = check([doc([{ key: 'p1', questions: [q(1), q(2)] }])]);
+    const at = (code: FormatIssue['code'], path: string, params: FormatIssue['params'] = {}) =>
+      ({ code, path, batch: null, params }) as FormatIssue;
+    const cases: [FormatIssue, string][] = [
+      [
+        at('W_ASSET_NAME', 'sections[0].questions[0].stem', { name: 'Hinh 1.png' }),
+        'tên ảnh "asset:Hinh 1.png" không hợp lệ',
+      ],
+      [
+        at('W_MATH_DELIM', 'sections[0].questions[0].options[1]'),
+        'phương án B viết công thức bằng \\( \\)',
+      ],
+      [
+        at('W_AI_ARTIFACT', 'sections[0].questions[0].explanation'),
+        'dấu trích dẫn của giao diện chat',
+      ],
+      [
+        at('W_NUMERIC_VARIANT', 'sections[0].questions[1].answer', {
+          answer: '0,5',
+          variant: '0.5',
+        }),
+        'thiếu cách viết "0.5"',
+      ],
+      [
+        at('W_SHARED_EXPLANATION_ASSET', 'sections[0].questions[1].explanation', {
+          name: 'chung.png',
+        }),
+        'ảnh dùng chung "asset:chung.png"',
+      ],
+      [
+        at('W_KEY_COUNT', 'sections[0].count', { count: 2, expected: 3 }),
+        'phần có 2 câu nhưng đề ghi 3 câu',
+      ],
+      [
+        at('W_KEY_LABEL_DUP', 'sections[0].questions[1].label', { label: '1a', question: 1 }),
+        'nhãn "1a" trùng',
+      ],
+      [
+        at('W_KEY_PAGE_RANGE', 'sections[0].questions[1].page', { page: 9, pages: 6 }),
+        'trang 9 lớn hơn số trang của file PDF (6)',
+      ],
+      [
+        at('W_KEY_PAGE_RANGE', 'pages', { pages: 5, actual: 6 }),
+        '"pages" là 5 nhưng file PDF có 6 trang',
+      ],
+    ];
+    for (const [issue, text] of cases) {
+      const r = buildFixPrompt([issue], { batches: c.batches, payload: c.payload });
+      expect(r.text.toLowerCase()).toContain(text.toLowerCase());
+    }
   });
 });

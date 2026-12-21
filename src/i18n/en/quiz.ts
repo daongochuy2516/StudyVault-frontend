@@ -16,6 +16,8 @@ export const quiz = {
   'quiz.mode.exam': 'Exam',
   'quiz.mode.examDesc':
     'Answer everything, then submit. Timed; see your score and answers after submitting.',
+  'quiz.mode.examDescScoreOnly':
+    'Answer everything, then submit. Timed; see your score after submitting.',
 
   'quiz.setup.meta': '{n|# question|# questions} · {sections|# section|# sections}',
   'quiz.setup.bank': 'Answer bank',
@@ -127,7 +129,6 @@ export const quiz = {
   'quiz.review.yourAnswer': 'Your answer:',
   'quiz.review.noAnswer': '(blank)',
   'quiz.review.accepted': 'Answer:',
-  'quiz.review.explanationHidden': 'The author has turned off explanations when reviewing an exam.',
 
   'quiz.list.more': 'Show more ({n})',
   'quiz.backToTop': 'Back to top',

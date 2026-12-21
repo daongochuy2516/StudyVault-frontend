@@ -6,7 +6,10 @@ import type { OfflineStore } from './store';
   - Key `${danh tính}:${itemId}` (bảng quizzes), `${danh tính}:${slug}` (bảng access). Danh tính
     = uid phiên (tài khoản hoặc phiên ẩn danh đã mở khoá) hoặc 'guest' khi không có phiên. Người
     này không bao giờ đọc được bản của người kia trên cùng máy.
-  - Ghi sau mỗi lần get_quiz thành công (đã qua RLS), kèm space_access và slug mục → item.
+  - Ghi sau mỗi lần get_quiz_content thành công (đã qua RLS), kèm space_access và slug mục → item.
+    Bản ghi định dạng 2 (batch E, D-51): nội dung đúng như server trả (`practice` có đáp án, hoặc
+    `questions` không đáp án của quiz kín). Bản không phải định dạng 2 (get_quiz cũ, có đáp án của
+    mọi câu) bị xoá khi đọc tới.
   - Chỉ đọc khi gọi mạng thất bại. Quiz đọc ra được parse lại bằng zod ở src/api.
   - Mỗi danh tính giữ tối đa 20 quiz, mỗi bản tối đa 30 ngày (LRU theo lần dùng gần nhất).
   - Xoá khi server báo not_found / forbidden / need_password, và khi phiên đăng xuất.
@@ -48,7 +51,15 @@ const accessRecordSchema = z.object({
 });
 type AccessRecord = z.infer<typeof accessRecordSchema>;
 
+/** Định dạng bản ghi quiz hiện tại (2 = get_quiz_content theo chế độ). */
+export const QUIZ_RECORD_FORMAT = 2;
+
+export type CachedQuizMode = 'practice' | 'questions';
+
 const quizRecordSchema = z.object({
+  format: z.literal(QUIZ_RECORD_FORMAT),
+  /** Chế độ get_quiz_content của `quiz`. */
+  mode: z.enum(['practice', 'questions']),
   quiz: z.unknown(),
   spaceSlug: z.string(),
   itemSlug: z.string(),
@@ -70,8 +81,10 @@ export interface SaveQuizInput {
   title: string;
   summary: string | null;
   isDraft: boolean;
-  /** QuizData vừa nhận từ get_quiz (đã parse). */
+  /** Nội dung vừa nhận từ get_quiz_content (đã parse), đúng như server trả. */
   quiz: unknown;
+  /** Chế độ đã xin: `practice` (có đáp án) hoặc `questions` (phiếu thi). */
+  mode: CachedQuizMode;
   quizUpdatedAt: string;
   /** Kết quả space_access lúc mở (đã parse, reason 'ok'). */
   spaceAccess: unknown;
@@ -178,6 +191,8 @@ export function createQuizCache(store: OfflineStore, now: () => number = Date.no
       const t = now();
       const spaceSlug = normalizeSlug(input.spaceSlug);
       const record: QuizRecord = {
+        format: QUIZ_RECORD_FORMAT,
+        mode: input.mode,
         quiz: input.quiz,
         spaceSlug,
         itemSlug: input.itemSlug,

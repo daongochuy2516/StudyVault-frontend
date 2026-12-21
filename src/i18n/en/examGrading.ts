@@ -1,0 +1,80 @@
+import type { examGrading as vi } from '../vi/examGrading';
+import type { EnPart } from './types';
+
+export const examGrading = {
+  // Bảng lỗi (src/api/errors.ts: forbidden + detail, mã mới của 023)
+  'examGrading.error.practiceNotAllowed':
+    'This quiz is exam-only and has no practice mode. Reload the page to take the exam.',
+  'examGrading.error.examNotAllowed': 'This quiz is practice-only and has no exam mode.',
+  'examGrading.error.examServerOnly':
+    'Exams for this quiz are graded on the server. Reload the page and submit again.',
+  'examGrading.error.accountsOnly': 'Only signed-in accounts can take this exam.',
+  'examGrading.error.secretQuiz':
+    'This quiz is exam-only: only people who can edit it can export its answers.',
+  'examGrading.error.duplicateDisabled':
+    'This space does not allow duplication. A space manager can turn on “Allow duplicating” in the Access tab.',
+  'examGrading.error.expired':
+    'This exam was started more than 7 days ago and can no longer be submitted.',
+  'examGrading.error.notSubmitted':
+    'This exam has not been submitted yet, so there is nothing to review.',
+  'examGrading.error.noQuestions':
+    'The question list of this exam is invalid or no longer in the quiz. Start a new exam.',
+  'examGrading.error.tooManySaves':
+    'This exam has been saved too many times and cannot be saved again.',
+  // Giới hạn số lần nộp (rate_limited, detail = số giây phải chờ)
+  'examGrading.rateLimitedIn': 'Too many submissions. Try again in {seconds|# second|# seconds}.',
+  // Grading state (result screen of server-graded exams, FA)
+  'examGrading.grading.title': 'Grading your exam',
+  'examGrading.grading.body': 'Your answers are being sent to the server for grading.',
+  'examGrading.grading.progress': 'Sending your answers: {sent} / {total} questions.',
+  'examGrading.grading.answered':
+    'Answered {answered} / {total} questions. Your answers stay on this device until you get a score.',
+  'examGrading.waiting.title': 'Waiting for a connection',
+  'examGrading.waiting.body':
+    'Could not reach the server. Your answers are saved on this device and will be graded once you are back online (reopening the page works too).',
+  'examGrading.waiting.retry': 'Try again now',
+  // Guests (not signed in): 10 exam sessions per network per 24 hours; results kept 12 hours
+  'examGrading.guestLimit':
+    'Guests can take only 10 exams per day. Sign in to continue, or try again in about {wait}.',
+  'examGrading.wait.hours': '{n|# hour|# hours}',
+  'examGrading.wait.minutes': '{n|# minute|# minutes}',
+  'examGrading.guestRetention':
+    'Guest results are kept for 12 hours only. Sign in to keep them longer.',
+  'examGrading.limited.title': 'Please wait a moment',
+  'examGrading.failed.title': 'This exam could not be graded',
+  'examGrading.failed.unknown': 'The server rejected this exam.',
+  'examGrading.failed.discard': 'Discard this exam',
+  'examGrading.failed.retry': 'Try grading again',
+  'examGrading.gradedNotice': 'Your submitted exam has been graded.',
+  'examGrading.pendingBlocksStart':
+    'Your submitted exam has not been graded yet. Wait for it or discard it before starting a new one.',
+  'examGrading.startRateLimited': 'You started too many exams. Try again in {seconds} seconds.',
+  // Result / review / answer bank depending on showExplanationInExam
+  'examGrading.result.late': 'Late',
+  'examGrading.result.lateHint': 'Submitted more than 2 minutes after time ran out: still graded.',
+  'examGrading.result.unverified': 'Taken offline',
+  'examGrading.result.unverifiedHint':
+    'This exam started without a connection, so the time spent was reported by this device.',
+  'examGrading.result.scoreOnly':
+    'The author has not opened the answers after submitting: you only see your score and your choices.',
+  'examGrading.review.choicesOnly':
+    'The author has not opened the answers after submitting: these are your choices, without right / wrong per question.',
+  'examGrading.bank.revealsNote':
+    'Only answers of questions that appeared in an exam you submitted are shown. Others open after you submit an exam containing them.',
+  'examGrading.bank.questionsNote':
+    'The author has not opened the answers: the bank only has the questions.',
+  'examGrading.bank.answerLocked':
+    'The answer opens after you submit an exam containing this question.',
+  'examGrading.setup.serverHint': 'Graded on the server, needs a connection when you submit.',
+  'examGrading.setup.accountsOnly':
+    'Only signed-in accounts can take this exam. Sign in to take it.',
+  'examGrading.setup.pendingTitle': 'Your submitted exam is waiting to be graded',
+  'examGrading.setup.pendingBody':
+    'Your answers stay on this device until they are graded. Check the grading status before starting a new exam.',
+  'examGrading.setup.failedTitle': 'Your submitted exam could not be graded',
+  'examGrading.setup.failedBody': 'Open it to see why, try grading again, or discard it.',
+  'examGrading.setup.gradedTitle': 'Your submitted exam has been graded',
+  'examGrading.setup.gradedBody': 'The server has finished grading the exam you just submitted.',
+  'examGrading.setup.openPending': 'View status',
+  'examGrading.setup.openResult': 'View result',
+} satisfies EnPart<typeof vi>;

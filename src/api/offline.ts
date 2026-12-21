@@ -7,7 +7,13 @@ import {
   type CachedItemMeta,
   type QuizCache,
 } from '../lib/offline/quizCache';
-import { defaultOfflineStore } from '../lib/offline/store';
+import {
+  createRevealStore,
+  type RevealInput,
+  type RevealRecord,
+  type RevealStore,
+} from '../lib/offline/revealStore';
+import { defaultOfflineStore, type OfflineStore } from '../lib/offline/store';
 import { supabase } from '../lib/supabase';
 import { getSession, onAuthChange } from './auth';
 import { ApiError } from './errors';
@@ -20,15 +26,87 @@ import type { SpaceAccess } from './spaces';
 // đang giả lập access.ts / spaces.ts không phải biết tới nó.
 
 let cache: QuizCache | null = null;
+let reveals: RevealStore | null = null;
+let sharedStore: OfflineStore | null = null;
+
+function offlineStore(): OfflineStore {
+  sharedStore ??= defaultOfflineStore();
+  return sharedStore;
+}
 
 export function offlineCache(): QuizCache {
-  cache ??= createQuizCache(defaultOfflineStore());
+  cache ??= createQuizCache(offlineStore());
   return cache;
+}
+
+/** Đáp án được mở sau khi nộp bài thi (batch E, D-51), cùng kho IndexedDB với bản lưu quiz. */
+export function revealCache(): RevealStore {
+  reveals ??= createRevealStore(offlineStore());
+  return reveals;
 }
 
 /** Test: thay kho (memoryStore) hoặc trả về mặc định (null). */
 export function setOfflineCacheForTesting(next: QuizCache | null): void {
   cache = next;
+}
+
+/** Test: thay kho đáp án đã mở hoặc trả về mặc định (null). */
+export function setRevealCacheForTesting(next: RevealStore | null): void {
+  reveals = next;
+}
+
+/**
+ * Ghi đáp án đã mở của một phiên thi dưới danh tính hiện tại. `expected`: danh tính lúc bắt đầu
+ * chấm / xem lại; phiên đã đổi giữa chừng (đăng xuất, đổi tài khoản) thì không ghi, kẻo đáp án của
+ * tài khoản rơi vào ngăn `guest` mà người dùng sau trên máy đọc được. Lỗi bỏ qua (chỉ là tiện ích).
+ */
+export async function saveReveal(
+  input: RevealInput,
+  expected?: string | Promise<string>,
+): Promise<void> {
+  try {
+    const identity = await offlineIdentity();
+    if (expected !== undefined && (await expected) !== identity) return;
+    await revealCache().put(identity, input);
+  } catch {
+    /* bản lưu chỉ là tiện ích */
+  }
+}
+
+/** Xoá mọi đáp án đã mở lưu trên máy của danh tính hiện tại ("Xoá toàn bộ dữ liệu" của khách). */
+export async function clearMyReveals(): Promise<void> {
+  try {
+    await revealCache().clearIdentity(await offlineIdentity());
+  } catch {
+    /* bản lưu chỉ là tiện ích */
+  }
+}
+
+/** Bỏ đáp án đã lưu của một phiên (danh tính hiện tại); lỗi bỏ qua. */
+export async function dropReveal(quizId: string, sessionId: string): Promise<void> {
+  try {
+    await revealCache().remove(await offlineIdentity(), quizId, sessionId);
+  } catch {
+    /* bản lưu chỉ là tiện ích */
+  }
+}
+
+/** Mọi phiên đã lưu đáp án của quiz này (danh tính hiện tại), mới dùng trước. */
+export async function readQuizReveals(quizId: string): Promise<RevealRecord[]> {
+  try {
+    return await revealCache().listQuiz(await offlineIdentity(), quizId);
+  } catch {
+    return [];
+  }
+}
+
+/** Đáp án đã lưu của một phiên thi (danh tính hiện tại). */
+export async function readReveal(quizId: string, sessionId: string): Promise<RevealRecord | null> {
+  try {
+    return await revealCache().get(await offlineIdentity(), quizId, sessionId);
+  } catch {
+    return null;
+  }
 }
 
 const storedSessionSchema = z.object({ user: z.object({ id: z.string().min(1) }) });
@@ -286,7 +364,7 @@ export function useOfflineItem(spaceSlug: string, itemSlug: string, enabled = tr
 
 /**
  * Phiên kết thúc trên máy này (đăng xuất, hoặc đăng nhập tài khoản khác thay phiên cũ): xoá bản
- * lưu offline của danh tính cũ. Gắn một lần ở PwaUpdater (AppLayout bọc mọi trang).
+ * lưu offline và đáp án đã mở (revealStore) của danh tính cũ. Gắn một lần ở PwaUpdater (AppLayout bọc mọi trang).
  */
 export function useOfflineSignOutPurge(): void {
   useEffect(() => {
@@ -299,6 +377,9 @@ export function useOfflineSignOutPurge(): void {
         void offlineCache()
           .clearIdentity(gone)
           .catch(() => undefined);
+        void revealCache()
+          .clearIdentity(gone)
+          .catch(() => undefined);
       }
       if (session || event === 'SIGNED_OUT') last = next;
       // Phiên bị gỡ trước khi hook này kịp thấy (refresh token bị thu hồi lúc khởi động phát
@@ -308,6 +389,9 @@ export function useOfflineSignOutPurge(): void {
       if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
         const current = identityOf(next ?? storedSessionUid());
         void offlineCache()
+          .clearOthers(current)
+          .catch(() => undefined);
+        void revealCache()
           .clearOthers(current)
           .catch(() => undefined);
       }

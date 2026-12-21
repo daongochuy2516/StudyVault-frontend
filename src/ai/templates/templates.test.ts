@@ -276,7 +276,7 @@ describe('mẫu prompt', () => {
     const short = r.data?.sections[0]?.questions.filter((q) => q.type === 'short_text') ?? [];
     expect(short).toHaveLength(1);
     expect(short[0]?.answer).toEqual(['nhị phân', 'hệ nhị phân', 'cơ số 2']);
-    expect(t.version).toBe(4);
+    expect(t.version).toBe(5);
   });
 });
 

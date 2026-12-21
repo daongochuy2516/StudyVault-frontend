@@ -44,6 +44,14 @@ let rightsError = false;
 const refetchRights = vi.fn<() => Promise<unknown>>(() => Promise.resolve());
 const refetch = vi.fn<() => Promise<unknown>>(() => Promise.resolve());
 const setPasswordAsync = vi.fn<(vars: unknown) => Promise<void>>(() => Promise.resolve());
+const updateAsync = vi.fn<(vars: { id: string; patch: Record<string, unknown> }) => Promise<Space>>(
+  (vars) =>
+    Promise.resolve({
+      ...space,
+      ...vars.patch,
+      updated_at: '2026-01-02T00:00:00Z',
+    } as Space),
+);
 
 vi.mock('../../../api/spaces', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/spaces')>();
@@ -58,19 +66,22 @@ vi.mock('../../../api/spaces', async (importOriginal) => {
       refetch: refetchRights,
     }),
     useSpaceMutations: () => ({
-      update: { mutateAsync: vi.fn<() => Promise<void>>(), isPending: false },
+      update: { mutateAsync: updateAsync, isPending: false },
       setPassword: { mutateAsync: setPasswordAsync, isPending: false },
     }),
   };
 });
 
-function renderTab() {
+function renderTab(value: Space = space) {
   return render(
     <ToastProvider>
-      <AccessTab space={space} />
+      <AccessTab space={value} />
     </ToastProvider>,
   );
 }
+
+/** Dòng không gian sau 025 (cột allow_duplicate chỉ có trong database.types.ts sau gen:types). */
+const withToggle = (allow: boolean) => ({ ...space, allow_duplicate: allow }) as Space;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -148,5 +159,57 @@ describe('AccessTab – biên tập viên cùng sửa (D-36)', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Được mời/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeInTheDocument();
+  });
+});
+
+describe('AccessTab – cho phép nhân bản (025, D-55)', () => {
+  it('người quản lý bật công tắc: chỉ gửi allow_duplicate cùng các trường truy cập', async () => {
+    const user = userEvent.setup();
+    hasPassword = { data: true, isPending: false, isError: false, isFetching: false };
+    renderTab(withToggle(false));
+    const toggle = screen.getByRole('switch', { name: 'Cho phép nhân bản' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(toggle).toHaveAccessibleDescription(/người cùng sửa cũng nhân bản được/);
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(updateAsync).toHaveBeenCalledWith({
+      id: 'sp1',
+      patch: {
+        visibility: 'password',
+        listed: true,
+        members_skip_password: true,
+        grant_ttl: '30 days',
+        allow_duplicate: true,
+      },
+    });
+    expect(screen.getByRole('switch', { name: 'Cho phép nhân bản' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  it('không đổi công tắc thì không gửi cột allow_duplicate', async () => {
+    const user = userEvent.setup();
+    hasPassword = { data: true, isPending: false, isError: false, isFetching: false };
+    renderTab(withToggle(true));
+    await user.click(screen.getByRole('switch', { name: 'Hiện ở trang chủ' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(updateAsync).toHaveBeenCalledTimes(1);
+    expect(updateAsync.mock.calls[0]![0].patch).not.toHaveProperty('allow_duplicate');
+  });
+
+  it('người cùng sửa thấy công tắc nhưng bị khoá', () => {
+    rights = { canEdit: true, canManage: false };
+    hasPassword = { data: true, isPending: false, isError: false, isFetching: false };
+    renderTab(withToggle(true));
+    const toggle = screen.getByRole('switch', { name: 'Cho phép nhân bản' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('Postgres chưa có 025 (dòng không có cột): không hiện công tắc', () => {
+    hasPassword = { data: true, isPending: false, isError: false, isFetching: false };
+    renderTab();
+    expect(screen.queryByRole('switch', { name: 'Cho phép nhân bản' })).toBeNull();
   });
 });

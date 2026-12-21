@@ -6,7 +6,7 @@
 // trả mặc định (người dùng sửa tay, bản cũ, trình duyệt chặn storage).
 
 import { z } from 'zod';
-import type { QuizData, QuizMode, QuizQuestion } from '../types';
+import type { QuestionBase, QuizMode, QuizShape } from '../types';
 import type { Choice } from './grade';
 import { canShuffleOptions, remainingSec, SESSION_VERSION, type Session } from './session';
 
@@ -112,6 +112,45 @@ const sessionSchema = z.object({
   current: z.number().int(),
   finishedAt: z.number().nullable(),
   timedOut: z.boolean(),
+  exam: z
+    .object({
+      status: z.enum(['open', 'pending', 'graded', 'failed']),
+      sessionId: z.string().min(1).optional(),
+      secret: z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .optional(),
+      sent: z.number().int().nonnegative().optional(),
+      failure: z.string().optional(),
+      grade: z
+        .object({
+          sessionId: z.string(),
+          submittedAt: z.string(),
+          correct: z.number().int(),
+          wrong: z.number().int(),
+          blank: z.number().int(),
+          total: z.number().int(),
+          scorePct: z.number(),
+          durationS: z.number().nullable(),
+          late: z.boolean(),
+          timeUnverified: z.boolean(),
+          reveal: z.boolean(),
+          ok: z.record(z.string(), z.boolean().nullable()).optional(),
+          perSection: z
+            .array(
+              z.object({
+                sectionId: z.string(),
+                correct: z.number().int(),
+                wrong: z.number().int(),
+                blank: z.number().int(),
+                total: z.number().int(),
+              }),
+            )
+            .optional(),
+        })
+        .optional(),
+    })
+    .optional(),
 });
 
 const savedSessionSchema = z.object({
@@ -198,7 +237,7 @@ function ownList(record: Record<string, string[]>, key: string): string[] {
 }
 
 /** Lựa chọn còn hợp lệ với câu hiện tại (đổi loại câu / xoá phương án), không thì null. */
-function sanitizeChoice(q: QuizQuestion, c: Choice): Choice | null {
+function sanitizeChoice(q: QuestionBase, c: Choice): Choice | null {
   const optionIds = new Set(q.options.map((o) => o.id));
   switch (q.type) {
     case 'single':
@@ -227,7 +266,7 @@ function sameChoice(a: Choice, b: Choice): boolean {
  */
 export function restoreSession(
   saved: SavedSession,
-  quiz: QuizData,
+  quiz: QuizShape<QuestionBase>,
   now: number = Date.now(),
 ): Session | null {
   const old = saved.session;
@@ -256,7 +295,7 @@ export function restoreSession(
   const checked: Record<string, boolean> = {};
 
   for (const qid of questionOrder) {
-    const q = byId.get(qid) as QuizQuestion;
+    const q = byId.get(qid) as QuestionBase;
     const ids = q.options.map((o) => o.id);
     // Phiên không trộn phương án / câu khoá / loại không trộn: theo thứ tự gốc hiện tại
     if (old.config.shuffleOptions && canShuffleOptions(q)) {

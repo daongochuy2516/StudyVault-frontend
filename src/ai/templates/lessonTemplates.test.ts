@@ -16,10 +16,13 @@ import {
   BATCH_END,
   BATCH_MORE,
   LESSON_TEMPLATES,
+  PAPER_TEMPLATES,
+  PDF_TEMPLATES,
   QUIZ_EMBED_EXAMPLE,
   QUIZ_TEMPLATES,
   SPEC_SVLF,
   TEMPLATES,
+  WIZARD_TEMPLATES,
   defaultOptions,
   findTemplate,
   getTemplate,
@@ -180,27 +183,35 @@ describe('đặc tả SVLF', () => {
 });
 
 describe('danh mục mẫu', () => {
-  it('đủ năm mẫu, id không trùng; wizard (TEMPLATES / getTemplate) thấy cả mẫu bài học (P4-21)', () => {
+  it('đủ bảy mẫu, id không trùng; wizard (TEMPLATES / getTemplate) thấy mẫu quiz và bài học, không thấy SVAF / PDF', () => {
     expect(ALL_TEMPLATES.map((t) => t.id)).toEqual([
       'quiz-extract',
       'quiz-generate',
       'quiz-solve',
       'lesson-convert',
       'lesson-solve-exam',
+      'pdf-exam-key',
+      'pdf-document',
     ]);
-    expect(TEMPLATES).toEqual(ALL_TEMPLATES);
+    expect(TEMPLATES).toEqual(WIZARD_TEMPLATES);
+    expect(WIZARD_TEMPLATES).toEqual([...QUIZ_TEMPLATES, ...LESSON_TEMPLATES]);
+    expect(WIZARD_TEMPLATES.some((t) => t.output === 'svaf' || t.output === 'pdf')).toBe(false);
     expect(templatesFor('svqf')).toEqual(QUIZ_TEMPLATES);
     expect(templatesFor('svlf')).toEqual(LESSON_TEMPLATES);
+    expect(templatesFor('svaf')).toEqual(PAPER_TEMPLATES);
+    expect(templatesFor('pdf')).toEqual(PDF_TEMPLATES);
     for (const t of ALL_TEMPLATES) expect(findTemplate(t.id)).toBe(t);
     expect(getTemplate('lesson-convert')).toBe(findTemplate('lesson-convert'));
     expect(getTemplate('lesson-solve-exam')).toBe(findTemplate('lesson-solve-exam'));
+    expect(getTemplate('pdf-exam-key')).toBeUndefined();
+    expect(getTemplate('pdf-document')).toBeUndefined();
     expect(findTemplate('khong-co')).toBeUndefined();
   });
 });
 
 describe.each(LESSON_TEMPLATES.map((t) => [t.id, t] as const))('%s', (_, t) => {
   it('khai báo hợp lệ', () => {
-    expect(t.version).toBe(3);
+    expect(t.version).toBe(4);
     expect(t.output).toBe('svlf');
     expect(t.outputVersion).toBe(SVLF_VERSION);
     expect(t.title && t.description && t.attachHint).toBeTruthy();

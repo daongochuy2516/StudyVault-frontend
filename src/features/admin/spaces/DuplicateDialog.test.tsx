@@ -83,28 +83,53 @@ beforeEach(() => {
   m.dupSpace.mockReset();
   m.copy.mockReset();
   m.spaces.current = SPACES_OK;
-  m.rights.current = { data: { canEdit: true, canManage: true } };
+  m.rights.current = { data: { canEdit: true, canManage: true, canDuplicate: true } };
 });
 
 describe('DuplicateDialog', () => {
-  it('người cùng sửa (không quản lý không gian nguồn): chỉ chép trong không gian này, có giải thích', async () => {
+  it('công tắc "Cho phép nhân bản" bật: người cùng sửa chép được sang không gian khác (025)', async () => {
     const user = userEvent.setup();
-    m.rights.current = { data: { canEdit: true, canManage: false } };
+    m.rights.current = { data: { canEdit: true, canManage: false, canDuplicate: true } };
     m.dupItem.mockResolvedValue({
       item_id: 'n1',
-      space_id: 'sp1',
+      space_id: 'sp2',
       slug: 'de-1-ban-sao',
       file_copies: [],
     });
     renderDialog(ITEM);
 
-    expect(screen.getByText(/chỉ nhân bản được trong không gian này/)).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
     await user.click(screen.getByRole('combobox', { name: 'Chép vào không gian' }));
-    expect(screen.queryByRole('option', { name: /Toán/ })).toBeNull();
-    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('option', { name: /Toán/ }));
     await user.click(screen.getByRole('button', { name: 'Nhân bản' }));
     await waitFor(() => expect(m.dupItem).toHaveBeenCalled());
-    expect(m.dupItem.mock.calls[0]![0]).toMatchObject({ itemId: 'i1', targetSpaceId: 'sp1' });
+    expect(m.dupItem.mock.calls[0]![0]).toMatchObject({ itemId: 'i1', targetSpaceId: 'sp2' });
+  });
+
+  it('công tắc tắt (không có quyền nhân bản): báo trong hộp thoại, khoá nút Nhân bản', async () => {
+    const user = userEvent.setup();
+    m.rights.current = { data: { canEdit: true, canManage: false, canDuplicate: false } };
+    renderDialog(ITEM);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/đang tắt “Cho phép nhân bản”/);
+    const submit = screen.getByRole('button', { name: 'Nhân bản' });
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByRole('combobox', { name: 'Chép vào không gian' }));
+    expect(screen.queryByRole('option', { name: /Toán/ })).toBeNull();
+    expect(m.dupItem).not.toHaveBeenCalled();
+  });
+
+  it('server từ chối duplicate_disabled (quyền đã cache cũ): báo trong hộp thoại, không toast chung', async () => {
+    const user = userEvent.setup();
+    m.dupSpace.mockRejectedValue(
+      new ApiError('forbidden', undefined, { detail: 'duplicate_disabled' }),
+    );
+    const { onClose } = renderDialog(SPACE);
+    await user.click(screen.getByRole('button', { name: 'Nhân bản' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Cho phép nhân bản/);
+    expect(screen.getByRole('button', { name: 'Nhân bản' })).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(m.dupSpace).toHaveBeenCalledTimes(1);
   });
 
   it('điền sẵn tiêu đề "(bản sao)" và slug "-ban-sao"; nhân bản sang không gian khác rồi chép file', async () => {

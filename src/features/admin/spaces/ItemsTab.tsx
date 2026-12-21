@@ -26,6 +26,7 @@ import {
   type Item,
   type ItemType,
 } from '../../../api/items';
+import { useSpaceRights } from '../../../api/spaces';
 import {
   Badge,
   Button,
@@ -83,6 +84,9 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
   const notify = useNotify();
   const items = useSpaceItems(spaceId);
   const { reorder, update, remove, restore } = useItemMutations(spaceId);
+  // Nút nhân bản chỉ khi Postgres cho (can_duplicate_space, 025_fork_toggle, D-55): người quản lý,
+  // hoặc người cùng sửa khi không gian bật "Cho phép nhân bản". Chưa biết quyền thì ẩn.
+  const canDuplicate = useSpaceRights(spaceId).data?.canDuplicate === true;
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -392,12 +396,14 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
                       }
                     />
                   )}
-                  <IconButton
-                    size="sm"
-                    label={t('duplicate.item.label', { title: item.title })}
-                    icon={<Copy className="size-4" aria-hidden="true" />}
-                    onClick={() => openDuplicate(item)}
-                  />
+                  {canDuplicate && (
+                    <IconButton
+                      size="sm"
+                      label={t('duplicate.item.label', { title: item.title })}
+                      icon={<Copy className="size-4" aria-hidden="true" />}
+                      onClick={() => openDuplicate(item)}
+                    />
+                  )}
                   <IconButton
                     size="sm"
                     variant="danger"

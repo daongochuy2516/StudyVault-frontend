@@ -1,10 +1,12 @@
 import {
   CircleAlert,
+  CircleCheck,
   MessageSquareWarning,
   TriangleExclamationPoint,
   WandSparkles,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import type { Asset } from '../../../api/assets';
 import type { QuestionInput } from '../../../api/quizzes';
 import { Button, Switch, useNotify } from '../../../components/ui';
 import { t } from '../../../i18n/t';
@@ -25,6 +27,23 @@ import {
   rowToQuizQuestion,
 } from './editing';
 import { FixPromptModal } from './FixPromptModal';
+import { MissingAssetsPanel, payloadAssetRefs, type PendingAssets } from './MissingAssetsPanel';
+import type { PreparedAsset } from '../lesson/imageUpload';
+
+/** Ảnh `asset:` của quiz đang nhập so với không gian đích (batch E, D-52). */
+export interface QuizAssetsCheck {
+  /** Đã biết không gian đích (quiz có sẵn hoặc không gian của quiz mới). */
+  hasSpace: boolean;
+  loading: boolean;
+  /** Ảnh quiz đích dùng được: dùng chung + riêng của quiz đích. */
+  usable: readonly Asset[] | undefined;
+  /** Mọi tên đã có trong không gian. */
+  takenNames: ReadonlySet<string>;
+  /** Tệp đã chọn, tải lên ở bước Lưu. */
+  pending: PendingAssets;
+  onPick: (name: string, prepared: PreparedAsset) => void;
+  onRemove: (name: string) => void;
+}
 
 export interface CheckStepProps {
   analysis: Analysis;
@@ -36,6 +55,8 @@ export interface CheckStepProps {
   targetQuiz: QuizData | undefined;
   targetLoading: boolean;
   onGoPaste: () => void;
+  /** Có: hiện mục "Ảnh trong quiz" (ảnh còn thiếu, chọn tệp để tải khi lưu). */
+  assets?: QuizAssetsCheck;
 }
 
 /** Bước 5: bảng kiểm tra, sửa tại chỗ, sửa tự động, prompt sửa lỗi, so với quiz đích (P3-15, P3-16). */
@@ -49,6 +70,7 @@ export function CheckStep({
   targetQuiz,
   targetLoading,
   onGoPaste,
+  assets,
 }: CheckStepProps) {
   const notify = useNotify();
   const [editing, setEditing] = useState<{ row: CheckRow; session: number } | null>(null);
@@ -163,6 +185,8 @@ export function CheckStep({
         duplicateCount={duplicates}
       />
 
+      {assets && <QuizAssetsSection payload={analysis.payload} assets={assets} />}
+
       <div className="flex flex-col gap-3">
         <Switch
           checked={problemsOnly}
@@ -217,5 +241,46 @@ export function CheckStep({
         }}
       />
     </div>
+  );
+}
+
+function QuizAssetsSection({
+  payload,
+  assets,
+}: {
+  payload: Analysis['payload'];
+  assets: QuizAssetsCheck;
+}) {
+  const refs = useMemo(() => payloadAssetRefs(payload), [payload]);
+  const usableNames = useMemo(() => new Set(assets.usable?.map((a) => a.name)), [assets.usable]);
+  if (refs.length === 0) return null;
+  const missing = refs.filter((n) => !usableNames.has(n));
+  return (
+    <section aria-labelledby="quiz-assets-title" className="flex flex-col gap-3">
+      <h4 id="quiz-assets-title" className="text-base font-semibold text-text">
+        {t('quizMedia.wizard.title')}
+      </h4>
+      {!assets.hasSpace ? (
+        <p className="text-sm text-muted">{t('quizMedia.wizard.noTarget')}</p>
+      ) : assets.loading ? (
+        <p className="text-sm text-muted" role="status">
+          {t('import.target.loading')}
+        </p>
+      ) : missing.length === 0 && assets.pending.size === 0 ? (
+        <p className="flex items-start gap-2 text-sm text-success" role="status">
+          <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {t('quizMedia.wizard.allPresent', { count: formatCount(refs.length) })}
+        </p>
+      ) : (
+        <MissingAssetsPanel
+          mode="deferred"
+          missing={missing}
+          takenAssetNames={assets.takenNames}
+          pending={assets.pending}
+          onPick={assets.onPick}
+          onRemove={assets.onRemove}
+        />
+      )}
+    </section>
   );
 }

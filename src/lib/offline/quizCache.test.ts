@@ -33,6 +33,7 @@ function input(identity: string, n: number, over: Partial<SaveQuizInput> = {}): 
     summary: null,
     isDraft: false,
     quiz: { item_id: itemId, questions: [] },
+    mode: 'practice',
     quizUpdatedAt: '2026-12-01T00:00:00Z',
     spaceAccess: { reason: 'ok', space: { slug: 'triet-hoc' } },
     ...over,
@@ -203,6 +204,27 @@ describe('xoá khi mất quyền', () => {
     await store.put('access', `${ACCOUNT}:hong`, 'rác');
     expect(await cache.readQuiz(ACCOUNT, 'item-1')).toBeNull();
     expect(await cache.readAccess(ACCOUNT, 'hong')).toBeNull();
+    expect(await cache.findItem(ACCOUNT, 'triet-hoc', 'quiz-1')).toBeNull();
+  });
+});
+
+describe('định dạng 2 (batch E, D-51)', () => {
+  it('lưu kèm chế độ, đọc ra đúng chế độ đã lưu', async () => {
+    const { cache } = setup();
+    await cache.save(input(ACCOUNT, 1, { mode: 'questions' }));
+    const rec = await cache.readQuiz(ACCOUNT, 'item-1');
+    expect(rec?.format).toBe(2);
+    expect(rec?.mode).toBe('questions');
+  });
+
+  it('bản ghi cũ (get_quiz, không có format 2) bị xoá khi đọc, kể cả dòng trong bảng access', async () => {
+    const { cache, store } = setup();
+    await cache.save(input(ACCOUNT, 1));
+    const v2 = await store.get('quizzes', `${ACCOUNT}:item-1`);
+    const { format: _f, mode: _m, ...v1 } = v2 as Record<string, unknown>;
+    await store.put('quizzes', `${ACCOUNT}:item-1`, v1);
+    expect(await cache.readQuiz(ACCOUNT, 'item-1')).toBeNull();
+    expect(store.dump().quizzes).toEqual([]);
     expect(await cache.findItem(ACCOUNT, 'triet-hoc', 'quiz-1')).toBeNull();
   });
 });

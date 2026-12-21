@@ -4,6 +4,7 @@ import {
   Clock,
   CloudAlert,
   CloudCheck,
+  EyeOff,
   ListChecks,
   RotateCcw,
   Timer,
@@ -14,6 +15,7 @@ import { Badge, Button, ButtonLink, Spinner, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { formatCount } from '../../lib/format';
 import { NextReview } from './DueReviewCard';
+import { GuestRetentionNote } from './exam/GuestRetentionNote';
 import type { Summary } from './engine';
 import type { SyncState } from './progress/types';
 import { formatDuration } from './util';
@@ -35,6 +37,8 @@ export interface ResultScreenProps {
    * (khách, đang lưu, đang tải lại).
    */
   nextReview?: { due: number; nextDueAt: string | null } | null;
+  /** Khách xem kết quả bài thi chấm trên máy chủ: báo kết quả chỉ giữ 12 giờ. */
+  guestRetention?: boolean;
 }
 
 /** "Còn N câu đến hạn ôn" hoặc "Lần ôn tới: …" (P6-12). */
@@ -122,6 +126,7 @@ export function ResultScreen({
   onSetup,
   syncState = 'idle',
   nextReview = null,
+  guestRetention = false,
 }: ResultScreenProps) {
   const retryCount = summary.wrong + summary.blank;
   return (
@@ -148,9 +153,20 @@ export function ResultScreen({
                   {t('quiz.result.timedOut')}
                 </Badge>
               )}
+              {summary.late && (
+                <span data-tooltip={t('examGrading.result.lateHint')}>
+                  <Badge tone="warning">{t('examGrading.result.late')}</Badge>
+                </span>
+              )}
+              {summary.timeUnverified && (
+                <span data-tooltip={t('examGrading.result.unverifiedHint')}>
+                  <Badge tone="neutral">{t('examGrading.result.unverified')}</Badge>
+                </span>
+              )}
             </div>
             <SyncLine state={syncState} />
             {nextReview && <ReviewLine due={nextReview.due} nextDueAt={nextReview.nextDueAt} />}
+            {guestRetention && <GuestRetentionNote />}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -168,16 +184,27 @@ export function ResultScreen({
             tone="text-text"
           />
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button
-            onClick={onRetryWrong}
-            disabled={retryCount === 0}
-            icon={<Undo2 className="size-4" aria-hidden="true" />}
+        {!summary.detail && (
+          <p
+            data-testid="quiz-result-no-detail"
+            className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 p-3 text-sm text-muted"
           >
-            {t('quiz.result.retryWrong', { n: retryCount })}
-          </Button>
+            <EyeOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {t('examGrading.result.scoreOnly')}
+          </p>
+        )}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {summary.detail && (
+            <Button
+              onClick={onRetryWrong}
+              disabled={retryCount === 0}
+              icon={<Undo2 className="size-4" aria-hidden="true" />}
+            >
+              {t('quiz.result.retryWrong', { n: retryCount })}
+            </Button>
+          )}
           <Button
-            variant="secondary"
+            variant={summary.detail ? 'secondary' : 'primary'}
             onClick={onRetryAll}
             icon={<RotateCcw className="size-4" aria-hidden="true" />}
           >

@@ -1,7 +1,7 @@
 import { Copy, EyeOff, FolderPlus, Plus, SearchX, UsersRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
-import { useAdminSpaces, type Space } from '../../../api/spaces';
+import { spaceAllowsDuplicate, useAdminSpaces, type Space } from '../../../api/spaces';
 import { useAuth } from '../../../auth/AuthContext';
 import {
   Badge,
@@ -213,9 +213,12 @@ export default function AdminSpacesPage() {
                   key={s.id}
                   space={s}
                   coEdit={meId !== null && s.owner_id !== meId}
-                  // Nhân bản cả không gian: chỉ chủ hoặc admin (022_lockdown, D-44).
+                  // Nhân bản cả không gian (025_fork_toggle, D-55): admin / chủ, hoặc người cùng sửa
+                  // khi không gian bật "Cho phép nhân bản"; luôn cần quyền tạo không gian.
+                  // Danh sách chỉ có không gian người gọi sửa được (list_editable_spaces).
                   onDuplicate={
-                    canCreateSpace && (meId === null || s.owner_id === meId)
+                    canCreateSpace &&
+                    (meId === null || s.owner_id === meId || spaceAllowsDuplicate(s))
                       ? openDuplicate
                       : undefined
                   }

@@ -71,7 +71,7 @@ const options: readonly TemplateOption[] = [
     key: 'batchSize',
     kind: 'number',
     label: 'Số mục chính (##) mỗi lô',
-    hint: 'Tài liệu dài thì Claude chia nhiều lô; gõ "tiếp" để lấy lô sau.',
+    hint: 'Tài liệu dài thì AI chia nhiều lô; gõ "tiếp" để lấy lô sau.',
     default: 5,
     min: 1,
     max: 30,
@@ -83,13 +83,13 @@ const SELF_CHECK_ON =
   'cuối mỗi mục "## " thêm mục con "### Tự kiểm tra" gồm 2–4 câu hỏi ngắn về nội dung mục đó, đánh số "1. ", "2. "…; đáp án mỗi câu đặt trong khối gập <details> với <summary>Xem đáp án</summary>. Mục con này là phần cuối cùng của mục "## ": đặt sau callout ý cần nhớ (nếu có) và sau mọi mục con khác. Câu hỏi và đáp án chỉ dựa trên tài liệu.';
 const SELF_CHECK_OFF = 'không thêm câu hỏi tự kiểm tra.';
 
-/** Dòng "Câu hỏi nhúng" khi bật `withQuiz` (Claude Skill dùng lại khi người dùng xin "có câu hỏi kiểm tra"). */
+/** Dòng "Câu hỏi nhúng" khi bật `withQuiz` (Skill dùng lại khi người dùng xin "có câu hỏi kiểm tra"). */
 export const QUIZ_ON = `cuối mỗi mục "## " thêm 1–3 câu hỏi nhúng ":::quiz" dạng viết thẳng (theo quy tắc "Câu hỏi nhúng" của đặc tả bên dưới), hỏi ý chính của mục đó: chủ yếu "single" với 3–4 phương án, phương án nhiễu hợp lý, đáp án đúng không dồn vào một chữ cái, mỗi câu có "explanation" ngắn. Đặt các khối sau callout ý cần nhớ (nếu có) và trước mục con "### Tự kiểm tra" (nếu có). Mục chỉ có vài dòng (lời nói đầu, giới thiệu) thì bỏ qua. Câu hỏi và đáp án chỉ dựa trên tài liệu. Trước khi trả lời kiểm lại từng khối: JSON hợp lệ, có dòng ":::" đóng, "answer" đúng phương án.`;
 const QUIZ_OFF = 'không thêm khối ":::quiz".';
 
 /**
  * Thêm vào câu "Ngôn ngữ" khi chọn dịch (vi / en) cùng phong cách giữ sát tài liệu: nói rõ dịch thắng
- * "giữ câu chữ", để Claude không phải tự chọn giữa hai câu lệnh mâu thuẫn.
+ * "giữ câu chữ", để AI không phải tự chọn giữa hai câu lệnh mâu thuẫn.
  */
 export const FAITHFUL_TRANSLATE_TEXT =
   'Tài liệu khác ngôn ngữ này thì dịch sát nghĩa từng câu thay cho việc giữ câu chữ; vẫn giữ thứ tự, cấu trúc và đủ nội dung, không tóm tắt, không thêm ý.';
@@ -174,7 +174,7 @@ function vars(opts?: Record<string, unknown>): Record<string, OptionValue> {
 
 export const lessonConvert: PromptTemplate = {
   id: 'lesson-convert',
-  version: 3,
+  version: 4,
   output: 'svlf',
   outputVersion: SVLF_VERSION,
   title: 'Chuyển tài liệu thành bài học',

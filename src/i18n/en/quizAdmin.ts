@@ -171,21 +171,33 @@ export const quizAdmin = {
   'quizAdmin.validate.shortTooMany': 'Up to {max} answers.',
   'quizAdmin.validate.tagsCount': 'Up to {max} tags.',
 
-  'quizAdmin.settings.modes': 'Modes learners can choose',
-  'quizAdmin.settings.modesRequired': 'Turn on at least one mode.',
-  'quizAdmin.settings.practice': 'Practice',
-  'quizAdmin.settings.practiceHint': 'Shows right or wrong right after each question.',
-  'quizAdmin.settings.exam': 'Exam mode',
-  'quizAdmin.settings.examHint':
-    'Graded after the last question, with a timer if a time limit is set.',
+  'quizAdmin.settings.modes': 'Quiz mode',
+  'quizAdmin.settings.kind.both': 'Both (default)',
+  'quizAdmin.settings.kind.bothHint':
+    'Learners choose Practice (right or wrong right after each question) or Exam mode (graded at the end, with a timer if a time limit is set).',
+  'quizAdmin.settings.kind.practice': 'Practice only',
+  'quizAdmin.settings.kind.practiceHint':
+    'Shows right or wrong right after each question. No exam mode.',
+  'quizAdmin.settings.kind.exam': 'Exam mode only',
+  'quizAdmin.settings.kind.examHint':
+    'Answers are never sent to the learner’s device before submitting; the server grades the exam. No practice, wrong-answer list or review.',
+  'quizAdmin.settings.bothNote':
+    'If a quiz allows practice, anyone who can open it can see the answers in Practice, even with the switch below off. To keep answers secret (a real exam), choose Exam mode only.',
+  'quizAdmin.settings.examSwitchNote':
+    'This quiz currently allows practice: anyone who opened it may already have seen the answers, and their device may still keep them for offline use. Switching to Exam mode only cannot take those answers back. For a truly secret exam, create a new quiz.',
   'quizAdmin.settings.time': 'Default time limit (minutes)',
   'quizAdmin.settings.timeHint': 'For exam mode. Leave blank for no limit.',
   'quizAdmin.settings.count': 'Default number of questions',
   'quizAdmin.settings.countHint': 'Prefilled on the Setup screen. Leave blank for all.',
   'quizAdmin.settings.range': 'Enter a number from 1 to {max}, or leave blank.',
-  'quizAdmin.settings.showExplanation': 'Show explanations when reviewing an exam',
+  'quizAdmin.settings.showExplanation': 'After submitting an exam: show answers and explanations',
   'quizAdmin.settings.showExplanationHint':
-    'Off (default): after submitting an exam, learners only see right / wrong and the correct answer. On: explanations are shown too. Practice mode and the Answer bank always show explanations.',
+    'On: after submitting, learners see right or wrong, the correct answer and the explanation for every question of that attempt, including unanswered ones; the answer bank only shows answers for questions that appeared in a submitted attempt. Off (default): learners only see their score and their own choices. Applies to exams already submitted too: turning it off stops showing them, but answers learners have already seen cannot be taken back.',
+  'quizAdmin.settings.showExplanationPracticeOnly':
+    'A practice-only quiz has no exam mode. Practice always shows answers and explanations.',
+  'quizAdmin.settings.accountsOnly': 'Accounts only',
+  'quizAdmin.settings.accountsOnlyHint':
+    'On: guests who are not signed in cannot take the exam. On by default for exam-only quizzes to make answer guessing harder. Off: guests can take it too, with a limit on attempts per network (10 exams per 24 hours across all quizzes); guest results are kept for 12 hours only.',
 
   'quizAdmin.io.exportTitle': 'Export file',
   'quizAdmin.io.exportHint':

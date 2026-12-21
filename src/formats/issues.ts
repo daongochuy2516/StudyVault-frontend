@@ -23,6 +23,18 @@ export const WARNING_CODES = [
   'W_LOCK_SUGGEST',
   'W_MISSING_ASSET',
   'W_ANSWER_SKEW',
+  // batch E (D-52, D-53)
+  'W_ASSET_NAME',
+  'W_LATEX_ESCAPE',
+  'W_MATH_DELIM',
+  'W_AI_ARTIFACT',
+  'W_NUMERIC_VARIANT',
+  'W_SHARED_EXPLANATION_ASSET',
+  // Bảng đáp án SVAF (svaf.ts)
+  'W_KEY_COUNT',
+  'W_KEY_LABEL_DUP',
+  'W_KEY_PAGE_RANGE',
+  'W_KEY_ANSWER_PAGES',
 ] as const;
 export type WarningCode = (typeof WARNING_CODES)[number];
 
@@ -69,7 +81,10 @@ export function parsePath(path: string): PathSegment[] {
   return out;
 }
 
-/** Trường SVQF (và trường `QUIZ_DATA` cũ đã quy về tên SVQF). Giao diện ánh xạ sang nhãn qua t(). */
+/**
+ * Trường SVQF (và trường `QUIZ_DATA` cũ đã quy về tên SVQF), cộng trường riêng của SVAF. Giao diện ánh
+ * xạ sang nhãn qua t().
+ */
 export const ISSUE_FIELDS = [
   'format',
   'version',
@@ -91,6 +106,13 @@ export const ISSUE_FIELDS = [
   'source',
   'confidence',
   'note',
+  // SVAF (bảng đáp án đề PDF)
+  'label',
+  'page',
+  'pages',
+  'answerPages',
+  'examCode',
+  'count',
 ] as const;
 export type IssueField = (typeof ISSUE_FIELDS)[number];
 

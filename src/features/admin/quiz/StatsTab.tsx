@@ -302,6 +302,14 @@ export function StatsTab({ quiz }: { quiz: QuizData }) {
           value={pctText(stats.avg_score_pct)}
         />
       </div>
+      {stats.exam_flags && (stats.exam_flags.late > 0 || stats.exam_flags.time_unverified > 0) && (
+        <p className="text-sm text-muted">
+          {t('progress.stats.examFlags', {
+            late: stats.exam_flags.late,
+            unverified: stats.exam_flags.time_unverified,
+          })}
+        </p>
+      )}
 
       <section aria-labelledby="stats-top-wrong" className="flex flex-col gap-3">
         <h3 id="stats-top-wrong" className="font-semibold text-text">

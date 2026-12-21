@@ -1,16 +1,33 @@
 import { CloudOff, FileQuestion, Inbox } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useAssetUrls } from '../../api/assets';
 import { ApiError, errorKey } from '../../api/errors';
+import { classifyExamError, newExamSecret, startExam } from '../../api/exams';
+import type { ExamSignContext } from '../../api/files';
 import { useMyDueQuestions, useMyReviewStatus, type ReviewStatus } from '../../api/progress';
-import { useQuiz, type OfflineQuizContext } from '../../api/quizzes';
+import {
+  useLearnerQuiz,
+  type LearnerContentMode,
+  type OfflineQuizContext,
+} from '../../api/quizzes';
 import { useAccountIdentity } from '../../auth/AuthContext';
+import { MarkdownAssetsProvider, useMarkdownAssets } from '../../components/markdown/assets';
 import { EmptyState, LoadError, PageSkeleton, useNotify } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { formatDate, formatTime } from '../../lib/format';
 import { offlineCopyCachedAt } from '../../lib/offline/copies';
 import { AnswerBank } from './AnswerBank';
 import { BankLocked } from './BankLocked';
-import { bankLocked, explanationsShown } from './explanations';
+import { initialContentMode, writeModeHint } from './contentMode';
 import {
   buildSession,
   clearSession,
@@ -24,25 +41,41 @@ import {
   saveSession,
   setPrefs,
   summarize,
+  summaryFromGrade,
+  withoutDetail,
   wrongIds,
   type Session,
   type SessionConfig,
   type StorageLike,
 } from './engine';
+import { applyExamStart, examStartInput, isServerExam, withGrade } from './exam/examSession';
+import { GradingPanel, rateLimitedMessage } from './exam/GradingPanel';
+import { useExamGrader } from './exam/useExamGrader';
+import { useBankReveals, useSessionReveal, type RevealAsset } from './exam/useReveals';
 import { AccountDataDialog } from './AccountDataDialog';
 import { GuestDataDialog } from './GuestDataDialog';
 import { PlayScreen } from './PlayScreen';
+import { bankMode, quizPolicy, reviewDetail, type BankMode } from './policy';
 import { ResultScreen } from './ResultScreen';
-import { ReviewScreen } from './ReviewScreen';
+import { CHOICE_FILTERS, ReviewScreen } from './ReviewScreen';
 import { draftToConfig, draftToPrefs, initialDraft, onlyIdsConfig, type SetupDraft } from './setup';
-import { SetupScreen } from './SetupScreen';
+import { SetupScreen, type SubmittedExamState } from './SetupScreen';
 import { useAccountProgressStore } from './progress/account';
 import { useLocalProgressStore } from './progress/local';
 import type { ProgressStore } from './progress/types';
 import { quizStorage, useGuestProgress, type GuestProgressStore } from './storage';
-import type { QuizData } from './types';
+import {
+  isKeyed,
+  type AnswerKey,
+  type PlayerQuestion,
+  type PlayerQuiz,
+  type QuizData,
+} from './types';
 import { initialReviewFilter, useQuizParams, type QuizView } from './useQuizView';
 import { isDialogOpen } from './util';
+
+// Đề thi PDF (D-53): get_quiz_content có `paper` thì trang người học là PDF cạnh phiếu trả lời (FD2).
+const PaperExamPage = lazy(() => import('./paper/PaperExamPage'));
 
 export interface QuizPageProps {
   itemId: string;
@@ -53,38 +86,80 @@ export interface QuizPageProps {
   backHref: string;
 }
 
+/** Quiz có đáp án của mọi câu (bản practice / edit / xem trước), không phải phiếu thi. */
+function isKeyedQuiz(quiz: PlayerQuiz): quiz is QuizData {
+  return quiz.answers_included !== false && quiz.questions.every(isKeyed);
+}
+
 /**
- * Phiên đã lưu, đối chiếu với quiz hiện tại (quiz có thể đã bị sửa). Hỏng / rỗng → xoá.
- * Phiên lưu từ trước Phase 5 chưa có attemptId: gán và lưu ngay, để các lần ghi từng câu sau
- * khi tải lại trang vẫn thuộc cùng một lượt.
+ * Phiên đã lưu, đối chiếu với quiz hiện tại (quiz có thể đã bị sửa). Hỏng / rỗng / không còn làm
+ * được (luyện tập mà quiz không còn đáp án, bài thi cũ chấm trên máy) → xoá. Phiên lưu từ trước
+ * Phase 5 chưa có attemptId: gán và lưu ngay, để các lần ghi từng câu sau khi tải lại trang vẫn
+ * thuộc cùng một lượt.
  */
-function loadInitialSession(quiz: QuizData, storage: StorageLike, owner: string): Session | null {
+function loadInitialSession(
+  quiz: PlayerQuiz,
+  storage: StorageLike,
+  owner: string,
+  opts: { keyed: boolean; serverExam: boolean; guest: boolean },
+): Session | null {
   const saved = loadSession(storage, quiz.item_id, owner);
   if (!saved) return null;
-  const session = restoreSession(saved, quiz);
+  let session = restoreSession(saved, quiz);
+  if (session && session.config.mode === 'practice' && !opts.keyed) {
+    // Bản lưu offline là phiếu thi (không đáp án): chưa làm tiếp được, nhưng đừng xoá phiên luyện
+    // tập dở chỉ vì bản này. Bản online không đáp án nghĩa là quiz đã thành chỉ thi: xoá.
+    if (offlineCopyCachedAt(quiz) !== null) return null;
+    session = null;
+  }
+  if (session && session.config.mode === 'exam' && opts.serverExam && !session.exam) {
+    // Bài thi lưu từ trước batch E (chấm trên máy): đã nộp thì bỏ (kết quả cũ có đáp án), đang
+    // làm dở thì chuyển sang chấm trên máy chủ lúc nộp.
+    session =
+      session.finishedAt !== null
+        ? null
+        : {
+            ...session,
+            exam: { status: 'open', ...(opts.guest ? { secret: newExamSecret() } : {}) },
+          };
+  }
+  if (session && session.exam && !opts.serverExam) session = null;
   if (!session) {
     clearSession(storage, quiz.item_id, owner);
     return null;
   }
-  if (session.attemptId) return session;
-  const withId = { ...session, attemptId: crypto.randomUUID() };
+  if (session.attemptId && session === saved.session) return session;
+  const withId = session.attemptId ? session : { ...session, attemptId: crypto.randomUUID() };
   saveSession(storage, withId, undefined, owner);
   return withId;
 }
 
+/** Bài thi chấm trên máy chủ đã nộp mà chưa có điểm (đang chờ chấm hoặc bị từ chối). */
+function hasUngradedExam(session: Session | null): boolean {
+  return isServerExam(session) && session.finishedAt !== null && session.exam.status !== 'graded';
+}
+
 /** Màn nào thật sự hiện được với phiên đang có (URL lạ / thiếu phiên thì về màn hợp lý). */
 function resolveView(requested: QuizView | null, session: Session | null): QuizView {
+  // Mở lại trang (không ghi màn) khi còn bài thi đã nộp chưa có điểm: tới màn chấm, đừng để bài
+  // chờ chấm bị quên ở màn Thiết lập.
+  if (requested === null && hasUngradedExam(session)) return 'result';
   const view = requested ?? 'setup';
   const open = session !== null && session.finishedAt === null;
   const done = session !== null && session.finishedAt !== null;
   if (view === 'play' && !open) return done ? 'result' : 'setup';
   // Phiên mới vừa tạo từ màn kết quả (Làm lại…): URL còn ghi result một nhịp, đừng đẩy về setup.
   if ((view === 'result' || view === 'review') && !done) return open ? 'play' : 'setup';
+  // Bài thi chưa có điểm (đang chấm / bị từ chối): chưa có gì để xem lại.
+  if (view === 'review' && isServerExam(session) && session.exam.status !== 'graded') {
+    return 'result';
+  }
   return view;
 }
 
 export interface QuizPlayerProps extends QuizPageProps {
-  quiz: QuizData;
+  /** Quiz có đáp án (luyện tập, xem trước) hoặc phiếu thi (quiz chỉ thi, D-51). */
+  quiz: PlayerQuiz;
   /**
    * Kho lưu phiên dở / tiến độ; mặc định localStorage. Xem trước dữ liệu chưa lưu (wizard nhập)
    * truyền kho trong bộ nhớ để không ghi vào dữ liệu làm bài thật. Cố định suốt vòng đời component.
@@ -97,34 +172,53 @@ export interface QuizPlayerProps extends QuizPageProps {
    * lưu trên trình duyệt như Phase 2. Có `storage` (xem trước) thì luôn lưu cục bộ.
    */
   account?: { userId: string } | null;
+  /**
+   * Bài thi chấm trên máy chủ (start_exam / submit_exam, D-51): trang người học. Không truyền =
+   * chấm trên máy (bản xem trước của trình nhập, công tắc showExplanationInExam vẫn áp dụng).
+   */
+  serverExam?: boolean;
+  /** Người xem sửa được quiz (được luyện tập cả quiz chỉ thi). Mặc định: có `storage` (xem trước). */
+  canEdit?: boolean;
 }
 
-/** Trình làm quiz với dữ liệu đã có sẵn (trang mục quiz, hoặc xem trước trong wizard nhập). */
-export function QuizPlayer({ storage: storageProp, account = null, ...props }: QuizPlayerProps) {
+/**
+ * Trình làm quiz với dữ liệu đã có sẵn (trang mục quiz, hoặc xem trước trong wizard nhập). Cần
+ * QueryClientProvider (xem lại / kho đáp án của bài thi hỏi server).
+ */
+export function QuizPlayer({
+  storage: storageProp,
+  account = null,
+  serverExam = false,
+  canEdit,
+  ...props
+}: QuizPlayerProps) {
   const [storage] = useState(() => storageProp ?? quizStorage());
   // Tuỳ chọn Thiết lập và phiên dở luôn ở trên máy, kể cả với tài khoản.
   const guest = useGuestProgress(storage);
-  // Hai component riêng thay vì gọi cả hai hook: khách không cần QueryClientProvider.
+  const core = {
+    ...props,
+    storage,
+    guest,
+    serverExam: serverExam && storageProp === undefined,
+    canEdit: canEdit ?? storageProp !== undefined,
+  };
   // Đổi tài khoản thì QuizPage đổi key nên trình làm bài dựng lại từ đầu.
   if (account !== null && storageProp === undefined) {
-    return (
-      <AccountQuizPlayer
-        {...props}
-        storage={storage}
-        guest={guest}
-        owner={account.userId}
-        account={account}
-      />
-    );
+    return <AccountQuizPlayer {...core} owner={account.userId} account={account} />;
   }
-  return <LocalQuizPlayer {...props} storage={storage} guest={guest} owner={GUEST_OWNER} />;
+  return <LocalQuizPlayer {...core} owner={GUEST_OWNER} />;
 }
 
-interface QuizPlayerCoreProps extends Omit<QuizPlayerProps, 'storage' | 'account'> {
+interface QuizPlayerCoreProps extends Omit<
+  QuizPlayerProps,
+  'storage' | 'account' | 'serverExam' | 'canEdit'
+> {
   storage: StorageLike;
   guest: GuestProgressStore;
   /** Chủ của phiên dở trên máy: uid tài khoản hoặc GUEST_OWNER (phiên người khác không mở lại). */
   owner: string;
+  serverExam: boolean;
+  canEdit: boolean;
 }
 
 /** Ôn tập ngắt quãng của tài khoản (P6-12, 013_srs). Khách / xem trước: không có. */
@@ -149,21 +243,101 @@ function AccountQuizPlayer({
   ...props
 }: QuizPlayerCoreProps & { account: { userId: string } }) {
   const progress = useAccountProgressStore(props.itemId, account);
-  const due = useMyDueQuestions(props.itemId, true);
-  const status = useMyReviewStatus(props.itemId, true);
+  // Quiz kín (không cho luyện tập): không có câu sai / ôn tập, khỏi hỏi server.
+  const tracks = quizPolicy(props.quiz.settings).tracksWrong;
+  const due = useMyDueQuestions(props.itemId, tracks);
+  const status = useMyReviewStatus(props.itemId, tracks);
   const { refetch: refetchDue } = due;
   const reloadDue = useCallback(() => void refetchDue(), [refetchDue]);
-  const srs = useMemo<SrsState>(
-    () => ({
-      dueIds: due.data ?? null,
-      dueFailed: due.data === undefined && due.isError,
-      reloadDue,
-      status: status.data ?? null,
-      statusFresh: !status.isFetching,
-    }),
-    [due.data, due.isError, reloadDue, status.data, status.isFetching],
+  const srs = useMemo<SrsState | null>(
+    () =>
+      tracks
+        ? {
+            dueIds: due.data ?? null,
+            dueFailed: due.data === undefined && due.isError,
+            reloadDue,
+            status: status.data ?? null,
+            statusFresh: !status.isFetching,
+          }
+        : null,
+    [tracks, due.data, due.isError, reloadDue, status.data, status.isFetching],
   );
   return <QuizPlayerCore {...props} progress={progress} srs={srs} />;
+}
+
+/**
+ * Bọc màn hình bằng nguồn URL ảnh `asset:`. Luôn bọc (danh sách rỗng thì không ký gì): đổi giữa có
+ * bọc / không bọc khi ảnh lời giải tới sau sẽ dựng lại cả màn (mất focus ô tìm, danh sách xem lại).
+ */
+function QuizAssets({
+  assets,
+  exam,
+  children,
+}: {
+  assets: readonly RevealAsset[];
+  exam: ExamSignContext | null;
+  children: ReactNode;
+}) {
+  const signed = useAssetUrls(assets, { exam });
+  // Nguồn bên ngoài (vd. ảnh blob: của trình nhập khi xem trước) vẫn dùng được cho tên không ký ở đây.
+  const outer = useMarkdownAssets();
+  const outerResolve = outer.resolve;
+  const signedResolve = signed.resolve;
+  const resolve = useCallback(
+    (name: string) => signedResolve(name) ?? outerResolve?.(name),
+    [signedResolve, outerResolve],
+  );
+  return (
+    <MarkdownAssetsProvider resolve={resolve} pending={signed.pending || outer.pending === true}>
+      {children}
+    </MarkdownAssetsProvider>
+  );
+}
+
+function mergeAssets(...lists: (readonly RevealAsset[] | undefined)[]): RevealAsset[] {
+  const byName = new Map<string, RevealAsset>();
+  for (const list of lists) for (const a of list ?? []) byName.set(a.name, a);
+  return [...byName.values()];
+}
+
+/** Câu của quiz sau khi điền đáp án đã mở (câu không có trong bảng: giữ đáp án gốc nếu có). */
+function keyedQuestions(quiz: PlayerQuiz, key: AnswerKey): ReadonlyMap<string, PlayerQuestion> {
+  const map = new Map<string, PlayerQuestion>();
+  for (const q of quiz.questions) {
+    const entry = Object.hasOwn(key, q.id) ? key[q.id] : undefined;
+    map.set(
+      q.id,
+      entry
+        ? {
+            ...q,
+            answer: entry.answer,
+            explanation_md: entry.explanation_md,
+            has_explanation: Boolean(entry.explanation_md?.trim()),
+          }
+        : q,
+    );
+  }
+  return map;
+}
+
+/**
+ * Kho đáp án không phải `full`: bỏ đáp án / lời giải của mọi câu (kể cả khi quiz có sẵn, như quiz
+ * "cả hai": kho theo công tắc), chỉ điền lại các câu có trong bảng đáp án đã mở.
+ */
+function bankSheet(quiz: PlayerQuiz, key: AnswerKey): PlayerQuiz {
+  return {
+    ...quiz,
+    questions: quiz.questions.map((q): PlayerQuestion => {
+      const entry = Object.hasOwn(key, q.id) ? key[q.id] : undefined;
+      if (entry) return { ...q, answer: entry.answer, explanation_md: entry.explanation_md };
+      return {
+        ...q,
+        answer: null,
+        explanation_md: null,
+        has_explanation: q.has_explanation ?? Boolean(q.explanation_md?.trim()),
+      };
+    }),
+  };
 }
 
 function QuizPlayerCore({
@@ -178,14 +352,26 @@ function QuizPlayerCore({
   guest: store,
   owner,
   progress,
+  serverExam,
+  canEdit,
   srs = null,
 }: QuizPlayerCoreProps & { progress: ProgressStore; srs?: SrsState | null }) {
   const notify = useNotify();
   const params = useQuizParams();
   const { setView } = params;
+  const isAccount = progress.kind === 'account';
+
+  const keyed = isKeyedQuiz(quiz);
+  const policy = useMemo(() => quizPolicy(quiz.settings, { canEdit }), [quiz.settings, canEdit]);
+  // Khách gặp quiz chỉ cho tài khoản thi: server từ chối start_exam (accounts_only), ẩn trước.
+  const examAccountsOnly = serverExam && !isAccount && policy.accountsOnly && !canEdit;
+  const rights = useMemo(
+    () => ({ practice: policy.practice && keyed, exam: policy.exam && !examAccountsOnly }),
+    [policy.practice, policy.exam, keyed, examAccountsOnly],
+  );
 
   const questionsById = useMemo(
-    () => new Map(quiz.questions.map((q) => [q.id, q])),
+    () => new Map<string, PlayerQuestion>(quiz.questions.map((q) => [q.id, q])),
     [quiz.questions],
   );
   const sectionTitles = useMemo(
@@ -194,14 +380,24 @@ function QuizPlayerCore({
   );
 
   const [session, setSession] = useState<Session | null>(() =>
-    loadInitialSession(quiz, storage, owner),
+    loadInitialSession(quiz, storage, owner, { keyed, serverExam, guest: !isAccount }),
   );
   const sessionRef = useRef(session);
-  const [draft, setDraft] = useState<SetupDraft>(() => initialDraft(quiz, store.progress.prefs));
+  const [draft, setDraft] = useState<SetupDraft>(() =>
+    initialDraft(quiz, store.progress.prefs, rights),
+  );
   const [dataOpen, setDataOpen] = useState(false);
   const [bankFocus, setBankFocus] = useState(0);
+  const [starting, setStarting] = useState(false);
 
   const view = resolveView(params.requestedView, session);
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  });
+  // Bài thi được chấm xong lúc người học ở màn khác (Thiết lập, kho đáp án): attemptId để màn
+  // Thiết lập dẫn tới kết quả.
+  const [unseenGrade, setUnseenGrade] = useState<string | null>(null);
 
   // URL ghi màn không hiện được (phiên đã xoá, link cũ…): sửa lại URL cho khớp màn đang hiện.
   useEffect(() => {
@@ -255,25 +451,63 @@ function QuizPlayerCore({
     [commit, questionsById, progress],
   );
 
-  function start(config: SessionConfig) {
+  async function start(config: SessionConfig) {
+    if (starting) return;
+    // Phiên mới ghi đè phiên trên máy: bài thi đã nộp mà chưa có điểm sẽ mất. Chấm xong / bỏ bài trước.
+    if (hasUngradedExam(sessionRef.current)) {
+      notify.info(t('examGrading.pendingBlocksStart'));
+      setView('result');
+      return;
+    }
     const built = buildSession(quiz, config, randomSeed());
     if (built.questionOrder.length === 0) {
       notify.info(t('quiz.setup.plannedNone'));
       return;
     }
     const inSession = new Set(built.questionOrder);
-    commit({
+    let next: Session = {
       ...built,
       attemptId: crypto.randomUUID(),
       // Tài khoản: phiên mới mang sẵn các câu đã đánh dấu từ trước.
       flagged: progress.supportsFlags ? progress.flaggedIds.filter((id) => inSession.has(id)) : [],
-    });
-    setView('play');
+    };
+    if (serverExam && config.mode === 'exam') {
+      next = {
+        ...next,
+        exam: { status: 'open', ...(isAccount ? {} : { secret: newExamSecret() }) },
+      };
+      // Có mạng: mở phiên trên server ngay (bị từ chối thì biết trước khi làm). Mất mạng: làm
+      // offline, server tạo phiên muộn lúc nộp (thời gian do máy báo).
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        setStarting(true);
+        try {
+          const opened = await startExam(examStartInput(next));
+          next = applyExamStart(next, opened);
+          if (opened.submitted) {
+            next = { ...finish(next), exam: { ...next.exam!, status: 'pending' } };
+          }
+        } catch (error) {
+          const cls = classifyExamError(error);
+          if (cls.kind === 'rate_limited') {
+            notify.error(rateLimitedMessage(cls.retryAfterS, !isAccount, 'start'));
+            return;
+          }
+          if (cls.kind !== 'network') {
+            notify.error(t(errorKey(error)));
+            return;
+          }
+        } finally {
+          setStarting(false);
+        }
+      }
+    }
+    commit(next);
+    setView(next.finishedAt !== null ? 'result' : 'play');
   }
 
   const savedWrong = useMemo(
-    () => progress.wrongIds.filter((id) => questionsById.has(id)),
-    [progress.wrongIds, questionsById],
+    () => (policy.tracksWrong ? progress.wrongIds.filter((id) => questionsById.has(id)) : []),
+    [policy.tracksWrong, progress.wrongIds, questionsById],
   );
   const savedFlagged = useMemo(
     () => progress.flaggedIds.filter((id) => questionsById.has(id)),
@@ -291,23 +525,104 @@ function QuizPlayerCore({
     [store.progress, itemId, questionsById],
   );
 
+  // ---- Bài thi chấm trên máy chủ --------------------------------------------------------------
+
+  const reveal = useSessionReveal({
+    session,
+    quizId: itemId,
+    active: view === 'result' || view === 'review',
+    commit,
+  });
+  const { setResult } = reveal;
+
+  const onGraded = useCallback(
+    (current: Session, result: Parameters<typeof withGrade>[1]) => {
+      const next = withGrade(current, result);
+      commit(next);
+      setResult(result, next.exam?.secret);
+      const graded = summaryFromGrade(next.exam!.grade!, next, quiz);
+      progress.recordExamGraded(next, policy.tracksWrong ? graded : withoutDetail(graded));
+      if (viewRef.current !== 'result' && viewRef.current !== 'review') {
+        setUnseenGrade(next.attemptId ?? null);
+        notify.success(t('examGrading.gradedNotice'));
+      }
+    },
+    [commit, setResult, quiz, progress, policy.tracksWrong, notify],
+  );
+
+  const pendingExam = isServerExam(session) && session.exam.status === 'pending';
+  const grader = useExamGrader({ sessionRef, commit, onGraded, pending: pendingExam });
+
   const finishNow = useCallback(
     (timedOut: boolean) => {
       const current = sessionRef.current;
       if (!current || current.finishedAt !== null) return;
       const done = finish(current, Date.now(), timedOut);
-      commit(done);
-      const result = summarize(done, quiz);
-      progress.recordFinished(done, result);
+      if (isServerExam(done)) {
+        // Chấm trên máy chủ: giữ bài trên máy (pending) tới khi có điểm; useExamGrader gửi đi.
+        commit({ ...done, exam: { ...done.exam, status: 'pending' } });
+      } else if (keyed) {
+        commit(done);
+        const local = summarize(done, quiz);
+        // Bản xem trước: bài thi theo công tắc như bài thật (tắt = chỉ điểm, không ghi câu sai).
+        progress.recordFinished(
+          done,
+          reviewDetail(policy, done.config.mode) === 'full' ? local : withoutDetail(local),
+        );
+      } else {
+        commit(done);
+      }
       if (timedOut) notify.info(t('quiz.play.timeUp'));
       setView('result', { replace: true });
     },
-    [commit, quiz, progress, notify, setView],
+    [commit, quiz, keyed, progress, policy, notify, setView],
   );
 
-  const result = useMemo(
-    () => (session && session.finishedAt !== null ? summarize(session, quiz) : null),
-    [session, quiz],
+  const result = useMemo(() => {
+    if (!session || session.finishedAt === null) return null;
+    if (isServerExam(session)) {
+      const grade = session.exam.grade;
+      return session.exam.status === 'graded' && grade
+        ? summaryFromGrade(grade, session, quiz)
+        : null;
+    }
+    if (!keyed) return null;
+    const local = summarize(session, quiz);
+    return reviewDetail(policy, session.config.mode) === 'full' ? local : withoutDetail(local);
+  }, [session, quiz, keyed, policy]);
+
+  // Câu hiện ở màn xem lại: bài thi có chi tiết thì điền đáp án được mở (phiếu thi không có sẵn).
+  const reviewQuestions = useMemo(
+    () =>
+      result?.detail && isServerExam(session) ? keyedQuestions(quiz, reveal.key) : questionsById,
+    [result?.detail, session, quiz, reveal.key, questionsById],
+  );
+
+  // Lọc theo đúng / sai trên URL mà bài không có chi tiết (công tắc tắt): màn hiện "Tất cả", sửa URL.
+  const { setParam } = params;
+  const filterUnavailable =
+    view === 'review' &&
+    result !== null &&
+    !result.detail &&
+    !CHOICE_FILTERS.includes(params.filter);
+  useEffect(() => {
+    if (filterUnavailable) setParam('filter', null);
+  }, [filterUnavailable, setParam]);
+
+  // ---- Kho đáp án -------------------------------------------------------------------------------
+
+  const examInProgress =
+    session !== null && session.finishedAt === null && session.config.mode === 'exam';
+  let bank: BankMode = bankMode(policy, { examInProgress });
+  if (bank === 'full' && !keyed) bank = policy.reveal ? 'reveals' : 'questions';
+  const bankReveals = useBankReveals({
+    quizId: itemId,
+    isAccount,
+    enabled: serverExam && view === 'bank' && bank === 'reveals',
+  });
+  const bankQuiz = useMemo<PlayerQuiz>(
+    () => (bank === 'full' ? quiz : bankSheet(quiz, bank === 'reveals' ? bankReveals.key : {})),
+    [bank, quiz, bankReveals.key],
   );
 
   // Ctrl / Cmd + K ngoài màn làm bài: mở Kho đáp án và đưa focus vào ô tìm (L19).
@@ -330,6 +645,31 @@ function QuizPlayerCore({
     setView('bank');
   };
 
+  // Ảnh `asset:` của quiz + ảnh lời giải được mở (màn kết quả / xem lại / kho đáp án). Khách ký kèm
+  // phiên thi (bí mật) để server cho đọc ảnh lời giải của quiz kín.
+  const sessionExam = isServerExam(session) ? session.exam : null;
+  const assetList = useMemo(
+    () =>
+      mergeAssets(
+        quiz.assets,
+        view === 'result' || view === 'review' ? reveal.assets : undefined,
+        view === 'bank' ? bankReveals.assets : undefined,
+      ),
+    [quiz.assets, view, reveal.assets, bankReveals.assets],
+  );
+  const signContext = useMemo<ExamSignContext | null>(() => {
+    if (view === 'bank') {
+      const latest = bankReveals.latest;
+      return latest?.secret ? { session_id: latest.sessionId, secret: latest.secret } : null;
+    }
+    if ((view === 'result' || view === 'review') && sessionExam?.sessionId) {
+      return sessionExam.secret
+        ? { session_id: sessionExam.sessionId, secret: sessionExam.secret }
+        : { session_id: sessionExam.sessionId };
+    }
+    return null;
+  }, [view, bankReveals.latest, sessionExam]);
+
   let content: ReactNode = null;
   if (view === 'play' && session) {
     content = (
@@ -344,6 +684,31 @@ function QuizPlayerCore({
         onExit={() => setView('setup')}
       />
     );
+  } else if (view === 'result' && session && !result && isServerExam(session)) {
+    content = (
+      <GradingPanel
+        guest={!isAccount}
+        state={grader.state}
+        failure={session.exam.status === 'failed' ? (session.exam.failure ?? 'unknown') : null}
+        answered={liveStats(session, quiz).answered}
+        total={session.questionOrder.length}
+        onRetry={() => {
+          const current = sessionRef.current;
+          if (isServerExam(current) && current.exam.status === 'failed') {
+            // Thử chấm lại bài bị từ chối (vd. khách vừa mở khoá lại không gian mật khẩu).
+            const { failure: _failure, ...exam } = current.exam;
+            commit({ ...current, exam: { ...exam, status: 'pending' } });
+          } else {
+            grader.retry();
+          }
+        }}
+        onDiscard={() => {
+          commit(null);
+          setView('setup');
+        }}
+        onSetup={() => setView('setup')}
+      />
+    );
   } else if (view === 'result' && session && result) {
     content = (
       <ResultScreen
@@ -352,7 +717,7 @@ function QuizPlayerCore({
         backHref={backHref}
         backLabel={backLabel}
         onRetryWrong={() =>
-          start({
+          void start({
             ...session.config,
             sectionIds: [],
             range: null,
@@ -360,13 +725,16 @@ function QuizPlayerCore({
             onlyQuestionIds: [...result.wrongIds, ...result.blankIds],
           })
         }
-        onRetryAll={() => start(session.config)}
+        onRetryAll={() => void start(session.config)}
         onReview={() => {
-          const filter = initialReviewFilter(result);
+          const filter = result.detail ? initialReviewFilter(result) : 'all';
           setView('review', filter === 'all' ? {} : { extra: { filter } });
         }}
         onSetup={() => setView('setup')}
-        syncState={progress.syncState}
+        // Bài thi chấm trên máy chủ chỉ hiện khi đã có điểm: với tài khoản nghĩa là đã lưu lên
+        // server (trạng thái ghi từng câu của lượt luyện tập trước không liên quan).
+        syncState={isServerExam(session) ? (isAccount ? 'saved' : 'idle') : progress.syncState}
+        guestRetention={isServerExam(session) && !isAccount}
         nextReview={
           srs?.status && srs.statusFresh && progress.syncState === 'saved'
             ? { due: srs.status.due, nextDueAt: srs.status.next_due_at }
@@ -379,21 +747,24 @@ function QuizPlayerCore({
       <ReviewScreen
         session={session}
         summary={result}
-        questionsById={questionsById}
+        questionsById={reviewQuestions}
         filter={params.filter}
         onFilter={(f) => params.setParam('filter', f === 'all' ? null : f)}
-        // Luyện tập luôn hiện giải thích; thi thử chỉ khi người soạn bật showExplanationInExam.
-        showExplanation={explanationsShown(session, quiz)}
+        // Luyện tập luôn có đúng / sai + giải thích; thi thử theo công tắc showExplanationInExam.
+        detail={result.detail}
+        guestRetention={isServerExam(session) && !isAccount}
         onBack={() => setView('result')}
       />
     );
-  } else if (view === 'bank' && bankLocked(session)) {
+  } else if (view === 'bank' && bank === 'locked') {
     // Đang thi thử dở: kho đáp án lộ đáp án và giải thích, khoá cho tới khi nộp hoặc bỏ bài.
     content = <BankLocked onResume={() => setView('play')} onBack={() => setView('setup')} />;
   } else if (view === 'bank') {
     content = (
       <AnswerBank
-        quiz={quiz}
+        quiz={bankQuiz}
+        mode={bank === 'locked' ? 'questions' : bank}
+        loading={bank === 'reveals' && bankReveals.loading}
         sectionTitles={sectionTitles}
         display={params.display}
         onDisplay={(d) => params.setParam('display', d === 'full' ? null : d)}
@@ -405,6 +776,12 @@ function QuizPlayerCore({
     );
   } else {
     const open = session && session.finishedAt === null ? session : null;
+    let submittedExam: SubmittedExamState | null = null;
+    if (isServerExam(session) && session.finishedAt !== null) {
+      if (session.exam.status === 'pending') submittedExam = 'pending';
+      else if (session.exam.status === 'failed') submittedExam = 'failed';
+      else if (unseenGrade !== null && unseenGrade === session.attemptId) submittedExam = 'graded';
+    }
     content = (
       <SetupScreen
         quiz={quiz}
@@ -413,20 +790,24 @@ function QuizPlayerCore({
         isDraft={isDraft}
         draft={draft}
         onDraft={setDraft}
+        modes={rights}
+        serverGraded={serverExam}
+        examAccountsOnly={examAccountsOnly}
+        starting={starting}
         onStart={() => {
           store.update((p) => setPrefs(p, draftToPrefs(draft)));
-          start(draftToConfig(draft, quiz));
+          void start(draftToConfig(draft, quiz));
         }}
         wrongCount={savedWrong.length}
-        onRetrySaved={() => start(onlyIdsConfig(draft, quiz, savedWrong))}
+        onRetrySaved={() => void start(onlyIdsConfig(draft, quiz, savedWrong))}
         wrongSynced={progress.kind === 'account'}
         progressReady={progress.ready}
         progressFailed={!progress.ready && progress.error !== null}
         onRetryProgress={progress.reload}
         flaggedCount={progress.supportsFlags ? savedFlagged.length : 0}
-        onRetryFlagged={() => start(onlyIdsConfig(draft, quiz, savedFlagged))}
+        onRetryFlagged={() => void start(onlyIdsConfig(draft, quiz, savedFlagged))}
         dueReview={
-          srs
+          srs && policy.tracksWrong
             ? {
                 ids: dueIds,
                 failed: srs.dueFailed,
@@ -434,7 +815,7 @@ function QuizPlayerCore({
                 nextDueAt: srs.status?.next_due_at ?? null,
                 highlighted: params.preset === 'due',
                 onStart: () => {
-                  if (dueIds && dueIds.length > 0) start(onlyIdsConfig(draft, quiz, dueIds));
+                  if (dueIds && dueIds.length > 0) void start(onlyIdsConfig(draft, quiz, dueIds));
                 },
               }
             : undefined
@@ -449,6 +830,8 @@ function QuizPlayerCore({
             : null
         }
         onResume={() => setView('play')}
+        submittedExam={submittedExam}
+        onOpenSubmitted={() => setView('result')}
         onDiscard={() => commit(null)}
         onOpenBank={openBank}
         onOpenData={() => setDataOpen(true)}
@@ -458,7 +841,9 @@ function QuizPlayerCore({
 
   return (
     <>
-      {content}
+      <QuizAssets assets={assetList} exam={signContext}>
+        {content}
+      </QuizAssets>
       {progress.kind === 'account' ? (
         <AccountDataDialog
           open={dataOpen}
@@ -467,7 +852,7 @@ function QuizPlayerCore({
           wrongCount={savedWrong.length}
           progress={progress}
           store={store}
-          onPrefsReset={() => setDraft(initialDraft(quiz, null))}
+          onPrefsReset={() => setDraft(initialDraft(quiz, null, rights))}
         />
       ) : (
         <GuestDataDialog
@@ -481,7 +866,7 @@ function QuizPlayerCore({
             sessionRef.current = null;
             setSession(null);
           }}
-          onPrefsReset={() => setDraft(initialDraft(quiz, null))}
+          onPrefsReset={() => setDraft(initialDraft(quiz, null, rights))}
         />
       )}
     </>
@@ -509,15 +894,55 @@ export interface QuizPageEntryProps extends QuizPageProps {
   offline?: OfflineQuizContext;
 }
 
+function isModeRefused(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.code === 'forbidden' &&
+    error.detail === 'mode_not_allowed:practice'
+  );
+}
+
+/**
+ * Nội dung quiz đúng chế độ cho người xem (D-51): quiz cho luyện tập (hoặc người xem sửa được) →
+ * `practice` (có đáp án); quiz chỉ thi → `questions` (phiếu thi, không bao giờ xin `practice`).
+ * Chế độ lần trước nhớ trong contentMode.ts; lần đầu xin `questions` rồi đọc settings.
+ */
+function useContentModeQuiz(itemId: string, offline: OfflineQuizContext | undefined) {
+  const canEdit = offline?.access.can_edit === true;
+  const [initial] = useState<LearnerContentMode>(() =>
+    initialContentMode(quizStorage(), itemId, canEdit),
+  );
+  const first = useLearnerQuiz(itemId, initial, offline);
+  const firstData = first.data;
+  // Chế độ thật cần: theo settings của lần tải đầu (bản lưu offline thì dùng nguyên bản đó);
+  // `practice` bị từ chối (quiz vừa thành chỉ thi) thì `questions`.
+  let wanted: LearnerContentMode = initial;
+  if (firstData && offlineCopyCachedAt(firstData) === null) {
+    wanted = quizPolicy(firstData.settings, { canEdit }).contentMode;
+  } else if (!firstData && initial === 'practice' && isModeRefused(first.error)) {
+    wanted = 'questions';
+  }
+  const second = useLearnerQuiz(itemId, wanted, offline, { enabled: wanted !== initial });
+  const query = wanted === initial ? first : second;
+  const data = query.data;
+  const online = data !== undefined && offlineCopyCachedAt(data) === null;
+
+  useEffect(() => {
+    if (online) writeModeHint(quizStorage(), itemId, wanted);
+  }, [online, itemId, wanted]);
+
+  return { query, data, canEdit };
+}
+
 /** Trình làm quiz của người học (/s/:space/:item, mục loại quiz). Tải lười từ ItemPage. */
 export default function QuizPage({ offline, ...props }: QuizPageEntryProps) {
-  const query = useQuiz(props.itemId, offline);
+  const { query, data, canEdit } = useContentModeQuiz(props.itemId, offline);
   const account = useAccountIdentity();
-  const cachedAt = offlineCopyCachedAt(query.data);
+  const cachedAt = offlineCopyCachedAt(data);
 
-  if (query.isPending) return <PageSkeleton variant="detail" />;
+  if (query.isPending && data === undefined) return <PageSkeleton variant="detail" />;
   // Tải lại nền lỗi (mất mạng) mà đã có dữ liệu: giữ bài đang làm, không thay bằng màn lỗi.
-  if (query.data === undefined) {
+  if (data === undefined) {
     if (query.error instanceof ApiError && query.error.code === 'not_found') {
       return (
         <EmptyState
@@ -535,7 +960,23 @@ export default function QuizPage({ offline, ...props }: QuizPageEntryProps) {
       />
     );
   }
-  if (query.data.questions.length === 0) {
+  if (data.paper) {
+    return (
+      <>
+        {cachedAt !== null && <OfflineCopyBanner cachedAt={cachedAt} />}
+        <Suspense fallback={<PageSkeleton variant="detail" />}>
+          <PaperExamPage
+            key={`${props.itemId}:${account?.userId ?? 'guest'}`}
+            quiz={data}
+            account={account}
+            canEdit={canEdit}
+            {...props}
+          />
+        </Suspense>
+      </>
+    );
+  }
+  if (data.questions.length === 0) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <h1 className="text-2xl font-bold">{props.title}</h1>
@@ -552,8 +993,10 @@ export default function QuizPage({ offline, ...props }: QuizPageEntryProps) {
       {cachedAt !== null && <OfflineCopyBanner cachedAt={cachedAt} />}
       <QuizPlayer
         key={`${props.itemId}:${account?.userId ?? 'guest'}`}
-        quiz={query.data}
+        quiz={data}
         account={account}
+        serverExam
+        canEdit={canEdit}
         {...props}
       />
     </>

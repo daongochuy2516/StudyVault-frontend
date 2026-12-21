@@ -37,8 +37,17 @@ export interface ProgressStore {
   readonly syncState: SyncState;
   /** Luyện tập: ghi ngay các câu vừa chấm (L22). Không chờ, không ném lỗi. */
   recordGraded(session: Session, graded: GradedIds): void;
-  /** Nộp bài (cả hai chế độ). Không chờ, không ném lỗi. */
+  /**
+   * Nộp bài chấm trên máy (luyện tập; bài thi của bản xem trước). Bài thi chấm trên máy chủ không
+   * qua đây (tài khoản không gọi submit_attempt cho bài thi, D-51). Không chờ, không ném lỗi.
+   */
   recordFinished(session: Session, summary: Summary): void;
+  /**
+   * Bài thi vừa được máy chủ chấm (D-51). Tài khoản: server đã ghi lượt làm, chỉ tải lại số liệu.
+   * Khách: ghi câu sai chỉ khi có đúng / sai từng câu (`summary.detail`; nơi gọi bỏ chi tiết với quiz
+   * kín). Không chờ, không ném lỗi.
+   */
+  recordExamGraded(session: Session, summary: Summary): void;
   /** Đặt cờ đánh dấu lưu lâu dài; local không làm gì. */
   setFlag(questionId: string, flagged: boolean): void;
   /** Xoá danh sách câu sai của quiz này. */

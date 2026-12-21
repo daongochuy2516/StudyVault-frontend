@@ -18,6 +18,7 @@ import { DuplicateSection } from './duplicate';
 import { QuizEmbedsSection } from './embeds';
 import { EmailAuthHelpSection } from '../../auth/EmailAuthHelpSection';
 import { ViewStatsSection } from './viewStats';
+import { AgentSection } from './agent';
 
 /** Ai thấy mục: không đặt = mọi người; 'editor' = biên tập viên và admin; 'admin' = chỉ admin. */
 export type HelpSectionNeed = 'admin' | 'editor';
@@ -36,6 +37,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
   { id: 'nhap-bang-ai', titleKey: 'help.import.title', Component: ImportSection },
   { id: 'claude-project', titleKey: 'help.project.title', Component: ClaudeProjectSection },
   { id: 'claude-skill', titleKey: 'help.skill.title', Component: ClaudeSkillSection },
+  { id: 'ai-cua-ban', titleKey: 'help.agent.title', Component: AgentSection, need: 'editor' },
   { id: 'loi-thuong-gap', titleKey: 'help.errors.title', Component: ErrorsSection },
   { id: 'du-lieu', titleKey: 'help.data.title', Component: DataSection },
   { id: 'luot-xem', titleKey: 'ops.help.title', Component: ViewStatsSection },

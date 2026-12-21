@@ -29,12 +29,13 @@ import type { TranslationKey } from '../../../i18n/vi';
 import type { ImportQuestion } from '../../quiz/types';
 import { PageHeader } from '../people/PageHeader';
 import { analyzeBatches } from './analyze';
-import { CheckStep } from './CheckStep';
+import { CheckStep, type QuizAssetsCheck } from './CheckStep';
 import { duplicateNumberCount } from './editing';
 import { analyzeLessonBatches, detectFormat, type WizardFormat } from './lessonAnalyze';
 import { LessonCheckStep } from './LessonCheckStep';
 import { LessonPasteStep } from './LessonPasteStep';
 import { LessonSaveStep } from './LessonSaveStep';
+import { payloadAssetRefs, usePendingAssets, type PendingAssets } from './MissingAssetsPanel';
 import {
   MAX_BATCHES,
   MAX_BATCH_CHARS,
@@ -53,6 +54,7 @@ import {
 } from './draft';
 import { OptionsStep } from './OptionsStep';
 import { PasteStep } from './PasteStep';
+import { useTemplateParam } from '../onboarding/useTemplateParam';
 import { PromptStep } from './PromptStep';
 import type { WizardMode } from './saveModes';
 import { SavedPanel, type SavedResult } from './SavedPanel';
@@ -96,6 +98,8 @@ function Wizard({ scope }: { scope: DraftScope }) {
   const notify = useNotify();
   const [params, setParams] = useSearchParams();
   const { draft, update, clear, discardStored, saveFailed } = useWizardDraft(scope);
+  // Mở từ trang /admin/agent (D-54): ?template= chọn sẵn mẫu (bản nháp cũ còn lô của mẫu khác: chỉ báo).
+  useTemplateParam(draft, (id) => update((d) => selectTemplate(d, id)));
   const [clearOpen, setClearOpen] = useState(false);
   // Lưu xong: giữ ở đây (không ở bước Lưu) để ẩn thanh bước / Quay lại, khỏi lưu trùng cùng lô.
   const [saved, setSaved] = useState<SavedResult | null>(null);
@@ -122,8 +126,12 @@ function Wizard({ scope }: { scope: DraftScope }) {
   const targetItem = useItem(targetItemId ?? '', { enabled: Boolean(targetItemId) });
   // Quiz (SVQF) hay bài học (SVLF, P4-21): theo mẫu đã chọn; chưa chọn mẫu thì theo mục đích (mở từ
   // trình soạn bài học) hoặc đoán từ chữ đã dán.
+  // Mẫu SVAF / PDF (batch E) có luồng riêng (trang nhập đề PDF), không phải định dạng của wizard:
+  // lỡ chọn thì đoán định dạng như khi chưa chọn mẫu.
+  const templateFormat =
+    template?.output === 'svqf' || template?.output === 'svlf' ? template.output : undefined;
   const format: WizardFormat =
-    template?.output ??
+    templateFormat ??
     (targetItem.data?.type === 'lesson'
       ? 'svlf'
       : detectFormat(draft.batches[0]?.text ?? pasteText));
@@ -145,16 +153,10 @@ function Wizard({ scope }: { scope: DraftScope }) {
     }
   }, [itemSpace, target.kind, target.spaceId, update]);
 
-  const analysis = useMemo(
-    () =>
-      isLesson
-        ? analyzeBatches([], [])
-        : analyzeBatches(draft.batches, draft.overrides, { existingStems }),
-    [isLesson, draft.batches, draft.overrides, existingStems],
-  );
-  // Bài học: ảnh `asset:` so với asset của không gian đích (danh sách ảnh còn thiếu).
-  const spaceAssets = useSpaceAssets(target.spaceId ?? undefined, { enabled: isLesson });
-  // Chỉ ảnh dùng chung + ảnh của bài đích (ảnh riêng của bài khác không tính là có sẵn).
+  // Ảnh `asset:` so với asset của không gian đích (bài học: danh sách ảnh còn thiếu, tải ngay; quiz,
+  // batch E: W_MISSING_ASSET + chọn tệp, tải lên khi lưu).
+  const spaceAssets = useSpaceAssets(target.spaceId ?? undefined);
+  // Chỉ ảnh dùng chung + ảnh của mục đích (ảnh riêng của mục khác không tính là có sẵn).
   const usableAssets = useMemo(
     () => assetsUsableBy(spaceAssets.data, targetItemId),
     [spaceAssets.data, targetItemId],
@@ -164,6 +166,62 @@ function Wizard({ scope }: { scope: DraftScope }) {
     () => new Set(spaceAssets.data?.map((a) => a.name)),
     [spaceAssets.data],
   );
+  // Quiz: tệp đã chọn cho ảnh còn thiếu (chỉ trong bộ nhớ của tab, không vào bản nháp localStorage).
+  const pendingAssets = usePendingAssets();
+  // Danh sách tên có thể dùng được = ảnh có sẵn + ảnh chờ tải; chỉ khi đã đọc xong asset (chưa chọn
+  // không gian thì bỏ qua W_MISSING_ASSET).
+  const quizAssetNames = useMemo(
+    () => (assetNames ? [...assetNames, ...pendingAssets.pending.keys()] : undefined),
+    [assetNames, pendingAssets.pending],
+  );
+
+  // Quiz đích kín (không cho luyện tập): lời giải gọi ảnh dùng chung → W_SHARED_EXPLANATION_ASSET
+  // (D-52) ngay trên dòng câu, có trong prompt sửa lỗi. Ảnh chờ tải luôn thành ảnh riêng của quiz.
+  const secretTarget = targetQuiz.data
+    ? !targetQuiz.data.settings.modes.includes('practice')
+    : false;
+  const sharedAssetNames = useMemo(
+    () => usableAssets?.filter((a) => a.item_id === null).map((a) => a.name),
+    [usableAssets],
+  );
+
+  const analysis = useMemo(
+    () =>
+      isLesson
+        ? analyzeBatches([], [])
+        : analyzeBatches(draft.batches, draft.overrides, {
+            existingStems,
+            ...(quizAssetNames ? { assets: quizAssetNames } : {}),
+            ...(secretTarget && sharedAssetNames
+              ? { secretQuiz: true, sharedAssets: sharedAssetNames }
+              : {}),
+          }),
+    [
+      isLesson,
+      draft.batches,
+      draft.overrides,
+      existingStems,
+      quizAssetNames,
+      secretTarget,
+      sharedAssetNames,
+    ],
+  );
+  // Tệp chờ của tên quiz không còn gọi tới (dán lại, sửa câu) thì không tải lên.
+  const quizRefs = useMemo(() => payloadAssetRefs(analysis.payload), [analysis.payload]);
+  const relevantPending = useMemo<PendingAssets>(() => {
+    const refs = new Set(quizRefs);
+    return new Map([...pendingAssets.pending].filter(([name]) => refs.has(name)));
+  }, [quizRefs, pendingAssets.pending]);
+  const removePending = pendingAssets.remove;
+  const quizAssets: QuizAssetsCheck = {
+    hasSpace: Boolean(target.spaceId),
+    loading: Boolean(target.spaceId) && spaceAssets.isPending,
+    usable: usableAssets,
+    takenNames: takenAssetNames,
+    pending: relevantPending,
+    onPick: pendingAssets.put,
+    onRemove: (name) => removePending([name]),
+  };
   const lessonAnalysis = useMemo(
     () =>
       isLesson
@@ -308,6 +366,7 @@ function Wizard({ scope }: { scope: DraftScope }) {
   const restart = () => {
     startTransition(() => {
       clear();
+      pendingAssets.clear();
       setPasteText('');
       setSaved(null);
       goTo('template', { replace: true });
@@ -403,6 +462,7 @@ function Wizard({ scope }: { scope: DraftScope }) {
           targetQuiz={targetQuiz.data}
           targetLoading={Boolean(targetItemId) && targetQuiz.isPending}
           onGoPaste={() => moveTo('paste')}
+          assets={quizAssets}
         />
       );
       break;
@@ -419,7 +479,13 @@ function Wizard({ scope }: { scope: DraftScope }) {
           )
         : analysis.payload && (
             <Suspense fallback={<PageSkeleton variant="detail" />}>
-              <PreviewStep payload={analysis.payload} backHref={saveHref} />
+              <PreviewStep
+                payload={analysis.payload}
+                backHref={saveHref}
+                assets={usableAssets}
+                pendingAssets={relevantPending}
+                assetsLoading={Boolean(target.spaceId) && spaceAssets.isPending}
+              />
             </Suspense>
           );
       break;
@@ -445,6 +511,8 @@ function Wizard({ scope }: { scope: DraftScope }) {
               targetQuizLoading={Boolean(targetItemId) && targetQuiz.isPending}
               source={source}
               onSaved={onSaved}
+              pendingAssets={relevantPending}
+              onAssetsUploaded={removePending}
             />
           );
       break;

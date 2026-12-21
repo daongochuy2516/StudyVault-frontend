@@ -1,10 +1,12 @@
 import { ArrowLeft, ExternalLink, FileX, Sparkles } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { assetsUsableBy, useAssetUrls, useSpaceAssets } from '../../../api/assets';
 import { ApiError, errorMessage } from '../../../api/errors';
 import { useItem, useItemMutations, type Item } from '../../../api/items';
 import { useQuiz } from '../../../api/quizzes';
 import { useAdminSpace, useSpaceRights } from '../../../api/spaces';
+import { MarkdownAssetsProvider } from '../../../components/markdown/assets';
 import {
   Badge,
   Button,
@@ -18,19 +20,64 @@ import {
 import { t } from '../../../i18n/t';
 import type { TranslationKey } from '../../../i18n/vi';
 import { formatCount } from '../../../lib/format';
+import type { QuizData } from '../../quiz/types';
 import { statusLabelKey, statusTone, toStatus } from '../spaces/spaceMeta';
+import { EditorAssetsProvider, explanationOnlyNames, type EditorAssetContext } from './InsertImage';
+import { PaperTab } from '../paper/PaperTab';
 import { IoTab } from './IoTab';
 import { QuestionsTab } from './QuestionsTab';
-import { QUIZ_EDITOR_TABS, toQuizEditorTab, type QuizEditorTab } from './quizEditorMeta';
 import { SettingsTab } from './SettingsTab';
 import { StatsTab } from './StatsTab';
 
-const TAB_LABELS: Record<QuizEditorTab, TranslationKey> = {
-  questions: 'quizAdmin.tab.questions',
-  settings: 'quizAdmin.tab.settings',
-  io: 'quizAdmin.tab.io',
-  stats: 'quizAdmin.tab.stats',
-};
+interface EditorTabContext {
+  item: Item;
+  quiz: QuizData;
+  spaceId: string;
+  /** Tab đang hiện (tab đã mở thì vẫn gắn khi ẩn, để giữ bản nháp). */
+  active: boolean;
+}
+
+interface EditorTabDef {
+  /** Giá trị ?tab= (tab đầu tiên không ghi lên URL). */
+  id: string;
+  label: TranslationKey;
+  /** Không có = luôn hiện. Tab ẩn thì ?tab= trỏ tới nó rơi về tab đầu. */
+  visible?: (ctx: Omit<EditorTabContext, 'active'>) => boolean;
+  render: (ctx: EditorTabContext) => ReactNode;
+}
+
+/*
+  Các tab của trang soạn (điểm mở rộng, batch E): thêm tab = thêm một dòng vào mảng (vd. tab đề PDF
+  của FD1). Tab đầu là mặc định.
+*/
+const EDITOR_TABS: readonly EditorTabDef[] = [
+  {
+    id: 'questions',
+    label: 'quizAdmin.tab.questions',
+    render: ({ quiz, active }) => <QuestionsTab quiz={quiz} active={active} />,
+  },
+  {
+    id: 'settings',
+    label: 'quizAdmin.tab.settings',
+    render: ({ item, quiz }) => (
+      <SettingsTab key={JSON.stringify(quiz.settings)} itemId={item.id} settings={quiz.settings} />
+    ),
+  },
+  {
+    id: 'io',
+    label: 'quizAdmin.tab.io',
+    render: ({ item, quiz }) => <IoTab quiz={quiz} slug={item.slug} />,
+  },
+  { id: 'stats', label: 'quizAdmin.tab.stats', render: ({ quiz }) => <StatsTab quiz={quiz} /> },
+  {
+    id: 'paper',
+    label: 'paperImport.tab.label',
+    visible: ({ quiz }) => Boolean(quiz.paper),
+    render: (c) => <PaperTab {...c} />,
+  },
+];
+
+const DEFAULT_TAB = EDITOR_TABS[0]!.id;
 
 /** Trang soạn quiz: /admin/spaces/:spaceId/quiz/:itemId (09-ui-ux §3.7). */
 export default function QuizEditorPage() {
@@ -126,21 +173,53 @@ function Editor({
   const space = useAdminSpace(spaceId);
   const { update } = useItemMutations(spaceId);
   const [params, setParams] = useSearchParams();
-  const tab = toQuizEditorTab(params.get('tab'));
-  const tabRefs = useRef<Partial<Record<QuizEditorTab, HTMLButtonElement | null>>>({});
+  const tabCtx = { item, quiz, spaceId };
+  const tabs = EDITOR_TABS.filter((d) => d.visible?.(tabCtx) ?? true);
+  const tabIds = tabs.map((d) => d.id);
+  const rawTab = params.get('tab');
+  const tab = rawTab && tabIds.includes(rawTab) ? rawTab : DEFAULT_TAB;
+  const tabRefs = useRef<Partial<Record<string, HTMLButtonElement | null>>>({});
   const status = toStatus(item.status);
   const published = status === 'published';
   // Tab đã mở thì chỉ ẩn khi chuyển: giữ thay đổi chưa lưu ở Cài đặt / file đang nhập.
-  const [visited, setVisited] = useState<ReadonlySet<QuizEditorTab>>(() => new Set([tab]));
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([tab]));
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+
+  // Ảnh `asset:` (batch E, D-52): quiz dùng được ảnh dùng chung + ảnh riêng của quiz. Ký URL cho mọi
+  // ảnh đó (xem trước trong trình soạn, ô chọn ảnh có sẵn) và cho ref server trả trong get_quiz_content
+  // (phòng khi danh sách asset chưa tải / lỗi).
+  const spaceAssets = useSpaceAssets(spaceId);
+  const usableAssets = useMemo(
+    () => assetsUsableBy(spaceAssets.data, item.id),
+    [spaceAssets.data, item.id],
+  );
+  const signable = useMemo(() => {
+    const byName = new Map<string, { name: string; storage_path: string }>();
+    for (const ref of quiz.assets ?? []) byName.set(ref.name, ref);
+    for (const a of usableAssets ?? []) if (a.mime.startsWith('image/')) byName.set(a.name, a);
+    return [...byName.values()];
+  }, [quiz.assets, usableAssets]);
+  const assetUrls = useAssetUrls(signable);
+  const explanationOnly = useMemo(() => explanationOnlyNames(quiz.questions), [quiz.questions]);
+  const assetContext = useMemo<EditorAssetContext>(
+    () => ({
+      spaceId,
+      itemId: item.id,
+      assets: usableAssets,
+      takenNames: spaceAssets.data?.map((a) => a.name) ?? [],
+      secret: !quiz.settings.modes.includes('practice'),
+      explanationOnly,
+    }),
+    [spaceId, item.id, usableAssets, spaceAssets.data, quiz.settings.modes, explanationOnly],
+  );
 
   // Đổi tab chỉ đổi ?tab: giữ phần / bộ lọc / câu đang mở của tab Câu hỏi để quay lại không mất
   // bản nháp đang soạn (tab ẩn vẫn gắn, QuestionsTab không mở hộp thoại khi không active).
-  const setTab = (next: QuizEditorTab) => {
+  const setTab = (next: string) => {
     setParams(
       (prev) => {
         const out = new URLSearchParams(prev);
-        if (next === 'questions') out.delete('tab');
+        if (next === DEFAULT_TAB) out.delete('tab');
         else out.set('tab', next);
         return out;
       },
@@ -149,8 +228,8 @@ function Editor({
   };
 
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const idx = QUIZ_EDITOR_TABS.indexOf(tab);
-    const n = QUIZ_EDITOR_TABS.length;
+    const idx = tabIds.indexOf(tab);
+    const n = tabIds.length;
     let nextIdx: number | null = null;
     if (e.key === 'ArrowRight') nextIdx = (idx + 1) % n;
     else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + n) % n;
@@ -158,7 +237,7 @@ function Editor({
     else if (e.key === 'End') nextIdx = n - 1;
     if (nextIdx === null) return;
     e.preventDefault();
-    const next = QUIZ_EDITOR_TABS[nextIdx];
+    const next = tabIds[nextIdx];
     if (!next) return;
     setTab(next);
     tabRefs.current[next]?.focus();
@@ -236,7 +315,7 @@ function Editor({
           aria-label={t('quizAdmin.tabs')}
           className="flex min-w-max gap-1 border-b border-border"
         >
-          {QUIZ_EDITOR_TABS.map((id) => {
+          {tabs.map(({ id, label }) => {
             const selected = id === tab;
             return (
               <button
@@ -259,36 +338,31 @@ function Editor({
                     : 'border-transparent text-muted hover:text-text',
                 )}
               >
-                {t(TAB_LABELS[id])}
+                {t(label)}
               </button>
             );
           })}
         </div>
       </div>
 
-      {QUIZ_EDITOR_TABS.map((id) =>
-        visited.has(id) ? (
-          <div
-            key={id}
-            role="tabpanel"
-            id={`quiz-panel-${id}`}
-            aria-labelledby={`quiz-tab-${id}`}
-            hidden={id !== tab}
-            className="pt-2"
-          >
-            {id === 'questions' && <QuestionsTab quiz={quiz} active={tab === 'questions'} />}
-            {id === 'settings' && (
-              <SettingsTab
-                key={JSON.stringify(quiz.settings)}
-                itemId={item.id}
-                settings={quiz.settings}
-              />
-            )}
-            {id === 'io' && <IoTab quiz={quiz} slug={item.slug} />}
-            {id === 'stats' && <StatsTab quiz={quiz} />}
-          </div>
-        ) : null,
-      )}
+      <MarkdownAssetsProvider resolve={assetUrls.resolve} pending={assetUrls.pending}>
+        <EditorAssetsProvider value={assetContext}>
+          {tabs.map((def) =>
+            visited.has(def.id) ? (
+              <div
+                key={def.id}
+                role="tabpanel"
+                id={`quiz-panel-${def.id}`}
+                aria-labelledby={`quiz-tab-${def.id}`}
+                hidden={def.id !== tab}
+                className="pt-2"
+              >
+                {def.render({ ...tabCtx, active: def.id === tab })}
+              </div>
+            ) : null,
+          )}
+        </EditorAssetsProvider>
+      </MarkdownAssetsProvider>
     </>
   );
 }

@@ -95,9 +95,26 @@ export const help = {
     'Correct answers cluster on one letter. For questions Claude wrote itself, have Claude shuffle the options with a fix prompt (turn on “Include warnings”).',
 
   // Dữ liệu của bạn (P5-10c, D-20)
+  'help.agent.title': 'Use your own AI',
+  'help.agent.intro':
+    'Admin → Your AI builds prompts for any AI assistant that can read attached files. No API key needed; your material goes only to the AI you choose, the site never reads it.',
+  'help.agent.step1':
+    'Pick a task: extract, write or solve a quiz, turn material into a lesson, build an answer key for a PDF exam, or create a PDF file.',
+  'help.agent.step2':
+    'Adjust the options and click “Copy prompt” (or download the prompt as a .md file).',
+  'help.agent.step3':
+    'Open your AI, attach your material, paste the prompt and send it. Long results come in batches: reply “tiếp” (next) to get the next one.',
+  'help.agent.step4':
+    'Bring the result back: paste JSON / Markdown into Import with AI, paste an answer key into the PDF exam importer, upload a PDF file as a PDF item.',
+  'help.agent.pdf':
+    'If your AI cannot create files it replies with the single line “KHÔNG TẠO ĐƯỢC PDF”; the page then suggests an alternative that imports straight into the site (a lesson or a quiz).',
+  'help.agent.preamble':
+    'Every prompt (on the Your AI page and in the wizard’s Copy prompt step) starts with shared instructions: read all the material, invent nothing, return the exact format. Prompts built on the Your AI page always stay under 24,000 characters so they fit in a chat box.',
+  'help.agent.open': 'Open Your AI',
+
   'help.data.title': 'Your data',
   'help.data.guest':
-    'Not signed in: wrong answers and preferences are stored only in this browser and never sent to the server.',
+    'Not signed in: wrong answers and preferences are stored only in this browser and never sent to the server. Server-graded exams are the exception: they are sent for grading and the results are deleted after 12 hours; guests can take up to 10 such exams per day on one network.',
   'help.data.account':
     'Signed in: attempts, wrong answers, flagged questions and reading position are stored on the server so you can see them on any device.',
   'help.data.admin': 'Admins can see each person’s attempt history to follow their progress.',

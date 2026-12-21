@@ -23,6 +23,7 @@ const IDENTITY_SCOPED_KEYS = [
   queryKeys.imports.all,
   queryKeys.prompts.all,
   queryKeys.quizzes.all,
+  queryKeys.exams.all,
   queryKeys.offline.all,
   queryKeys.trash.all,
   queryKeys.searchAll,

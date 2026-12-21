@@ -58,6 +58,9 @@ THÂN BÀI (sau dòng "---" thứ hai):
   một dòng ở đầu và cuối).
 - Dấu $ không phải công thức (giá tiền, biến shell…) thì viết \\$, ví dụ "giá 5\\$"; một dấu $ trơn sẽ mở công thức.
   Trong code và \`...\` thì giữ nguyên $.
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
 - Code: \`\`\`<ngôn ngữ> (c, cpp, python, java, sql, js…), luôn ghi tên ngôn ngữ; không có ngôn ngữ thì ghi \`\`\`text.
 - Lưu đồ, sơ đồ: khối \`\`\`mermaid dùng "flowchart TD". Bắt đầu / kết thúc ([...]), nhập / xuất [/.../], xử lý [...],
   điều kiện {...}. Nhãn có ký tự ( ) [ ] { } < > " ; thì đặt nhãn trong nháy kép, ví dụ B["In S (S > 0)"].
@@ -118,7 +121,7 @@ CHIA LÔ VÀ TRẠNG THÁI:
 
 Trước khi trả lời, tự kiểm tra: không bỏ sót chương / mục nào của tài liệu; không có heading "# "; mọi khối code
 có tên ngôn ngữ; mọi ảnh dùng "asset:" (không có URL).",
-  "version": 3,
+  "version": 4,
 }
 `;
 
@@ -179,6 +182,9 @@ THÂN BÀI (sau dòng "---" thứ hai):
   một dòng ở đầu và cuối).
 - Dấu $ không phải công thức (giá tiền, biến shell…) thì viết \\$, ví dụ "giá 5\\$"; một dấu $ trơn sẽ mở công thức.
   Trong code và \`...\` thì giữ nguyên $.
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
 - Code: \`\`\`<ngôn ngữ> (c, cpp, python, java, sql, js…), luôn ghi tên ngôn ngữ; không có ngôn ngữ thì ghi \`\`\`text.
 - Lưu đồ, sơ đồ: khối \`\`\`mermaid dùng "flowchart TD". Bắt đầu / kết thúc ([...]), nhập / xuất [/.../], xử lý [...],
   điều kiện {...}. Nhãn có ký tự ( ) [ ] { } < > " ; thì đặt nhãn trong nháy kép, ví dụ B["In S (S > 0)"].
@@ -315,6 +321,9 @@ THÂN BÀI (sau dòng "---" thứ hai):
   một dòng ở đầu và cuối).
 - Dấu $ không phải công thức (giá tiền, biến shell…) thì viết \\$, ví dụ "giá 5\\$"; một dấu $ trơn sẽ mở công thức.
   Trong code và \`...\` thì giữ nguyên $.
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
 - Code: \`\`\`<ngôn ngữ> (c, cpp, python, java, sql, js…), luôn ghi tên ngôn ngữ; không có ngôn ngữ thì ghi \`\`\`text.
 - Lưu đồ, sơ đồ: khối \`\`\`mermaid dùng "flowchart TD". Bắt đầu / kết thúc ([...]), nhập / xuất [/.../], xử lý [...],
   điều kiện {...}. Nhãn có ký tự ( ) [ ] { } < > " ; thì đặt nhãn trong nháy kép, ví dụ B["In S (S > 0)"].
@@ -375,7 +384,7 @@ CHIA LÔ VÀ TRẠNG THÁI:
 
 Trước khi trả lời, tự kiểm tra: số câu đã giải bằng số câu trong đề; câu nào cũng có ô "Đáp án cuối"; không có
 heading "# "; mọi khối code có tên ngôn ngữ.",
-  "version": 3,
+  "version": 4,
 }
 `;
 
@@ -452,6 +461,9 @@ THÂN BÀI (sau dòng "---" thứ hai):
   một dòng ở đầu và cuối).
 - Dấu $ không phải công thức (giá tiền, biến shell…) thì viết \\$, ví dụ "giá 5\\$"; một dấu $ trơn sẽ mở công thức.
   Trong code và \`...\` thì giữ nguyên $.
+- KHÔNG viết công thức bằng \\( \\) hay \\[ \\] (web chỉ đọc $ và $$). Chỉ dùng lệnh toán của KaTeX:
+  không \\newcommand, \\usepackage, \\begin{tikzpicture}, \\includegraphics.
+- Không chèn dấu trích dẫn của giao diện chat (【…】, [cite: …], [1]).
 - Code: \`\`\`<ngôn ngữ> (c, cpp, python, java, sql, js…), luôn ghi tên ngôn ngữ; không có ngôn ngữ thì ghi \`\`\`text.
 - Lưu đồ, sơ đồ: khối \`\`\`mermaid dùng "flowchart TD". Bắt đầu / kết thúc ([...]), nhập / xuất [/.../], xử lý [...],
   điều kiện {...}. Nhãn có ký tự ( ) [ ] { } < > " ; thì đặt nhãn trong nháy kép, ví dụ B["In S (S > 0)"].

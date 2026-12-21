@@ -1,8 +1,10 @@
 import {
   hashKey,
+  matchQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type Query,
   type QueryClient,
 } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -91,7 +93,10 @@ export async function listImportRuns(itemId: string): Promise<ImportRun[]> {
   return parse(z.array(importRunSchema), await rpc('list_import_runs', { p_item_id: itemId }));
 }
 
-/** Khoá cache của quiz / bài học mà lịch sử nhập theo dõi. */
+/**
+ * Khoá cache của quiz / bài học mà lịch sử nhập theo dõi. Quiz: theo tiền tố `quizzes.detail(id)`,
+ * gồm cả get_quiz_content (`quizzes.content(id, mode)`, trang soạn dùng chế độ `edit`, D-51).
+ */
 function itemDetailKey(itemId: string, kind: 'quiz' | 'lesson') {
   return kind === 'quiz' ? queryKeys.quizzes.detail(itemId) : queryKeys.lessons.detail(itemId);
 }
@@ -108,12 +113,20 @@ export function watchItemChanges(
 ): () => void {
   const key = itemDetailKey(itemId, kind);
   const hash = hashKey(key);
+  const prefix = kind === 'quiz';
+  const matches = (query: Query) =>
+    prefix ? matchQuery({ queryKey: key }, query) : query.queryHash === hash;
   const stamp = (data: unknown): unknown =>
     data && typeof data === 'object' ? (data as { updated_at?: unknown }).updated_at : undefined;
-  let last = stamp(qc.getQueryData(key));
+  let last = prefix
+    ? qc
+        .getQueriesData({ queryKey: key })
+        .map(([, data]) => stamp(data))
+        .find((v) => v !== undefined)
+    : stamp(qc.getQueryData(key));
   return qc.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return;
-    if (event.query.queryHash !== hash) return;
+    if (!matches(event.query)) return;
     const next = stamp(event.query.state.data);
     if (next === last) return;
     last = next;

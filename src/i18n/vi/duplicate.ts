@@ -13,8 +13,8 @@ export const duplicate = {
   'duplicate.target': 'Chép vào không gian',
   'duplicate.targetHint':
     'Chỉ có không gian bạn sửa được. Chép sang không gian khác cũng chép ảnh dùng chung mà bài học gọi tới.',
-  'duplicate.targetManageOnly':
-    'Bạn là người cùng sửa: chỉ nhân bản được trong không gian này. Chép sang không gian khác cần chủ không gian hoặc admin.',
+  'duplicate.disabled':
+    'Không gian này đang tắt “Cho phép nhân bản”: chỉ chủ không gian và admin nhân bản được. Nhờ chủ không gian bật công tắc trong tab Truy cập.',
   'duplicate.targetCurrent': '{title} (không gian này)',
   'duplicate.targetLoading': 'Đang tải danh sách không gian…',
   'duplicate.targetThis': 'Không gian này',
@@ -36,6 +36,11 @@ export const duplicate = {
   'duplicate.failed.list': 'File chưa chép',
   'duplicate.retry': 'Chép lại file',
   'duplicate.closeAnyway': 'Đóng, bỏ qua file lỗi',
+
+  // Công tắc ở tab Truy cập (025_fork_toggle, D-55)
+  'duplicate.toggle.label': 'Cho phép nhân bản',
+  'duplicate.toggle.hint':
+    'Bật: người cùng sửa cũng nhân bản được mục và cả không gian này (bản sao không gian thuộc về người nhân bản). Tắt (mặc định): chỉ chủ không gian và admin.',
 
   // Kết quả
   'duplicate.done.item': 'Đã nhân bản “{title}”.',
@@ -67,5 +72,5 @@ export const duplicate = {
   'duplicate.help.embeds':
     'Câu hỏi nhúng trong bài học trỏ tới quiz theo slug trong cùng không gian. Chép bài học sang không gian khác không chép quiz đó: hãy nhân bản quiz sang trước (giữ nguyên slug), hoặc sửa slug trong khối nhúng của bài sao.',
   'duplicate.help.who':
-    'Nhân bản mục trong cùng không gian cần quyền sửa (chủ, người cùng sửa hoặc admin), không chỉ quyền xem. Chép mục sang không gian khác và nhân bản cả không gian chỉ chủ không gian hoặc admin làm được (bản sao thuộc về người nhân bản); nhân bản không gian cần thêm quyền tạo không gian.',
+    'Chủ không gian và admin luôn nhân bản được. Người cùng sửa chỉ nhân bản được (mục, trong cùng không gian hay sang không gian khác, và cả không gian) khi chủ không gian bật “Cho phép nhân bản” ở tab Truy cập; công tắc mặc định tắt và không được chép sang bản sao. Không gian đích phải là không gian bạn sửa được; nhân bản không gian cần thêm quyền tạo không gian, bản sao thuộc về người nhân bản.',
 } as const;

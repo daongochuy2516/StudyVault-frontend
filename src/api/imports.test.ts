@@ -181,6 +181,24 @@ describe('watchItemChanges (review W5 #3)', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('trang soạn quiz (get_quiz_content chế độ edit) đổi updated_at thì đọc lại lịch sử', () => {
+    const qc = new QueryClient();
+    const edit = queryKeys.quizzes.content('q1', 'edit');
+    qc.setQueryData(edit, { item_id: 'q1', updated_at: 't1' });
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    const stop = watchItemChanges(qc, 'q1', 'quiz');
+
+    qc.setQueryData(edit, { item_id: 'q1', updated_at: 't1', x: 1 });
+    expect(spy).not.toHaveBeenCalled();
+    qc.setQueryData(queryKeys.quizzes.content('q2', 'edit'), { item_id: 'q2', updated_at: 't9' });
+    expect(spy).not.toHaveBeenCalled();
+
+    qc.setQueryData(edit, { item_id: 'q1', updated_at: 't2' });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.imports.byItem('q1') });
+    stop();
+  });
+
   it('bài học: lần lưu ở trình soạn (setQueryData updated_at mới) đọc lại lịch sử', () => {
     const qc = new QueryClient();
     const spy = vi.spyOn(qc, 'invalidateQueries');

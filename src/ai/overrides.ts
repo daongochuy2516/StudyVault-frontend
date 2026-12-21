@@ -24,6 +24,8 @@ const PLACEHOLDER_RE = /\{\{(\w+)\}\}/g;
 export const REQUIRED_PLACEHOLDER: Record<TemplateOutput, string> = {
   svqf: 'SPEC_SVQF',
   svlf: 'SPEC_SVLF',
+  svaf: 'SPEC_SVAF',
+  pdf: 'SPEC_PDF',
 };
 
 /** Chỗ trống mỗi mẫu nhận (khoá của `vars()` với tuỳ chọn mặc định), theo thứ tự xuất hiện trong BODY. */

@@ -180,7 +180,7 @@ describe('serializeSvlf', () => {
     expect(parseSvlf(text).warnings).toEqual([]);
   });
 
-  it('không có :::quiz → vẫn ghi version mới nhất (SVLF_VERSION = 2, 07 §3)', () => {
+  it('không có :::quiz → vẫn ghi version mới nhất (SVLF_VERSION = 2, 07 §4)', () => {
     expect(serializeSvlf({ frontMatter: { ...fm, version: 1 }, body: 'x' })).toContain(
       'version: 2',
     );

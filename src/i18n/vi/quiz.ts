@@ -11,6 +11,7 @@ export const quiz = {
   'quiz.mode.practiceDesc': 'Chọn là biết đúng sai ngay, có giải thích, bỏ qua được.',
   'quiz.mode.exam': 'Thi thử',
   'quiz.mode.examDesc': 'Làm hết rồi nộp, có đồng hồ, xem điểm và đáp án sau khi nộp.',
+  'quiz.mode.examDescScoreOnly': 'Làm hết rồi nộp, có đồng hồ, xem điểm sau khi nộp.',
 
   'quiz.setup.meta': '{n} câu · {sections} phần',
   'quiz.setup.bank': 'Kho đáp án',
@@ -119,7 +120,6 @@ export const quiz = {
   'quiz.review.yourAnswer': 'Bạn trả lời:',
   'quiz.review.noAnswer': '(bỏ trống)',
   'quiz.review.accepted': 'Đáp án:',
-  'quiz.review.explanationHidden': 'Người soạn đã tắt giải thích khi xem lại bài thi thử.',
 
   'quiz.list.more': 'Xem thêm ({n} câu)',
   'quiz.backToTop': 'Lên đầu trang',

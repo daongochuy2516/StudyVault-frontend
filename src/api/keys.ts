@@ -18,6 +18,8 @@ export const queryKeys = {
     rights: (id: string) => ['sv', 'spaces', 'rights', id] as const,
     /** list_space_members (011). */
     members: (id: string) => ['sv', 'spaces', 'members', id] as const,
+    /** can_duplicate_space (025_fork_toggle, D-55). */
+    canDuplicate: (id: string) => ['sv', 'spaces', 'can-duplicate', id] as const,
   },
   items: {
     all: ['sv', 'items'] as const,
@@ -27,6 +29,20 @@ export const queryKeys = {
   quizzes: {
     all: ['sv', 'quizzes'] as const,
     detail: (itemId: string) => ['sv', 'quizzes', 'detail', itemId] as const,
+    /**
+     * get_quiz_content theo chế độ (023, D-51). Nằm dưới detail(itemId): invalidate detail là tải lại
+     * mọi chế độ của quiz đó.
+     */
+    content: (itemId: string, mode: string) =>
+      ['sv', 'quizzes', 'detail', itemId, 'content', mode] as const,
+  },
+  // Bài thi chấm trên server (023, D-51). Theo danh tính: AuthProvider reset `all`.
+  exams: {
+    all: ['sv', 'exams'] as const,
+    /** get_exam_review của một phiên đã nộp. */
+    review: (sessionId: string) => ['sv', 'exams', 'review', sessionId] as const,
+    /** my_revealed_answers của một quiz (kho đáp án sau khi nộp). */
+    reveals: (quizId: string) => ['sv', 'exams', 'reveals', quizId] as const,
   },
   // Bài học, file của mục pdf / html, ảnh của không gian (009_lessons_files).
   lessons: {
@@ -141,7 +157,9 @@ export const queryKeys = {
   },
   files: {
     all: ['sv', 'files'] as const,
-    signed: (paths: readonly string[]) => ['sv', 'files', 'signed', [...paths].sort()] as const,
+    /** URL đã ký cho nhiều đường dẫn; `examSession` = phiên thi kèm theo (ảnh lời giải, 024). */
+    signed: (paths: readonly string[], examSession: string | null = null) =>
+      ['sv', 'files', 'signed', [...paths].sort(), examSession] as const,
     signedFile: (path: string, download: string | null) =>
       ['sv', 'files', 'signed-file', path, download] as const,
     /** Nội dung chữ của file (trang HTML) theo đường dẫn: đường dẫn có uuid nên không đổi nội dung. */

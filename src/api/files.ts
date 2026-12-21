@@ -43,22 +43,48 @@ function chunks<T>(list: readonly T[], size: number): T[][] {
 }
 
 /**
+ * Phiên thi đã nộp cho phép ký thêm ảnh lời giải của quiz kín (024, D-52): Edge Function `files` ký
+ * hợp của đường dẫn đọc được bình thường và `readable_exam_assets(session, secret, paths)`. Khách bắt
+ * buộc gửi `secret` (bí mật 64 hex của phiên); tài khoản không cần (Postgres tự nhận phiên của mình).
+ */
+export interface ExamSignContext {
+  session_id: string;
+  secret?: string | null;
+}
+
+export interface SignOptions {
+  /** Tên file → URL tải về (Content-Disposition: attachment). */
+  download?: string;
+  exam?: ExamSignContext | null;
+}
+
+/**
  * Ký URL đọc (1 giờ) cho các file trong khu content. Tự chia lô 200 đường dẫn / lần gọi (chạy
  * song song). Đường dẫn không đọc được (không có quyền, sai dạng) vắng mặt trong kết quả.
- * `download`: tên file → URL tải về (Content-Disposition: attachment).
+ * Tham số thứ hai: tên file tải về (cách gọi cũ) hoặc SignOptions.
  */
 export async function signDownloads(
   paths: readonly string[],
-  download?: string,
+  opts?: string | SignOptions,
 ): Promise<Record<string, string>> {
+  const { download, exam } =
+    typeof opts === 'string' ? { download: opts, exam: null } : (opts ?? {});
   const unique = [...new Set(paths)];
   if (unique.length === 0) return {};
+  const examBody = exam
+    ? {
+        exam: exam.secret
+          ? { session_id: exam.session_id, secret: exam.secret }
+          : { session_id: exam.session_id },
+      }
+    : {};
   const parts = await Promise.all(
     chunks(unique, SIGN_BATCH).map(async (batch) => {
       const data = await invokeFunction<unknown>('files', {
         action: 'sign-download',
         paths: batch,
         download,
+        ...examBody,
       });
       const parsed = signedSchema.safeParse(data);
       if (!parsed.success) throw new ApiError('invalid_input');
@@ -71,12 +97,16 @@ export async function signDownloads(
 /**
  * URL đã ký cho nhiều file riêng tư (ảnh `asset:`), tự làm mới trước khi hết hạn 1 giờ (cả khi
  * tab ẩn). Đổi danh sách đường dẫn thì giữ kết quả cũ trong lúc ký lô mới (ảnh đã hiện không
- * nháy).
+ * nháy). `exam`: ký kèm phiên thi đã nộp (ảnh lời giải được mở của quiz kín).
  */
-export function useSignedUrls(paths: readonly string[], enabled = true) {
+export function useSignedUrls(
+  paths: readonly string[],
+  enabled = true,
+  exam?: ExamSignContext | null,
+) {
   return useQuery({
-    queryKey: queryKeys.files.signed(paths),
-    queryFn: () => signDownloads(paths),
+    queryKey: queryKeys.files.signed(paths, exam?.session_id ?? null),
+    queryFn: () => signDownloads(paths, { exam }),
     enabled: enabled && paths.length > 0,
     staleTime: 45 * 60_000,
     refetchInterval: 45 * 60_000,
@@ -100,7 +130,7 @@ export function useSignedFileUrl(
 ) {
   return useQuery({
     queryKey: queryKeys.files.signedFile(path ?? '', opts.download ?? null),
-    queryFn: async () => (await signDownloads([path!], opts.download))[path!] ?? null,
+    queryFn: async () => (await signDownloads([path!], { download: opts.download }))[path!] ?? null,
     enabled: Boolean(path) && (opts.enabled ?? true),
     staleTime: 45 * 60_000,
     refetchOnWindowFocus: false,

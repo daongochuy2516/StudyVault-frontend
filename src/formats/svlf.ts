@@ -19,6 +19,18 @@ import { normalizeText } from './extractJson';
 import { type IssueParams, pathToString } from './issues';
 import { lintInlineQuestion, parseInlineQuestion } from './quizEmbed';
 import { QUIZ_EMBED_MAX_REFS, scanQuizBlocks, type QuizBlock } from './quizBlocks';
+import {
+  ASSET_NAME_MAX,
+  ASSET_NAME_RE,
+  assetMatches,
+  extractAssetRefs,
+  scanLines,
+  stripInlineCode,
+  type ScannedLine,
+} from './markdownScan';
+
+export { ASSET_NAME_RE, extractAssetRefs, replaceAssetRefs } from './markdownScan';
+export type { ReplaceAssetOptions } from './markdownScan';
 
 export const SVLF_FORMAT = 'studyvault.lesson';
 /**
@@ -46,7 +58,7 @@ export const SVLF_LIMITS = {
   tocText: 300,
   slug: 80,
   readingMinutes: 10_000,
-  assetName: 120,
+  assetName: ASSET_NAME_MAX,
 } as const;
 
 /** Số chữ đọc được mỗi phút (tiếng Việt tính theo âm tiết cách nhau bởi khoảng trắng). */
@@ -60,9 +72,6 @@ export const SVLF_KEYS = ['format', 'version', 'title', 'summary', 'tags', 'layo
 
 /** Thẻ HTML rehype-sanitize cho qua (07 §2.3); thẻ khác bị lọc → W_HTML. */
 export const SVLF_ALLOWED_HTML = ['details', 'summary', 'kbd', 'sub', 'sup', 'mark', 'br'] as const;
-
-/** Tên asset hợp lệ (khớp check `assets.name` ở 009): chữ thường, [a-z0-9._-], không kết thúc bằng '.'. */
-export const ASSET_NAME_RE = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9_-])?$/;
 
 // ---- Mã lỗi / cảnh báo ---------------------------------------------------------------------
 
@@ -330,95 +339,6 @@ function yamlScalar(v: YamlScalar): string {
   return plainOk ? v : JSON.stringify(v);
 }
 
-// ---- Quét thân bài theo dòng (biết đang ở trong code fence hay không) ----------------------------
-
-const FENCE_RE = /^[ \t]*(`{3,}|~{3,})(.*)$/;
-
-interface ScannedLine {
-  text: string;
-  /** Chỉ số dòng trong thân bài (từ 0). */
-  index: number;
-  kind: 'text' | 'fence-open' | 'fence-close' | 'code';
-  /** Ngôn ngữ của fence mở (chữ thường, có thể rỗng). */
-  lang?: string;
-}
-
-function scanLines(body: string): ScannedLine[] {
-  const out: ScannedLine[] = [];
-  let open: { ch: string; len: number } | null = null;
-  body.split('\n').forEach((text, index) => {
-    const m = FENCE_RE.exec(text);
-    if (open === null) {
-      const fence = m?.[1];
-      const info = (m?.[2] ?? '').trim();
-      // Fence backtick không được có backtick trong info string (CommonMark).
-      if (fence && !(fence[0] === '`' && info.includes('`'))) {
-        open = { ch: fence[0] ?? '`', len: fence.length };
-        out.push({
-          text,
-          index,
-          kind: 'fence-open',
-          lang: (info.split(/\s+/)[0] ?? '').toLowerCase(),
-        });
-      } else {
-        out.push({ text, index, kind: 'text' });
-      }
-      return;
-    }
-    const fence = m?.[1];
-    if (fence && fence[0] === open.ch && fence.length >= open.len && (m?.[2] ?? '').trim() === '') {
-      open = null;
-      out.push({ text, index, kind: 'fence-close' });
-    } else {
-      out.push({ text, index, kind: 'code' });
-    }
-  });
-  return out;
-}
-
-/**
- * Bỏ code inline (`…`) để không bắt nhầm `asset:` / thẻ HTML trong code. Theo CommonMark: chuỗi
- * N dấu ` mở code, đóng bằng chuỗi đúng N dấu ` kế tiếp; không có thì giữ nguyên là chữ.
- * Tuyến tính (regex backreference cũ chạy bậc hai trên dòng nhiều dấu `, treo tab).
- */
-function stripInlineCode(line: string): string {
-  if (!line.includes('`')) return line;
-  // Các chuỗi dấu ` liền nhau: vị trí bắt đầu, độ dài.
-  const runs: { start: number; len: number }[] = [];
-  for (let i = 0; i < line.length;) {
-    if (line[i] !== '`') {
-      i++;
-      continue;
-    }
-    let j = i;
-    while (j < line.length && line[j] === '`') j++;
-    runs.push({ start: i, len: j - i });
-    i = j;
-  }
-  // nextSame[k] = chỉ số chuỗi kế tiếp sau k có cùng độ dài (hoặc -1).
-  const nextSame = new Array<number>(runs.length).fill(-1);
-  const lastByLen = new Map<number, number>();
-  for (let k = runs.length - 1; k >= 0; k--) {
-    const len = runs[k]?.len ?? 0;
-    nextSame[k] = lastByLen.get(len) ?? -1;
-    lastByLen.set(len, k);
-  }
-  let out = '';
-  let last = 0;
-  for (let k = 0; k < runs.length; k++) {
-    const close = nextSame[k] ?? -1;
-    if (close < 0) continue;
-    const open = runs[k];
-    const end = runs[close];
-    if (!open || !end) continue;
-    const stop = end.start + end.len;
-    out += line.slice(last, open.start) + ' '.repeat(stop - open.start);
-    last = stop;
-    k = close;
-  }
-  return out + line.slice(last);
-}
-
 // ---- Heading, slug, mục lục ---------------------------------------------------------------------
 
 export interface LessonHeading {
@@ -676,80 +596,6 @@ export function readingMinutes(body: string): number {
   const words = text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
   if (words === 0) return 0;
   return Math.min(SVLF_LIMITS.readingMinutes, Math.max(1, Math.ceil(words / WORDS_PER_MINUTE)));
-}
-
-// ---- Tham chiếu asset: ---------------------------------------------------------------------------
-
-// Khớp assetRefs của warnings.ts và markdown_asset_refs ở 009 (bỏ dấu câu dính cuối).
-// Ký tự đứng trước `asset:` so theo ASCII (\w của Postgres gồm cả chữ Unicode, của JS thì không).
-const ASSET_REF_RE = /(?<![A-Za-z0-9_-])asset:([^\s()"'<>[\]]+)/g;
-const TRAILING_PUNCT_RE = /[.,;:!?]+$/;
-
-interface AssetRefMatch {
-  name: string;
-  index: number;
-}
-
-function assetMatches(body: string): AssetRefMatch[] {
-  const out: AssetRefMatch[] = [];
-  for (const line of scanLines(body)) {
-    if (line.kind !== 'text') continue;
-    for (const m of stripInlineCode(line.text).matchAll(ASSET_REF_RE)) {
-      const name = (m[1] ?? '').replace(TRAILING_PUNCT_RE, '');
-      if (name !== '') out.push({ name, index: line.index });
-    }
-  }
-  return out;
-}
-
-/**
- * Tên sau `asset:` (không trùng, theo thứ tự xuất hiện), bỏ qua code fence và code inline.
- * (get_lesson ở server không bỏ code nên có thể trả thừa vài asset, vô hại.)
- */
-export function extractAssetRefs(body: string): string[] {
-  return [...new Set(assetMatches(body).map((m) => m.name))];
-}
-
-export interface ReplaceAssetOptions {
-  /**
-   * true (mặc định): `asset:cu` → `asset:<giá trị>` (đổi tên). false: thay cả `asset:cu` bằng
-   * nguyên giá trị (ví dụ URL đã ký để xem trước).
-   */
-  keepPrefix?: boolean;
-}
-
-/** Thay tham chiếu `asset:<tên>` theo bảng `map` (tên → tên mới / URL); bỏ qua code. */
-export function replaceAssetRefs(
-  body: string,
-  map: ReadonlyMap<string, string> | Readonly<Record<string, string>>,
-  options: ReplaceAssetOptions = {},
-): string {
-  const get = (k: string) =>
-    map instanceof Map
-      ? (map as ReadonlyMap<string, string>).get(k)
-      : Object.hasOwn(map, k)
-        ? (map as Readonly<Record<string, string>>)[k]
-        : undefined;
-  const keep = options.keepPrefix ?? true;
-  const lines = scanLines(body);
-  return lines
-    .map((line) => {
-      if (line.kind !== 'text') return line.text;
-      const masked = stripInlineCode(line.text);
-      let out = '';
-      let last = 0;
-      for (const m of masked.matchAll(ASSET_REF_RE)) {
-        const full = m[1] ?? '';
-        const name = full.replace(TRAILING_PUNCT_RE, '');
-        const next = name === '' ? undefined : get(name);
-        if (next === undefined) continue;
-        const start = m.index ?? 0;
-        out += line.text.slice(last, start) + (keep ? `asset:${next}` : next);
-        last = start + 'asset:'.length + name.length;
-      }
-      return out + line.text.slice(last);
-    })
-    .join('\n');
 }
 
 /** Các khối ```mermaid (để trình xem trước thử dựng, cảnh báo nếu hỏng). */
@@ -1178,7 +1024,7 @@ export function parseLessonInput(
 
 /**
  * SVLF đầy đủ (front matter + thân bài), để tải về / sửa ngoài rồi dán lại. Luôn ghi version mới nhất
- * (SVLF_VERSION, 07 §3); thân bài có khối `:::quiz` thì ít nhất SVLF_QUIZ_VERSION (dán lại không bị
+ * (SVLF_VERSION, 07 §4); thân bài có khối `:::quiz` thì ít nhất SVLF_QUIZ_VERSION (dán lại không bị
  * W_QUIZ_V1).
  */
 export function serializeSvlf(doc: SvlfDocument): string {

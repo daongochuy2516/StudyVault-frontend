@@ -67,6 +67,16 @@ vi.mock('../../../api/spaces', async (importOriginal) => {
   };
 });
 
+// Ảnh của không gian (batch E): trang soạn ký URL cho ảnh quiz dùng được.
+vi.mock('../../../api/assets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/assets')>();
+  return {
+    ...actual,
+    useSpaceAssets: () => ok([]),
+    useAssetUrls: () => ({ resolve: () => undefined, pending: false }),
+  };
+});
+
 // Nội dung các tab không phải đối tượng của test này.
 vi.mock('./QuestionsTab', () => ({ QuestionsTab: () => <p>questions-tab</p> }));
 vi.mock('./SettingsTab', () => ({ SettingsTab: () => null }));

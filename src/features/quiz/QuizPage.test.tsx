@@ -1,9 +1,12 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
+import { newExamSecret } from '../../api/exams';
+import { setRevealCacheForTesting } from '../../api/offline';
 import { ToastProvider } from '../../components/ui';
 import {
   answer,
@@ -19,6 +22,17 @@ import {
   type Session,
 } from './engine';
 import { config, q } from './engine/testing';
+import {
+  createFakeExamServer,
+  forbiddenError,
+  NETWORK_ERROR,
+  rpcError,
+  type FakeExamServer,
+} from './exam/testing';
+import { markOfflineCopy } from '../../lib/offline/copies';
+import { createRevealStore } from '../../lib/offline/revealStore';
+import { memoryStore } from '../../lib/offline/store';
+import { MODE_HINT_KEY } from './contentMode';
 import QuizPage, { QuizPlayer } from './QuizPage';
 import { DEFAULT_QUIZ_SETTINGS, type QuizData } from './types';
 
@@ -103,8 +117,52 @@ function setQuizState(next: typeof quizState) {
   for (const l of quizListeners) l();
 }
 
+/** Chế độ get_quiz_content trang đã xin (practice / questions). */
+const requestedModes = new Set<string>();
+const contentCache = new WeakMap<QuizData, Record<string, unknown>>();
+
+/** Bản server trả theo chế độ: `questions` là phiếu thi (không đáp án); quiz kín từ chối `practice`. */
+function contentFor(state: typeof quizState, mode: 'practice' | 'questions') {
+  const data = state.data;
+  if (!data) return state;
+  if (mode === 'practice' && !data.settings.modes.includes('practice')) {
+    return {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new ApiError('forbidden', undefined, { detail: 'mode_not_allowed:practice' }),
+    };
+  }
+  let cached = contentCache.get(data);
+  if (!cached) {
+    cached = {};
+    contentCache.set(data, cached);
+  }
+  cached[mode] ??=
+    mode === 'practice'
+      ? { ...data, answers_included: true, assets: [], paper: null }
+      : {
+          ...data,
+          answers_included: false,
+          assets: [],
+          paper: null,
+          questions: data.questions.map((x) => ({
+            ...x,
+            answer: null,
+            explanation_md: null,
+            has_explanation: x.explanation_md !== null,
+          })),
+        };
+  return { ...state, data: cached[mode] };
+}
+
 vi.mock('../../api/quizzes', () => ({
-  useQuiz: () => {
+  useLearnerQuiz: (
+    _itemId: string,
+    mode: 'practice' | 'questions',
+    _offline: unknown,
+    opts: { enabled?: boolean } = {},
+  ) => {
     const state = useSyncExternalStore(
       (cb) => {
         quizListeners.add(cb);
@@ -112,9 +170,52 @@ vi.mock('../../api/quizzes', () => ({
       },
       () => quizState,
     );
-    return { ...state, isFetching: false, refetch: vi.fn<() => void>() };
+    const base = { isFetching: false, refetch: vi.fn<() => void>() };
+    if (opts.enabled === false)
+      return { ...base, data: undefined, isPending: true, isError: false, error: null };
+    requestedModes.add(mode);
+    return { ...base, ...contentFor(state, mode) };
   },
 }));
+
+// Server chấm thi giả (023): client Supabase giả chỉ trả lời các RPC thi.
+const fake = vi.hoisted(() => ({
+  exam: null as FakeExamServer | null,
+  rpcCalls: [] as { fn: string; args: Record<string, unknown> }[],
+}));
+vi.mock('../../api/client', () => ({
+  db: () => ({
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      fake.rpcCalls.push({ fn, args });
+      const r = fake.exam?.handle(fn, args) ?? {
+        data: null,
+        error: { code: 'P0001', message: 'not_found' },
+      };
+      return { data: r.data ?? null, error: r.error ?? null };
+    },
+  }),
+}));
+
+function examServer(): FakeExamServer {
+  return fake.exam!;
+}
+
+function rpcNames(): string[] {
+  return fake.rpcCalls.map((c) => c.fn);
+}
+
+/** Bài thi đã nộp, chờ chấm trên máy chủ (vd. mở lại trang khi còn bài chưa chấm). */
+function pendingExam(s: Session): Session {
+  return { ...s, exam: { status: 'pending', secret: newExamSecret() } };
+}
+
+function withSettings(settings: Partial<QuizData['settings']>): QuizData {
+  return { ...quiz, settings: { ...DEFAULT_QUIZ_SETTINGS, ...settings } };
+}
+
+function setBrowserOnline(online: boolean) {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+}
 
 function LocationProbe() {
   const location = useLocation();
@@ -143,10 +244,18 @@ function renderQuiz(search = '') {
     { initialEntries: [`/s/triet/quiz${search}`] },
   );
   return render(
-    <ToastProvider>
-      <RouterProvider router={router} />
-    </ToastProvider>,
+    <QueryClientProvider client={queryClient()}>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </QueryClientProvider>,
   );
+}
+
+function queryClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
 }
 
 function urlParams(): URLSearchParams {
@@ -178,10 +287,16 @@ function seedSession(s: Session) {
 beforeEach(() => {
   localStorage.clear();
   quizState = { data: quiz, isPending: false, isError: false, error: null };
+  requestedModes.clear();
+  fake.rpcCalls = [];
+  fake.exam = createFakeExamServer(() => quizState.data ?? quiz);
+  setRevealCacheForTesting(createRevealStore(memoryStore()));
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  setRevealCacheForTesting(null);
+  setBrowserOnline(true);
 });
 
 describe('QuizPage', () => {
@@ -235,7 +350,7 @@ describe('QuizPage', () => {
     expect(screen.getByTestId('quiz-feedback-live')).toHaveTextContent('Chính xác!');
   });
 
-  it('thi thử hết giờ thì tự nộp (đồng hồ giả)', () => {
+  it('thi thử hết giờ thì tự nộp (đồng hồ giả), chấm trên máy chủ', async () => {
     vi.useFakeTimers();
     let s = buildSession(quiz, config({ mode: 'exam', timeLimitSec: 60 }), 1, Date.now());
     s = select(s, quiz.questions[0]!, 'a');
@@ -246,14 +361,18 @@ describe('QuizPage', () => {
     // Thi thử: chọn rồi không lộ đúng / sai
     expect(screen.queryByText('Chính xác!')).not.toBeInTheDocument();
 
-    act(() => {
-      vi.advanceTimersByTime(61_000);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
     });
 
     expect(screen.getByRole('heading', { name: 'Kết quả' })).toBeInTheDocument();
     expect(screen.getByText('Hết giờ, đã tự nộp')).toBeInTheDocument();
     expect(urlParams().get('view')).toBe('result');
     expect(screen.getByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    expect(rpcNames()).toContain('submit_exam');
   });
 
   it('mở lại hỏi tiếp tục phiên dở; "Làm từ đầu" xoá phiên', async () => {
@@ -285,8 +404,9 @@ describe('QuizPage', () => {
     await waitFor(() => expect(urlParams().get('view')).toBe('setup'));
   });
 
-  it('nộp bài cập nhật câu sai; xem lại có lọc trên URL', async () => {
+  it('công tắc bật: nộp bài chấm trên máy chủ, cập nhật câu sai; xem lại có lọc trên URL', async () => {
     const user = userEvent.setup();
+    quizState = { ...quizState, data: withSettings({ showExplanationInExam: true }) };
     let s = buildSession(quiz, config({ mode: 'exam' }), 1, Date.now());
     s = answer(s, 'q1', 'a'); // đúng
     s = answer(s, 'q2', 'a'); // sai
@@ -300,11 +420,21 @@ describe('QuizPage', () => {
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
 
-    expect(screen.getByRole('heading', { name: 'Kết quả' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Kết quả' })).toBeInTheDocument();
+    expect(screen.getByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    expect(screen.queryByTestId('quiz-result-no-detail')).not.toBeInTheDocument();
+    // Khách: kết quả chỉ giữ 12 giờ (server xoá phiên khách), mời đăng nhập.
+    expect(screen.getByTestId('exam-guest-retention')).toHaveTextContent(
+      'Kết quả của khách chỉ được giữ 12 giờ. Đăng nhập để lưu lâu dài.',
+    );
     const progress = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? '{}') as {
       wrong: Record<string, string[]>;
     };
     expect(progress.wrong[ITEM]).toEqual(['q2']);
+    // Khách: bài gửi kèm bí mật, không bao giờ gửi submit_attempt cho bài thi.
+    const submit = examServer().calls.find((c) => c.fn === 'submit_exam')!;
+    expect((submit.args.p_payload as { secret?: string }).secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(rpcNames()).not.toContain('submit_attempt');
 
     // L16: có câu sai thì mở thẳng bộ lọc "Sai"
     await user.click(screen.getByRole('button', { name: /Xem lại đáp án/ }));
@@ -313,23 +443,55 @@ describe('QuizPage', () => {
     expect(screen.getByRole('button', { name: /^Sai/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Ý thức là gì?')).toBeInTheDocument();
     expect(screen.queryByText('Vật chất là gì?')).not.toBeInTheDocument();
-    expect(screen.getByText('Bạn chọn')).toBeInTheDocument();
-    // Thi thử, showExplanationInExam mặc định tắt: có đúng / sai + đáp án, không có giải thích
-    expect(screen.queryByText('Ý thức phản ánh hiện thực khách quan.')).not.toBeInTheDocument();
-    expect(screen.getByTestId('quiz-explanations-hidden')).toBeInTheDocument();
+    expect(screen.getByText('Bạn chọn, chưa đúng')).toBeInTheDocument();
+    // Công tắc bật: có đúng / sai, đáp án và giải thích.
+    expect(screen.getByText('Ý thức phản ánh hiện thực khách quan.')).toBeInTheDocument();
+    expect(screen.queryByTestId('quiz-explanations-hidden')).not.toBeInTheDocument();
+    expect(screen.getByTestId('exam-guest-retention')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Tất cả/ }));
     expect(urlParams().get('filter')).toBeNull();
     expect(screen.getAllByRole('listitem').filter((li) => li.closest('ol'))).toHaveLength(4);
+    expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+  });
+
+  it('công tắc tắt: chỉ điểm và lựa chọn của mình, không đúng / sai, không làm lại câu sai', async () => {
+    const user = userEvent.setup();
+    let s = buildSession(quiz, config({ mode: 'exam' }), 1, Date.now());
+    s = answer(s, 'q1', 'a'); // đúng
+    s = answer(s, 'q2', 'a'); // sai
+    seedSession(s);
+    renderQuiz('?view=play');
+
+    await user.click(screen.getAllByRole('button', { name: /Nộp bài/ })[0]!);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Nộp bài' }));
+
+    expect(await screen.findByRole('heading', { name: 'Kết quả' })).toBeInTheDocument();
+    expect(screen.getByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    expect(screen.getByTestId('quiz-result-no-detail')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Làm lại câu sai/ })).not.toBeInTheDocument();
+    // Không biết câu nào sai thì không ghi câu sai.
+    expect(localStorage.getItem(PROGRESS_KEY)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Xem lại/ }));
+    expect(urlParams().get('view')).toBe('review');
+    expect(screen.getByTestId('quiz-explanations-hidden')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Sai/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Đúng/ })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Bạn chọn').length).toBe(2);
+    expect(screen.queryByText('Bạn chọn, chưa đúng')).not.toBeInTheDocument();
+    expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ý thức phản ánh hiện thực khách quan.')).not.toBeInTheDocument();
   });
 
   it('L16: không sai mà có bỏ trống → mở bộ lọc "Bỏ trống"; đúng hết → "Tất cả"', async () => {
     const user = userEvent.setup();
+    quizState = { ...quizState, data: withSettings({ showExplanationInExam: true }) };
     let s = buildSession(quiz, config({ mode: 'exam', sectionIds: ['s1'] }), 1, Date.now());
     s = finish(answer(s, 'q1', 'a'), Date.now()); // q1 đúng, q2 bỏ trống
-    seedSession(s);
+    seedSession(pendingExam(s));
     const { unmount } = renderQuiz('?view=result');
-    await user.click(screen.getByRole('button', { name: /Xem lại đáp án/ }));
+    await user.click(await screen.findByRole('button', { name: /Xem lại đáp án/ }));
     expect(urlParams().get('filter')).toBe('blank');
     expect(screen.getByRole('button', { name: /^Bỏ trống/ })).toHaveAttribute(
       'aria-pressed',
@@ -339,9 +501,9 @@ describe('QuizPage', () => {
 
     s = buildSession(quiz, config({ mode: 'exam', sectionIds: ['s1'] }), 1, Date.now());
     s = finish(answer(answer(s, 'q1', 'a'), 'q2', 'b'), Date.now());
-    seedSession(s);
+    seedSession(pendingExam(s));
     renderQuiz('?view=result');
-    await user.click(screen.getByRole('button', { name: /Xem lại đáp án/ }));
+    await user.click(await screen.findByRole('button', { name: /Xem lại đáp án/ }));
     expect(urlParams().get('view')).toBe('review');
     expect(urlParams().get('filter')).toBeNull();
     expect(screen.getByRole('button', { name: /^Tất cả/ })).toHaveAttribute('aria-pressed', 'true');
@@ -396,6 +558,7 @@ describe('QuizPage', () => {
 
   it('kho đáp án tìm không dấu và tô sáng từ khớp', async () => {
     const user = userEvent.setup();
+    quizState = { ...quizState, data: withSettings({ modes: ['practice'] }) };
     renderQuiz('?view=bank');
     expect(screen.getByText('4 câu')).toBeInTheDocument();
 
@@ -638,9 +801,11 @@ describe('QuizPage', () => {
       { initialEntries: ['/?view=play'] },
     );
     render(
-      <ToastProvider>
-        <RouterProvider router={router} />
-      </ToastProvider>,
+      <QueryClientProvider client={queryClient()}>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </QueryClientProvider>,
     );
     await user.click(screen.getByRole('radio', { name: /Năng lượng/ })); // q1 sai
     expect(localStorage.getItem(PROGRESS_KEY)).toBeNull();
@@ -768,34 +933,41 @@ describe('showExplanationInExam', () => {
   function finishedSession(mode: 'practice' | 'exam', sectionIds: string[] = []) {
     let s = buildSession(quiz, config({ mode, sectionIds }), 1, Date.now());
     s = answer(s, 'q1', 'b'); // sai (nếu có trong phiên)
-    return finish(s, Date.now());
+    s = finish(s, Date.now());
+    return mode === 'exam' ? pendingExam(s) : s;
   }
 
-  it('tắt (mặc định): xem lại bài thi thử không hiện giải thích, có dòng báo', () => {
+  it('tắt (mặc định): xem lại bài thi thử chỉ có lựa chọn của mình, có dòng báo', async () => {
+    const user = userEvent.setup();
     seedSession(finishedSession('exam'));
-    renderQuiz('?view=review');
+    renderQuiz('?view=result');
+    await user.click(await screen.findByRole('button', { name: /Xem lại/ }));
     expect(screen.getByText('Vật chất là gì?')).toBeInTheDocument();
     expect(screen.getAllByText('Bạn chọn').length).toBeGreaterThan(0);
     expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
     expect(screen.queryByText('Ý thức phản ánh hiện thực khách quan.')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Giải thích' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('quiz-explanations-hidden')).toHaveTextContent(
-      'Người soạn đã tắt giải thích khi xem lại bài thi thử',
-    );
+    expect(screen.getByTestId('quiz-explanations-hidden')).toBeInTheDocument();
     // Dòng báo không chỉ đường sang Kho đáp án để vòng qua cài đặt.
     expect(screen.getByTestId('quiz-explanations-hidden')).not.toHaveTextContent(/Kho đáp án/);
+    // Kết quả lưu kèm phiên không chứa đáp án.
+    expect(localStorage.getItem(sessionKey(ITEM))).not.toContain('Lênin');
   });
 
-  it('bật: xem lại bài thi thử hiện giải thích, không có dòng báo', () => {
-    quizState = {
-      ...quizState,
-      data: { ...quiz, settings: { ...DEFAULT_QUIZ_SETTINGS, showExplanationInExam: true } },
-    };
+  it('bật: xem lại hiện đáp án và giải thích của MỌI câu, kể cả câu bỏ trống', async () => {
+    quizState = { ...quizState, data: withSettings({ showExplanationInExam: true }) };
+    const user = userEvent.setup();
     seedSession(finishedSession('exam'));
-    renderQuiz('?view=review');
-    expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+    renderQuiz('?view=result');
+    await user.click(await screen.findByRole('button', { name: /Xem lại/ }));
+    expect(await screen.findByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+    // q2 bỏ trống vẫn có đáp án và giải thích.
+    await user.click(screen.getByRole('button', { name: /^Bỏ trống/ }));
     expect(screen.getByText('Ý thức phản ánh hiện thực khách quan.')).toBeInTheDocument();
+    expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
     expect(screen.queryByTestId('quiz-explanations-hidden')).not.toBeInTheDocument();
+    // Đáp án / giải thích không nằm trong localStorage (chỉ trong kho IndexedDB).
+    expect(localStorage.getItem(sessionKey(ITEM))).not.toContain('Lênin');
   });
 
   it('luyện tập: xem lại luôn hiện giải thích dù cài đặt tắt', () => {
@@ -815,10 +987,7 @@ describe('showExplanationInExam', () => {
 
   it('thi thử đang làm: không hiện giải thích', async () => {
     const user = userEvent.setup();
-    quizState = {
-      ...quizState,
-      data: { ...quiz, settings: { ...DEFAULT_QUIZ_SETTINGS, showExplanationInExam: true } },
-    };
+    quizState = { ...quizState, data: withSettings({ showExplanationInExam: true }) };
     seedSession(
       buildSession(quiz, config({ mode: 'exam', sectionIds: ['s1'], shuffleQuestions: false }), 1),
     );
@@ -826,17 +995,172 @@ describe('showExplanationInExam', () => {
     await user.click(screen.getByRole('radio', { name: /Phạm trù triết học/ }));
     expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
   });
+});
 
-  it('phiên không có câu nào có giải thích: không hiện dòng báo', () => {
-    seedSession(finishedSession('exam', ['s2']));
-    renderQuiz('?view=review');
-    expect(screen.getByText('Chọn các hình thái ý thức xã hội')).toBeInTheDocument();
-    expect(screen.queryByTestId('quiz-explanations-hidden')).not.toBeInTheDocument();
+describe('Chấm thi trên máy chủ', () => {
+  const EXAM_ONLY = { modes: ['exam' as const], examAccountsOnly: false };
+
+  it('quiz chỉ thi: không bao giờ xin bản practice; chỉ có Thi thử, kèm lời nhắc cần mạng', () => {
+    quizState = { ...quizState, data: withSettings(EXAM_ONLY) };
+    renderQuiz();
+    expect([...requestedModes]).toEqual(['questions']);
+    expect(screen.queryByRole('radio', { name: /Luyện tập/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Thi thử/ })).toBeChecked();
+    expect(screen.getByTestId('exam-server-hint')).toHaveTextContent(
+      'Chấm trên máy chủ, cần mạng khi nộp bài.',
+    );
+    // Quiz kín: không có làm lại câu sai / ôn tập.
+    expect(screen.queryByRole('button', { name: /câu sai/ })).not.toBeInTheDocument();
+  });
+
+  it('quiz chỉ thi mặc định chỉ tài khoản: khách thấy lời báo, không bắt đầu được', () => {
+    quizState = { ...quizState, data: withSettings({ modes: ['exam'] }) };
+    renderQuiz();
+    expect(screen.getByTestId('exam-accounts-only')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Bắt đầu/ })).toBeDisabled();
+  });
+
+  it('quiz chỉ luyện tập: không có Thi thử', () => {
+    quizState = { ...quizState, data: withSettings({ modes: ['practice'] }) };
+    renderQuiz();
+    expect(screen.getByRole('radio', { name: /Luyện tập/ })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /Thi thử/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exam-server-hint')).not.toBeInTheDocument();
+  });
+
+  it('bắt đầu khi có mạng gọi start_exam (bí mật của khách), nộp theo session_id', async () => {
+    const user = userEvent.setup();
+    quizState = { ...quizState, data: withSettings({ ...EXAM_ONLY, showExplanationInExam: true }) };
+    seedPrefs({
+      prefs: {
+        mode: 'exam',
+        count: null,
+        timeMin: null,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+      },
+    });
+    renderQuiz();
+    await user.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await waitFor(() => expect(urlParams().get('view')).toBe('play'));
+    const start = examServer().calls.find((c) => c.fn === 'start_exam')!;
+    const payload = start.args.p_payload as { secret: string; question_ids: string[] };
+    expect(payload.secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(payload.question_ids).toHaveLength(4);
+    // Phiếu thi: chọn không lộ đúng / sai.
+    await user.click(screen.getByRole('radio', { name: /Phạm trù triết học/ }));
+    expect(screen.queryByText('Chính xác!')).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: /Nộp bài/ })[0]!);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Nộp bài' }));
+    expect(await screen.findByRole('heading', { name: 'Kết quả' })).toBeInTheDocument();
+    const submit = examServer().calls.find((c) => c.fn === 'submit_exam')!;
+    expect((submit.args.p_payload as { session_id?: string }).session_id).toBe('exam-session-1');
+    expect(screen.getByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    expect(rpcNames()).not.toContain('submit_attempt');
+  });
+
+  it('bắt đầu khi mất mạng: làm bình thường, phiên tạo muộn lúc nộp', async () => {
+    const user = userEvent.setup();
+    quizState = { ...quizState, data: withSettings(EXAM_ONLY) };
+    setBrowserOnline(false);
+    renderQuiz();
+    await user.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await waitFor(() => expect(urlParams().get('view')).toBe('play'));
+    expect(examServer().calls).toEqual([]);
+
+    setBrowserOnline(true);
+    await user.click(screen.getAllByRole('button', { name: /Nộp bài/ })[0]!);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Nộp bài' }));
+    expect(await screen.findByRole('heading', { name: 'Kết quả' })).toBeInTheDocument();
+    const submit = examServer().calls.find((c) => c.fn === 'submit_exam')!;
+    const payload = submit.args.p_payload as Record<string, unknown>;
+    expect(payload.session_id).toBeUndefined();
+    expect(payload.question_ids).toHaveLength(4);
+    expect(payload.started_at).toEqual(expect.any(String));
+    expect(screen.getByText('Làm khi mất mạng')).toBeInTheDocument();
+  });
+
+  it('mở lại trang khi còn bài chờ chấm: chấm ngay', async () => {
+    let s = buildSession(quiz, config({ mode: 'exam' }), 1, Date.now());
+    s = finish(answer(s, 'q1', 'a'), Date.now());
+    seedSession(pendingExam(s));
+    renderQuiz('?view=result');
+    expect(await screen.findByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    expect(urlParams().get('view')).toBe('result');
+    const saved = JSON.parse(localStorage.getItem(sessionKey(ITEM)) ?? '{}') as {
+      session: Session;
+    };
+    expect(saved.session.exam?.status).toBe('graded');
+  });
+
+  it('mất mạng lúc nộp: chờ mạng, có mạng lại thì tự chấm', async () => {
+    let s = buildSession(quiz, config({ mode: 'exam' }), 1, Date.now());
+    s = finish(answer(s, 'q1', 'a'), Date.now());
+    seedSession(pendingExam(s));
+    examServer().intercept = (fn) => (fn === 'submit_exam' ? NETWORK_ERROR : null);
+    renderQuiz('?view=result');
+    await waitFor(() =>
+      expect(screen.getByTestId('exam-grading')).toHaveAttribute('data-state', 'waiting-network'),
+    );
+    expect(screen.getByText('Chờ có mạng để chấm')).toBeInTheDocument();
+
+    examServer().intercept = null;
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(await screen.findByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+  });
+
+  it('bị giới hạn (rate_limited, khách): mời đăng nhập, báo thời gian chờ rồi tự chấm lại', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    let s = buildSession(quiz, config({ mode: 'exam' }), 1, Date.now());
+    s = finish(answer(s, 'q1', 'a'), Date.now());
+    seedSession(pendingExam(s));
+    examServer().intercept = (fn) =>
+      fn === 'submit_exam' ? rpcError('rate_limited', '3700') : null;
+    renderQuiz('?view=result');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(screen.getByTestId('exam-grading')).toHaveAttribute('data-state', 'rate-limited');
+    expect(screen.getByTestId('exam-grading')).toHaveTextContent(
+      'Khách chỉ làm được 10 bài thi mỗi ngày. Đăng nhập để làm tiếp, hoặc thử lại sau khoảng 2 giờ.',
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200_000);
+    });
+    expect(screen.getByTestId('exam-grading')).toHaveTextContent(/khoảng 59 phút/);
+
+    examServer().intercept = null;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_600_000);
+    });
+    expect(screen.getByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+  });
+
+  it('server từ chối hẳn (forbidden): báo lỗi, bỏ bài về màn Thiết lập', async () => {
+    const user = userEvent.setup();
+    let s = buildSession(quiz, config({ mode: 'exam' }), 1, Date.now());
+    s = finish(answer(s, 'q1', 'a'), Date.now());
+    seedSession(pendingExam(s));
+    examServer().intercept = (fn) =>
+      fn === 'submit_exam' ? forbiddenError('mode_not_allowed:exam') : null;
+    renderQuiz('?view=result');
+    await waitFor(() =>
+      expect(screen.getByTestId('exam-grading')).toHaveAttribute('data-state', 'failed'),
+    );
+    expect(screen.getByText('Không chấm được bài này')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Bỏ bài này' }));
+    await waitFor(() => expect(urlParams().get('view')).toBe('setup'));
+    expect(localStorage.getItem(sessionKey(ITEM))).toBeNull();
   });
 });
 
-describe('Kho đáp án khi đang thi thử dở', () => {
-  it('khoá kho, nút Tiếp tục về màn làm bài', async () => {
+describe('Kho đáp án', () => {
+  it('đang thi thử dở: khoá kho, nút Tiếp tục về màn làm bài', async () => {
     const user = userEvent.setup();
     seedSession(buildSession(quiz, config({ mode: 'exam' }), 1, Date.now()));
     renderQuiz('?view=bank');
@@ -861,15 +1185,165 @@ describe('Kho đáp án khi đang thi thử dở', () => {
     await waitFor(() => expect(urlParams().get('view')).toBe('setup'));
   });
 
-  it('luyện tập dở hoặc thi thử đã nộp: kho mở bình thường', () => {
+  it('quiz chỉ luyện tập: đủ đáp án và giải thích (full)', () => {
+    quizState = { ...quizState, data: withSettings({ modes: ['practice'] }) };
     seedSession(buildSession(quiz, config(), 1, Date.now()));
-    const { unmount } = renderQuiz('?view=bank');
-    expect(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeInTheDocument();
-    unmount();
-
-    seedSession(finish(buildSession(quiz, config({ mode: 'exam' }), 1, Date.now()), Date.now()));
     renderQuiz('?view=bank');
     expect(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeInTheDocument();
     expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+    expect(screen.queryByTestId('bank-mode-note')).not.toBeInTheDocument();
+  });
+
+  it('công tắc tắt: chỉ câu hỏi (questions)', () => {
+    renderQuiz('?view=bank');
+    expect(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeInTheDocument();
+    expect(screen.getByTestId('bank-mode-note')).toHaveAttribute('data-mode', 'questions');
+    expect(screen.getByText('Vật chất là gì?')).toBeInTheDocument();
+    expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
+  });
+
+  it('quiz chỉ thi, công tắc bật: chỉ đáp án của câu đã có trong bài mình nộp (reveals)', async () => {
+    quizState = {
+      ...quizState,
+      data: withSettings({ modes: ['exam'], examAccountsOnly: false, showExplanationInExam: true }),
+    };
+    // Bài đã nộp chỉ gồm Chương 1 (q1, q2): mở lại trang thì chấm và lưu đáp án được mở.
+    let s = buildSession(quiz, config({ mode: 'exam', sectionIds: ['s1'] }), 1, Date.now());
+    s = finish(answer(s, 'q1', 'a'), Date.now());
+    seedSession(pendingExam(s));
+    const { unmount } = renderQuiz('?view=result');
+    expect(await screen.findByText('Bạn trả lời đúng 1/2 câu.')).toBeInTheDocument();
+    unmount();
+
+    renderQuiz('?view=bank');
+    await waitFor(() =>
+      expect(screen.getByTestId('bank-mode-note')).toHaveAttribute('data-mode', 'reveals'),
+    );
+    expect(await screen.findByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+    expect(screen.getByText('Ý thức phản ánh hiện thực khách quan.')).toBeInTheDocument();
+    // q3, q4 chưa có trong lần nộp nào: không có đáp án.
+    expect(screen.getByText('Chọn các hình thái ý thức xã hội')).toBeInTheDocument();
+    expect(screen.getAllByTestId('bank-answer-locked').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Bài thi đã nộp chưa có điểm (FA review)', () => {
+  function submittedExam(): Session {
+    let s = buildSession(quiz, config({ mode: 'exam' }), 1, Date.now());
+    s = finish(answer(s, 'q1', 'a'), Date.now());
+    return pendingExam(s);
+  }
+
+  function savedSession(): Session | undefined {
+    const raw = localStorage.getItem(sessionKey(ITEM));
+    return raw ? (JSON.parse(raw) as { session: Session }).session : undefined;
+  }
+
+  it('mở lại trang từ không gian (không ghi màn) khi bài còn chờ chấm: tới màn chấm, không phải Thiết lập', async () => {
+    seedSession(submittedExam());
+    examServer().intercept = (fn) => (fn === 'submit_exam' ? NETWORK_ERROR : null);
+    renderQuiz();
+    await waitFor(() =>
+      expect(screen.getByTestId('exam-grading')).toHaveAttribute('data-state', 'waiting-network'),
+    );
+  });
+
+  it('màn Thiết lập có thẻ báo bài chờ chấm; bắt đầu bài mới không ghi đè bài đó', async () => {
+    const user = userEvent.setup();
+    seedSession(submittedExam());
+    seedPrefs();
+    examServer().intercept = (fn) => (fn === 'submit_exam' ? NETWORK_ERROR : null);
+    renderQuiz('?view=setup');
+    await waitFor(() =>
+      expect(screen.getByTestId('submitted-exam')).toHaveAttribute('data-state', 'pending'),
+    );
+    expect(screen.getByText('Bài thi đã nộp đang chờ chấm')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    expect(
+      await screen.findByText(/Bài thi đã nộp chưa có điểm. Chờ chấm xong hoặc bỏ bài đó/),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(urlParams().get('view')).toBe('result'));
+    expect(savedSession()?.config.mode).toBe('exam');
+    expect(savedSession()?.exam?.status).toBe('pending');
+    expect(screen.getByTestId('exam-grading')).toBeInTheDocument();
+  });
+
+  it('chấm xong lúc đang ở Thiết lập: báo đã có điểm, thẻ dẫn tới kết quả', async () => {
+    const user = userEvent.setup();
+    seedSession(submittedExam());
+    renderQuiz('?view=setup');
+    expect(await screen.findByText('Bài thi vừa nộp đã có điểm.')).toBeInTheDocument();
+    expect(screen.getByTestId('submitted-exam')).toHaveAttribute('data-state', 'graded');
+    await user.click(screen.getByRole('button', { name: 'Xem kết quả' }));
+    expect(await screen.findByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+  });
+
+  it('bị từ chối: thẻ Thiết lập báo không chấm được; Thử chấm lại gửi lại bài', async () => {
+    const user = userEvent.setup();
+    seedSession(submittedExam());
+    examServer().intercept = (fn) =>
+      fn === 'submit_exam' ? forbiddenError('accounts_only') : null;
+    renderQuiz('?view=result');
+    await waitFor(() =>
+      expect(screen.getByTestId('exam-grading')).toHaveAttribute('data-state', 'failed'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Thiết lập bài mới' }));
+    expect(screen.getByTestId('submitted-exam')).toHaveAttribute('data-state', 'failed');
+    await user.click(screen.getByRole('button', { name: 'Xem tình trạng' }));
+
+    examServer().intercept = null;
+    await user.click(await screen.findByRole('button', { name: 'Thử chấm lại' }));
+    expect(await screen.findByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    expect(savedSession()?.exam?.status).toBe('graded');
+  });
+
+  it('công tắc tắt: lọc Sai trên URL không dùng được thì URL được sửa về Tất cả', async () => {
+    seedSession(submittedExam());
+    const { unmount } = renderQuiz('?view=result');
+    expect(await screen.findByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    unmount();
+    renderQuiz('?view=review&filter=wrong');
+    await waitFor(() => expect(urlParams().get('filter')).toBeNull());
+    expect(urlParams().get('view')).toBe('review');
+  });
+
+  it('mô tả Thi thử theo công tắc: tắt thì không hứa đáp án sau khi nộp', () => {
+    const { unmount } = renderQuiz();
+    expect(
+      screen.getByText('Làm hết rồi nộp, có đồng hồ, xem điểm sau khi nộp.'),
+    ).toBeInTheDocument();
+    unmount();
+    quizState = { ...quizState, data: withSettings({ showExplanationInExam: true }) };
+    renderQuiz();
+    expect(
+      screen.getByText('Làm hết rồi nộp, có đồng hồ, xem điểm và đáp án sau khi nộp.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Chế độ nội dung (FA review)', () => {
+  it('gợi ý practice cũ cho quiz đã thành chỉ thi: bị từ chối thì dùng questions và ghi lại gợi ý', async () => {
+    localStorage.setItem(MODE_HINT_KEY, JSON.stringify({ [ITEM]: 'practice' }));
+    quizState = { ...quizState, data: withSettings({ modes: ['exam'], examAccountsOnly: false }) };
+    renderQuiz();
+    expect(await screen.findByRole('radio', { name: /Thi thử/ })).toBeChecked();
+    expect([...requestedModes]).toEqual(['practice', 'questions']);
+    expect(screen.queryByRole('radio', { name: /Luyện tập/ })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(MODE_HINT_KEY) ?? '{}')).toEqual({
+        [ITEM]: 'questions',
+      }),
+    );
+  });
+
+  it('bản lưu offline là phiếu thi: không xoá phiên luyện tập dở trên máy', () => {
+    seedSession(buildSession(quiz, config(), 1, Date.now()));
+    const sheet = contentFor(quizState, 'questions').data!;
+    markOfflineCopy(sheet, Date.now());
+    renderQuiz();
+    expect(screen.getByRole('heading', { name: 'Triết học' })).toBeInTheDocument();
+    const raw = localStorage.getItem(sessionKey(ITEM));
+    expect(raw).not.toBeNull();
+    expect((JSON.parse(raw!) as { session: Session }).session.config.mode).toBe('practice');
   });
 });

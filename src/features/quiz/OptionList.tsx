@@ -3,7 +3,7 @@ import { cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { optionLetter } from './engine';
 import { QuizText } from './QuizText';
-import type { QuizOption, QuizQuestion } from './types';
+import type { PlayerQuestion, QuizOption } from './types';
 
 type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'dim';
 
@@ -26,7 +26,8 @@ const LETTER: Record<OptionState, string> = {
 };
 
 export interface OptionListProps {
-  question: QuizQuestion;
+  /** Câu phiếu thi chưa mở đáp án (answer null): `reveal` không tô đúng / sai, chỉ lựa chọn. */
+  question: Pick<PlayerQuestion, 'type' | 'answer'>;
   /** Phương án theo thứ tự hiển thị (đã trộn nếu phiên trộn). */
   options: readonly QuizOption[];
   /** Id các phương án người học đang chọn. */
@@ -66,13 +67,15 @@ export function OptionList({
 }: OptionListProps) {
   const multiple = question.type === 'multiple';
   const correct = new Set(
-    question.type === 'short_text'
+    question.type === 'short_text' || question.answer === null
       ? []
       : typeof question.answer === 'string'
         ? [question.answer]
         : question.answer,
   );
   const picked = new Set(selected);
+  // Chưa có đáp án thì không có gì để tô: hiện như lúc chưa lộ (lựa chọn của người học).
+  const marks = reveal && question.answer !== null;
 
   return (
     <div
@@ -82,7 +85,7 @@ export function OptionList({
     >
       {options.map((option, index) => {
         const isPicked = picked.has(option.id);
-        const state = stateOf(option.id, isPicked, correct, reveal);
+        const state = stateOf(option.id, isPicked, correct, marks);
         const letter = optionLetter(index);
         const content = (
           <>

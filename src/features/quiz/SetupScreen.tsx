@@ -2,12 +2,17 @@ import {
   ArrowRight,
   BookOpenText,
   Check,
+  CircleAlert,
+  CircleCheck,
   CloudAlert,
   Database,
   Flag,
   GraduationCap,
   History,
+  Hourglass,
+  LockKeyhole,
   RotateCw,
+  Server,
   Timer,
   Undo2,
 } from 'lucide-react';
@@ -28,9 +33,10 @@ import {
   timeChoices,
   toggleSection,
   toggleValue,
+  type ModeRights,
   type SetupDraft,
 } from './setup';
-import type { QuizData, QuizMode } from './types';
+import type { PlayerQuiz, QuizMode } from './types';
 
 export interface ResumeInfo {
   mode: QuizMode;
@@ -38,14 +44,79 @@ export interface ResumeInfo {
   total: number;
 }
 
+/** Bài thi chấm trên máy chủ đã nộp mà người học chưa xem điểm (FA review #1). */
+export type SubmittedExamState = 'pending' | 'failed' | 'graded';
+
+const SUBMITTED_COPY: Record<
+  SubmittedExamState,
+  { title: TranslationKey; body: TranslationKey; action: TranslationKey }
+> = {
+  pending: {
+    title: 'examGrading.setup.pendingTitle',
+    body: 'examGrading.setup.pendingBody',
+    action: 'examGrading.setup.openPending',
+  },
+  failed: {
+    title: 'examGrading.setup.failedTitle',
+    body: 'examGrading.setup.failedBody',
+    action: 'examGrading.setup.openPending',
+  },
+  graded: {
+    title: 'examGrading.setup.gradedTitle',
+    body: 'examGrading.setup.gradedBody',
+    action: 'examGrading.setup.openResult',
+  },
+};
+
+function SubmittedExamCard({ state, onOpen }: { state: SubmittedExamState; onOpen: () => void }) {
+  const copy = SUBMITTED_COPY[state];
+  const Icon = state === 'failed' ? CircleAlert : state === 'graded' ? CircleCheck : Hourglass;
+  return (
+    <section
+      aria-labelledby="quiz-submitted-exam-title"
+      data-testid="submitted-exam"
+      data-state={state}
+      className={cx(
+        'flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center',
+        state === 'failed' ? 'border-danger bg-surface' : 'border-accent bg-accent-soft',
+      )}
+    >
+      <Icon
+        className={cx(
+          'hidden size-6 shrink-0 sm:block',
+          state === 'failed' ? 'text-danger' : 'text-accent',
+        )}
+        aria-hidden="true"
+      />
+      <div className="min-w-0 flex-1">
+        <h2 id="quiz-submitted-exam-title" className="font-semibold">
+          {t(copy.title)}
+        </h2>
+        <p className="text-sm text-muted">{t(copy.body)}</p>
+      </div>
+      <Button size="sm" onClick={onOpen}>
+        {t(copy.action)}
+      </Button>
+    </section>
+  );
+}
+
 export interface SetupScreenProps {
-  quiz: QuizData;
+  quiz: PlayerQuiz;
   title: string;
   summary: string | null;
   isDraft: boolean;
   draft: SetupDraft;
   onDraft: (draft: SetupDraft) => void;
   onStart: () => void;
+  /** Chế độ người xem được dùng (quizPolicy); không truyền = theo cài đặt của quiz. */
+  modes?: ModeRights;
+  /** Bài thi chấm trên máy chủ (trang người học): nhắc cần mạng khi nộp. */
+  serverGraded?: boolean;
+  /** Khách gặp quiz chỉ cho tài khoản thi: báo cần đăng nhập để thi. */
+  examAccountsOnly?: boolean;
+  /** Đang mở phiên thi trên máy chủ (start_exam). */
+  starting?: boolean;
   /** Số câu sai đã lưu của quiz này (lối tắt "Làm lại N câu sai"). */
   wrongCount: number;
   onRetrySaved: () => void;
@@ -61,6 +132,9 @@ export interface SetupScreenProps {
   onRetryProgress?: () => void;
   resume: ResumeInfo | null;
   onResume: () => void;
+  /** Bài thi đã nộp chưa có điểm / vừa có điểm: thẻ dẫn tới màn kết quả. */
+  submittedExam?: SubmittedExamState | null;
+  onOpenSubmitted?: () => void;
   onDiscard: () => void;
   onOpenBank: () => void;
   onOpenData: () => void;
@@ -125,6 +199,10 @@ export function SetupScreen({
   draft,
   onDraft,
   onStart,
+  modes: rights,
+  serverGraded = false,
+  examAccountsOnly = false,
+  starting = false,
   wrongCount,
   onRetrySaved,
   wrongSynced = false,
@@ -135,6 +213,8 @@ export function SetupScreen({
   onRetryProgress,
   resume,
   onResume,
+  submittedExam = null,
+  onOpenSubmitted,
   onDiscard,
   onOpenBank,
   onOpenData,
@@ -152,7 +232,7 @@ export function SetupScreen({
   const sectionIds = sections.filter((s) => (perSection.get(s.id) ?? 0) > 0).map((s) => s.id);
   const tags = useMemo(() => quizTags(quiz), [quiz]);
   const hasDifficulty = useMemo(() => quizHasDifficulty(quiz), [quiz]);
-  const modes = allowedModes(quiz);
+  const modes = allowedModes(quiz, rights);
   const config = draftToConfig(draft, quiz);
   const planned = plannedCount(quiz, config);
   // Khoảng số câu chỉ khi đúng một phần (số câu đánh lại từ 1 trong từng phần, L5).
@@ -168,6 +248,11 @@ export function SetupScreen({
     }
     return Number.isFinite(min) ? { min, max } : null;
   }, [quiz.questions, rangeSection]);
+
+  // Công tắc showExplanationInExam tắt: sau khi nộp chỉ có điểm, đừng hứa đáp án.
+  const examDesc = quiz.settings.showExplanationInExam
+    ? t('quiz.mode.examDesc')
+    : t('quiz.mode.examDescScoreOnly');
 
   const set = (patch: Partial<SetupDraft>) => onDraft({ ...draft, ...patch });
   // Đổi phần đang chọn: khoảng cũ thuộc phần khác, xoá đi (như trietgk1).
@@ -234,6 +319,10 @@ export function SetupScreen({
             </Button>
           </div>
         </section>
+      )}
+
+      {submittedExam && onOpenSubmitted && (
+        <SubmittedExamCard state={submittedExam} onOpen={onOpenSubmitted} />
       )}
 
       {dueReview && <DueReviewCard {...dueReview} />}
@@ -365,10 +454,31 @@ export function SetupScreen({
                   {t('quiz.mode.exam')}
                 </span>
               }
-              description={t('quiz.mode.examDesc')}
+              description={
+                serverGraded ? (
+                  <>
+                    {examDesc}
+                    <span className="mt-1 flex items-start gap-1.5" data-testid="exam-server-hint">
+                      <Server className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                      {t('examGrading.setup.serverHint')}
+                    </span>
+                  </>
+                ) : (
+                  examDesc
+                )
+              }
             />
           )}
         </RadioGroup>
+        {examAccountsOnly && (
+          <p
+            data-testid="exam-accounts-only"
+            className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 p-3 text-sm text-muted"
+          >
+            <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {t('examGrading.setup.accountsOnly')}
+          </p>
+        )}
       </section>
 
       <section
@@ -521,9 +631,13 @@ export function SetupScreen({
             <span className="text-danger">{t('quiz.setup.plannedNone')}</span>
           )}
         </p>
-        <Button onClick={onStart} disabled={planned === 0}>
+        <Button
+          onClick={onStart}
+          disabled={planned === 0 || !modes.includes(draft.mode)}
+          loading={starting}
+        >
           {t('quiz.setup.start')}
-          <ArrowRight className="size-4" aria-hidden="true" />
+          {!starting && <ArrowRight className="size-4" aria-hidden="true" />}
         </Button>
       </div>
     </div>

@@ -1,17 +1,15 @@
-import { CircleAlert, CircleCheck, ImageUp, TriangleExclamationPoint } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import { isValidAssetName, useAssetMutations } from '../../../api/assets';
-import { errorMessage } from '../../../api/errors';
+import { CircleAlert, CircleCheck, TriangleExclamationPoint } from 'lucide-react';
+import { useMemo } from 'react';
 import { useAdminSpaces } from '../../../api/spaces';
-import { Badge, Button, Field, Select, useNotify } from '../../../components/ui';
+import { Badge, Button, Field, Select } from '../../../components/ui';
 import type { SvlfIssue } from '../../../formats/svlf';
 import { t } from '../../../i18n/t';
 import { formatCount } from '../../../lib/format';
-import { prepareAsset } from '../lesson/imageUpload';
 import { SvlfIssueList } from '../lesson/SvlfIssueList';
 import { svlfIssueLocation } from '../lesson/svlfIssueText';
 import type { WizardTarget } from './draft';
 import type { LessonAnalysis } from './lessonAnalyze';
+import { MissingAssetsPanel } from './MissingAssetsPanel';
 
 export interface LessonCheckStepProps {
   analysis: LessonAnalysis;
@@ -36,13 +34,8 @@ export function LessonCheckStep({
   takenAssetNames,
   onGoPaste,
 }: LessonCheckStepProps) {
-  const notify = useNotify();
   const spaces = useAdminSpaces();
   const spaceId = target.spaceId;
-  const { upload } = useAssetMutations(spaceId ?? '');
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [pickFor, setPickFor] = useState<string | null>(null);
-  const [uploading, setUploading] = useState<ReadonlySet<string>>(() => new Set());
 
   const doc = analysis.doc;
   const warnings = useMemo(
@@ -63,25 +56,6 @@ export function LessonCheckStep({
     const field = svlfIssueLocation({ path: issue.path, line: null });
     if (field) parts.push(field);
     return parts.join(' · ');
-  };
-
-  const uploadFor = async (name: string, file: File) => {
-    if (!spaceId) return;
-    setUploading((prev) => new Set(prev).add(name));
-    try {
-      // Tên do bài quy định (`asset:<tên>`): giữ nguyên tên, chỉ thu nhỏ / mã hoá lại ảnh.
-      const prepared = await prepareAsset(file, { taken: [], allowPdf: true });
-      await upload.mutateAsync({ file: prepared.blob, name, itemId: null });
-      notify.success(t('lessonAdmin.image.uploaded', { name }));
-    } catch (err) {
-      notify.error(t('lessonAdmin.image.failed', { name, reason: errorMessage(err) }));
-    } finally {
-      setUploading((prev) => {
-        const next = new Set(prev);
-        next.delete(name);
-        return next;
-      });
-    }
   };
 
   const refs = analysis.result.assetRefs;
@@ -201,62 +175,14 @@ export function LessonCheckStep({
               {t('importLesson.assets.allPresent', { count: formatCount(refs.length) })}
             </p>
           ) : (
-            <>
-              <p className="text-sm text-muted">
-                {t('importLesson.assets.missing', { count: formatCount(missing.length) })}
-              </p>
-              <ul className="flex flex-col gap-2" aria-label={t('importLesson.assets.title')}>
-                {missing.map((name) => {
-                  const valid = isValidAssetName(name);
-                  const takenByOther = takenAssetNames?.has(name) ?? false;
-                  return (
-                    <li
-                      key={name}
-                      className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3 sm:flex-row sm:items-center"
-                    >
-                      <span className="min-w-0 flex-1 truncate font-mono text-sm text-text">
-                        {name}
-                      </span>
-                      {takenByOther ? (
-                        <Badge tone="warning">{t('importLesson.assets.takenByOther')}</Badge>
-                      ) : valid ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          icon={<ImageUp className="size-4" aria-hidden="true" />}
-                          loading={uploading.has(name)}
-                          onClick={() => {
-                            setPickFor(name);
-                            fileRef.current?.click();
-                          }}
-                        >
-                          {t('importLesson.assets.upload')}
-                          <span className="sr-only">{` “${name}”`}</span>
-                        </Button>
-                      ) : (
-                        <Badge tone="danger">{t('importLesson.assets.badName')}</Badge>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-sm text-muted">{t('importLesson.assets.optional')}</p>
-            </>
+            <MissingAssetsPanel
+              mode="immediate"
+              spaceId={spaceId}
+              itemId={null}
+              missing={missing}
+              takenAssetNames={takenAssetNames}
+            />
           )}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif,image/avif,application/pdf"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file && pickFor) void uploadFor(pickFor, file);
-              setPickFor(null);
-            }}
-          />
         </section>
       )}
     </div>

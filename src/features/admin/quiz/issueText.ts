@@ -32,6 +32,12 @@ const FIELD_KEYS: Record<IssueField, TranslationKey> = {
   source: 'quizAdmin.field.source',
   confidence: 'quizAdmin.field.confidence',
   note: 'quizAdmin.field.note',
+  label: 'importFormats.field.label',
+  page: 'importFormats.field.page',
+  pages: 'importFormats.field.pages',
+  answerPages: 'importFormats.field.answerPages',
+  examCode: 'importFormats.field.examCode',
+  count: 'importFormats.field.count',
 };
 
 /** "Lô 2 · Phần 1 · Câu 13 · Phương án C"; '' khi lỗi thuộc cả tài liệu. */
@@ -76,10 +82,19 @@ export function issueMessage(issue: FormatIssue): string {
       return t('quizAdmin.issue.E_JSON', { line: num(pos.line), column: num(pos.column) });
     }
     case 'E_FORMAT':
+      if (p.reason === 'answer_key') return t('importFormats.issue.E_FORMAT_ANSWER_KEY');
+      if (p.reason === 'quiz') return t('importFormats.issue.E_FORMAT_QUIZ');
+      if (p.reason === 'svaf') return t('importFormats.issue.E_FORMAT_SVAF');
       return t('quizAdmin.issue.E_FORMAT');
     case 'E_REQUIRED':
       return t('quizAdmin.issue.E_REQUIRED');
     case 'E_INVALID':
+      if (p.reason === 'mismatch') {
+        return t('importFormats.issue.E_EXAM_CODE_MISMATCH', {
+          examCode: str(p.examCode),
+          expected: str(p.expected),
+        });
+      }
       return t('quizAdmin.issue.E_INVALID');
     case 'E_OPTIONS_COUNT':
       return t('quizAdmin.issue.E_OPTIONS_COUNT', {
@@ -142,12 +157,79 @@ export function issueMessage(issue: FormatIssue): string {
         count: num(p.count),
         total: num(p.total),
       });
+    case 'W_ASSET_NAME':
+      return t('importFormats.issue.W_ASSET_NAME', { name: str(p.name) });
+    case 'W_LATEX_ESCAPE':
+      return t('importFormats.issue.W_LATEX_ESCAPE', {
+        count: num(p.count),
+        seq: str(p.seq),
+        line: num(p.line),
+      });
+    case 'W_MATH_DELIM':
+      return t('importFormats.issue.W_MATH_DELIM');
+    case 'W_AI_ARTIFACT':
+      return t('importFormats.issue.W_AI_ARTIFACT');
+    case 'W_NUMERIC_VARIANT':
+      return t('importFormats.issue.W_NUMERIC_VARIANT', {
+        answer: str(p.answer),
+        variant: str(p.variant),
+      });
+    case 'W_SHARED_EXPLANATION_ASSET':
+      return t('importFormats.issue.W_SHARED_EXPLANATION_ASSET', { name: str(p.name) });
+    case 'W_KEY_COUNT':
+      return t('importFormats.issue.W_KEY_COUNT', {
+        count: num(p.count),
+        expected: num(p.expected),
+      });
+    case 'W_KEY_LABEL_DUP':
+      return t('importFormats.issue.W_KEY_LABEL_DUP', {
+        label: str(p.label),
+        question: num(p.question),
+      });
+    case 'W_KEY_PAGE_RANGE':
+      return p.actual !== undefined
+        ? t('importFormats.issue.W_KEY_PAGES_MISMATCH', {
+            pages: num(p.pages),
+            actual: num(p.actual),
+          })
+        : t('importFormats.issue.W_KEY_PAGE_RANGE', { page: num(p.page), pages: num(p.pages) });
+    case 'W_KEY_ANSWER_PAGES':
+      return t('importFormats.issue.W_KEY_ANSWER_PAGES', { pages: str(p.pages) });
   }
 }
 
+/** Mã cảnh báo thêm ở batch E: nhãn nhóm nằm ở phần từ điển importFormats. */
+const FORMAT_WARNINGS: Partial<Record<WarningCode, TranslationKey>> = {
+  W_ASSET_NAME: 'importFormats.warn.W_ASSET_NAME',
+  W_LATEX_ESCAPE: 'importFormats.warn.W_LATEX_ESCAPE',
+  W_MATH_DELIM: 'importFormats.warn.W_MATH_DELIM',
+  W_AI_ARTIFACT: 'importFormats.warn.W_AI_ARTIFACT',
+  W_NUMERIC_VARIANT: 'importFormats.warn.W_NUMERIC_VARIANT',
+  W_SHARED_EXPLANATION_ASSET: 'importFormats.warn.W_SHARED_EXPLANATION_ASSET',
+  W_KEY_COUNT: 'importFormats.warn.W_KEY_COUNT',
+  W_KEY_LABEL_DUP: 'importFormats.warn.W_KEY_LABEL_DUP',
+  W_KEY_PAGE_RANGE: 'importFormats.warn.W_KEY_PAGE_RANGE',
+  W_KEY_ANSWER_PAGES: 'importFormats.warn.W_KEY_ANSWER_PAGES',
+};
+
+type QuizAdminWarning = Exclude<
+  WarningCode,
+  | 'W_ASSET_NAME'
+  | 'W_LATEX_ESCAPE'
+  | 'W_MATH_DELIM'
+  | 'W_AI_ARTIFACT'
+  | 'W_NUMERIC_VARIANT'
+  | 'W_SHARED_EXPLANATION_ASSET'
+  | 'W_KEY_COUNT'
+  | 'W_KEY_LABEL_DUP'
+  | 'W_KEY_PAGE_RANGE'
+  | 'W_KEY_ANSWER_PAGES'
+>;
+
 /** Tiêu đề nhóm cảnh báo. */
 export function warningGroupLabel(code: WarningCode): string {
-  return t(`quizAdmin.warn.${code}` as const);
+  const key = FORMAT_WARNINGS[code];
+  return key ? t(key) : t(`quizAdmin.warn.${code as QuizAdminWarning}` as const);
 }
 
 /** Gom cảnh báo theo mã, giữ thứ tự xuất hiện của mã. */

@@ -53,7 +53,7 @@ const options: readonly TemplateOption[] = [
     key: 'batchSize',
     kind: 'number',
     label: 'Số câu mỗi lô',
-    hint: 'Đề dài thì Claude chia nhiều lô; gõ "tiếp" để lấy lô sau.',
+    hint: 'Đề dài thì AI chia nhiều lô; gõ "tiếp" để lấy lô sau.',
     default: 5,
     min: 1,
     max: 30,
@@ -204,12 +204,12 @@ function vars(opts?: Record<string, unknown>): Record<string, OptionValue> {
 
 export const lessonSolveExam: PromptTemplate = {
   id: 'lesson-solve-exam',
-  version: 3,
+  version: 4,
   output: 'svlf',
   outputVersion: SVLF_VERSION,
   title: 'Giải đề tự luận thành bài học',
   description:
-    'Có đề thi tự luận (một hoặc nhiều đề) chưa có lời giải. Claude chép đề, giải từng câu từng bước kèm code / lưu đồ, ghi đáp án cuối và đánh dấu chỗ chưa chắc.',
+    'Có đề thi tự luận (một hoặc nhiều đề) chưa có lời giải. AI chép đề, giải từng câu từng bước kèm code / lưu đồ, ghi đáp án cuối và đánh dấu chỗ chưa chắc.',
   attachHint: 'Đính kèm PDF, Word hoặc ảnh chụp của đề.',
   options,
   body: BODY,

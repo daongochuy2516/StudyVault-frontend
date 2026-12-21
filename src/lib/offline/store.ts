@@ -1,14 +1,17 @@
 import { openDB, type IDBPDatabase } from 'idb';
 
 /*
-  Kho key → value cho bản lưu offline (P6-20, D-40). Hai bảng:
-  - `quizzes`: `${danh tính}:${itemId}` → cả quiz (get_quiz) + ngữ cảnh mục.
+  Kho key → value cho bản lưu offline (P6-20, D-40). Ba bảng:
+  - `quizzes`: `${danh tính}:${itemId}` → quiz (get_quiz_content đúng như server trả: practice hoặc
+    questions) + ngữ cảnh mục.
   - `access`: `${danh tính}:${slug không gian}` → kết quả space_access + bảng slug mục → item.
+  - `reveals` (v2, batch E): `${danh tính}:…` → đáp án / ref ảnh được mở sau khi nộp bài thi (FA:
+    revealStore.ts, LRU, xoá khi đăng xuất). Không bao giờ chứa đáp án chưa được mở.
   Danh tính = uid của phiên (tài khoản hoặc ẩn danh) hoặc 'guest' khi không có phiên nào.
   Thật: IndexedDB (idb). Test: memoryStore(). Không có IndexedDB (jsdom, trình duyệt chặn): noopStore().
 */
 
-export const OFFLINE_STORES = ['quizzes', 'access'] as const;
+export const OFFLINE_STORES = ['quizzes', 'access', 'reveals'] as const;
 export type OfflineStoreName = (typeof OFFLINE_STORES)[number];
 
 export interface OfflineStore {
@@ -22,13 +25,38 @@ export interface OfflineStore {
 }
 
 export const OFFLINE_DB_NAME = 'studyvault';
-const OFFLINE_DB_VERSION = 1;
+/**
+ * 2 (batch E, D-51): thêm `reveals`; nâng từ 1 xoá sạch `quizzes` (bản lưu get_quiz cũ có đáp án và
+ * lời giải của mọi câu, kể cả quiz sau này thành quiz kín).
+ */
+export const OFFLINE_DB_VERSION = 2;
+
+/** Phần của IDBDatabase / IDBTransaction mà upgradeOfflineDb cần (test dùng bản giả). */
+export interface UpgradeTarget {
+  objectStoreNames: { contains(name: string): boolean };
+  createObjectStore(name: string): unknown;
+}
+export interface UpgradeTx {
+  objectStore(name: string): { clear(): unknown };
+}
+
+/** Nâng cấp cấu trúc kho từ `oldVersion` (0 = DB mới) lên OFFLINE_DB_VERSION. */
+export function upgradeOfflineDb(db: UpgradeTarget, oldVersion: number, tx: UpgradeTx): void {
+  for (const store of OFFLINE_STORES) {
+    if (!db.objectStoreNames.contains(store)) db.createObjectStore(store);
+  }
+  if (oldVersion >= 1 && oldVersion < 2) void tx.objectStore('quizzes').clear();
+}
 
 /** Kho trong bộ nhớ: test, và để đổi cách lưu mà không đụng logic (structuredClone như IndexedDB). */
-export function memoryStore(): OfflineStore & { dump(): Record<OfflineStoreName, string[]> } {
+export function memoryStore(): OfflineStore & {
+  /** Key theo bảng. `reveals` chỉ có mặt khi không rỗng (so sánh gọn trong test). */
+  dump(): { quizzes: string[]; access: string[]; reveals?: string[] };
+} {
   const data: Record<OfflineStoreName, Map<string, unknown>> = {
     quizzes: new Map(),
     access: new Map(),
+    reveals: new Map(),
   };
   const byPrefix = (store: OfflineStoreName, prefix: string) =>
     [...data[store].keys()].filter((k) => k.startsWith(prefix)).sort();
@@ -46,7 +74,14 @@ export function memoryStore(): OfflineStore & { dump(): Record<OfflineStoreName,
     keys: async (store, prefix) => byPrefix(store, prefix),
     entries: async (store, prefix) =>
       byPrefix(store, prefix).map((k) => [k, structuredClone(data[store].get(k))]),
-    dump: () => ({ quizzes: byPrefix('quizzes', ''), access: byPrefix('access', '') }),
+    dump: () => {
+      const reveals = byPrefix('reveals', '');
+      return {
+        quizzes: byPrefix('quizzes', ''),
+        access: byPrefix('access', ''),
+        ...(reveals.length > 0 ? { reveals } : {}),
+      };
+    },
   };
 }
 
@@ -70,10 +105,8 @@ export function idbStore(name = OFFLINE_DB_NAME): OfflineStore {
   let dbPromise: Promise<IDBPDatabase> | null = null;
   const open = () => {
     dbPromise ??= openDB(name, OFFLINE_DB_VERSION, {
-      upgrade(db) {
-        for (const store of OFFLINE_STORES) {
-          if (!db.objectStoreNames.contains(store)) db.createObjectStore(store);
-        }
+      upgrade(db, oldVersion, _newVersion, tx) {
+        upgradeOfflineDb(db, oldVersion, tx as unknown as UpgradeTx);
       },
       // Tab khác mở bản DB mới hơn: đóng để nó nâng cấp được, lần sau mở lại.
       blocking(_current, _next, event) {

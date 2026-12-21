@@ -1,5 +1,14 @@
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Plus, Trash2, TriangleExclamationPoint, X } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { ApiError, errorMessage } from '../../../api/errors';
 import { useQuizMutations, type QuestionInput } from '../../../api/quizzes';
 import {
@@ -27,6 +36,14 @@ import {
   type QuizQuestion,
   type QuizSection,
 } from '../../quiz/types';
+import { applyTextEdit } from '../lesson/BodyEditor';
+import { insertImage } from '../lesson/editorTransforms';
+import {
+  InsertImageButton,
+  sharedExplanationAssets,
+  useEditorAssets,
+  type EditorAssetContext,
+} from './InsertImage';
 import { MarkdownField } from './MarkdownField';
 import {
   addOption,
@@ -98,6 +115,9 @@ export function QuestionEditor({
 }: QuestionEditorProps) {
   const notify = useNotify();
   const { saveQuestion, deleteQuestions } = useQuizMutations(itemId);
+  // Trang soạn quiz bọc EditorAssetsProvider: đề / phương án / lời giải có nút "Chèn ảnh". Wizard
+  // nhập (sửa câu chưa lưu) không bọc nên không có (ảnh của wizard chọn ở bước Kiểm tra).
+  const assetContext = useEditorAssets();
   const formId = useId();
   const titleId = useId();
   const [initial] = useState(() =>
@@ -109,6 +129,19 @@ export function QuestionEditor({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
 
+  // Quiz kín: lời giải gọi ảnh dùng chung (gõ tay / có từ trước) thì ảnh đó lộ trước khi nộp bài.
+  const sharedInExplanation = useMemo(
+    () =>
+      sharedExplanationAssets(assetContext, {
+        stem: draft.stem,
+        options:
+          draft.type === 'single' || draft.type === 'multiple'
+            ? draft.options.map((o) => o.md)
+            : [],
+        explanation: draft.explanation,
+      }),
+    [assetContext, draft.stem, draft.type, draft.options, draft.explanation],
+  );
   const errors = validateDraft(draft);
   const shown = submitted ? errors : {};
   const dirty = !sameDraft(initial, draft);
@@ -234,9 +267,11 @@ export function QuestionEditor({
         onChange={(stem) => update({ stem })}
         maxLength={L.stem}
         error={msg(shown.stem)}
+        assetContext={assetContext}
+        assetPart="stem"
       />
 
-      <AnswerEditor draft={draft} setDraft={setDraft} errors={shown} />
+      <AnswerEditor draft={draft} setDraft={setDraft} errors={shown} assetContext={assetContext} />
 
       {(draft.type === 'single' || draft.type === 'multiple') && (
         <Switch
@@ -254,7 +289,15 @@ export function QuestionEditor({
         maxLength={L.explanation}
         error={msg(shown.explanation)}
         rows={3}
+        assetContext={assetContext}
+        assetPart="explanation"
       />
+      {sharedInExplanation.length > 0 && (
+        <p className="-mt-2 flex items-start gap-2 text-sm text-warning" role="status">
+          <TriangleExclamationPoint className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {t('quizMedia.editor.sharedExplanation', { list: sharedInExplanation.join(', ') })}
+        </p>
+      )}
 
       <TagInput
         label={t('quizAdmin.editor.tags')}
@@ -410,12 +453,23 @@ function AnswerEditor({
   draft,
   setDraft,
   errors,
+  assetContext,
 }: {
   draft: QuestionDraft;
   setDraft: (fn: (d: QuestionDraft) => QuestionDraft) => void;
   errors: Record<string, DraftError>;
+  assetContext: EditorAssetContext | null;
 }) {
   const groupId = useId();
+  // Ô của từng phương án (theo key) để chèn ảnh đúng chỗ con trỏ; bản nháp mới nhất để chèn sau khi
+  // tải ảnh xong.
+  const optionRefs = useRef(new Map<number, HTMLTextAreaElement>());
+  // Ô đã từng được đặt con trỏ; chưa thì chèn ảnh ở cuối (vùng chọn mặc định là đầu ô).
+  const focusedOptions = useRef(new Set<number>());
+  const draftRef = useRef(draft);
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
   const answerError = msg(errors.answer);
   const optionsError = msg(errors.options);
 
@@ -530,7 +584,12 @@ function AnswerEditor({
         <div className="flex items-start gap-2">
           <div className="w-16 shrink-0">{marker}</div>
           <textarea
+            ref={(el) => {
+              if (el) optionRefs.current.set(o.key, el);
+              else optionRefs.current.delete(o.key);
+            }}
             value={o.md}
+            onFocus={() => focusedOptions.current.add(o.key)}
             rows={2}
             aria-label={t('quizAdmin.editor.optionLabel', { letter })}
             aria-invalid={err ? true : undefined}
@@ -552,6 +611,30 @@ function AnswerEditor({
             <span />
           )}
           <div className="flex items-center gap-0.5">
+            {assetContext && (
+              <InsertImageButton
+                variant="icon"
+                context={assetContext}
+                part="option"
+                fieldLabel={t('quizAdmin.editor.optionLabel', { letter })}
+                getSelection={() => {
+                  const ta = optionRefs.current.get(o.key);
+                  const end = o.md.length;
+                  return ta && focusedOptions.current.has(o.key)
+                    ? { start: ta.selectionStart, end: ta.selectionEnd }
+                    : { start: end, end };
+                }}
+                onInsert={(name, sel) => {
+                  const current = draftRef.current.options.find((x) => x.key === o.key)?.md ?? '';
+                  applyTextEdit(
+                    optionRefs.current.get(o.key) ?? null,
+                    current,
+                    insertImage(current, sel, name),
+                    (value) => setDraft((d) => setOptionText(d, o.key, value)),
+                  );
+                }}
+              />
+            )}
             <IconButton
               size="sm"
               label={t('quizAdmin.editor.optionUp', { letter })}

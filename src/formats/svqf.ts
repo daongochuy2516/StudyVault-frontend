@@ -290,8 +290,11 @@ function checkAnswer(q: ParsedQuestion): LocalIssue[] {
   return out;
 }
 
-/** Chạy một schema, đổi issue zod sang FormatIssue (mã + đường dẫn tuyệt đối trong lô). */
-function run<T>(
+/**
+ * Chạy một schema, đổi issue zod sang FormatIssue (mã + đường dẫn tuyệt đối trong lô). Thông điệp của
+ * schema là mã E_*; issue không gắn mã theo `fallbackError`. Dùng chung cho SVAF (svaf.ts).
+ */
+export function runSchema<T>(
   schema: z.ZodType<T>,
   value: unknown,
   base: PathSegment[],
@@ -322,7 +325,7 @@ function issueParams(iss: z.core.$ZodIssue): IssueParams | undefined {
 }
 
 /** Chuẩn hoá NFC mọi chuỗi (dữ liệu dán từ PDF hay ở dạng NFD). */
-function deepNfc(value: unknown): unknown {
+export function deepNfc(value: unknown): unknown {
   if (typeof value === 'string') return value.normalize('NFC');
   if (Array.isArray(value)) return value.map(deepNfc);
   if (value !== null && typeof value === 'object') {
@@ -378,18 +381,18 @@ interface ValidBatch {
 
 function validateBatch(raw: unknown, batch: number, errors: FormatIssue[]): ValidBatch | null {
   const before = errors.length;
-  const root = run(svqfRootSchema, raw, [], batch, errors);
+  const root = runSchema(svqfRootSchema, raw, [], batch, errors);
   const rawSections = (raw as { sections?: unknown } | null)?.sections;
   const sections: ValidBatch['sections'] = [];
   if (Array.isArray(rawSections)) {
     rawSections.forEach((rawSection: unknown, si) => {
       const base: PathSegment[] = ['sections', si];
-      const section = run(svqfSectionSchema, rawSection, base, batch, errors);
+      const section = runSchema(svqfSectionSchema, rawSection, base, batch, errors);
       const rawQuestions = (rawSection as { questions?: unknown } | null)?.questions;
       const questions: ParsedQuestion[] = [];
       if (Array.isArray(rawQuestions)) {
         rawQuestions.forEach((rq: unknown, qi) => {
-          const q = run(svqfQuestionSchema, rq, [...base, 'questions', qi], batch, errors);
+          const q = runSchema(svqfQuestionSchema, rq, [...base, 'questions', qi], batch, errors);
           if (q) questions.push(q);
         });
       }

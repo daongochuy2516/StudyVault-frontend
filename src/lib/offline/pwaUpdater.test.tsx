@@ -164,6 +164,7 @@ describe('PwaUpdater: nút "Quiz đã lưu" khi mất mạng (review W11)', () =
       title: 'Trắc nghiệm ôn tập',
       summary: null,
       isDraft: false,
+      mode: 'practice',
       quiz: {},
       quizUpdatedAt: '2026-12-01T00:00:00Z',
       spaceAccess: {

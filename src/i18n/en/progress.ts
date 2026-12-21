@@ -103,6 +103,8 @@ export const progress = {
   'progress.stats.takersEmpty': 'No one has taken this quiz yet',
   'progress.stats.takersAdminOnly':
     'Only admins can see the list of individual learners (learner privacy).',
+  'progress.stats.examFlags':
+    'Server-graded exams: {late|# submission|# submissions} past the time limit, {unverified|# attempt|# attempts} taken offline (time not verified). They are still graded and counted in these stats.',
   'progress.stats.col.question': 'Question',
   'progress.stats.col.section': 'Section',
   'progress.stats.col.stem': 'Question text',

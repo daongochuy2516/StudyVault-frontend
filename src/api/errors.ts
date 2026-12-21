@@ -103,6 +103,9 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
   // 018_duplicate + Edge Function `files` action `copy` (W4, D-44)
   asset_name_conflict: 'duplicate.error.assetConflictShort',
   invalid_pairs: 'error.invalidInput',
+  // 023_exam_grading (D-51)
+  expired: 'examGrading.error.expired',
+  not_submitted: 'examGrading.error.notSubmitted',
 };
 
 /** Mã kèm detail (`mã:detail`) có thông báo riêng, chính xác hơn thông báo chung của mã. */
@@ -121,6 +124,16 @@ const CODE_DETAIL_TO_KEY: Record<string, TranslationKey> = {
   'item_type_mismatch:annotation': 'error.annotationItemType',
   // 015_trash: slug đang bị một mục / không gian trong thùng rác giữ.
   'slug_taken:in_trash': 'trash.error.slugInTrash',
+  // 023_exam_grading / 025_fork_toggle: forbidden (42501) kèm lý do ở detail, để hàng chờ cũ
+  // (outbox PERMANENT_CODES) vẫn bỏ được lượt bị từ chối thay vì kẹt.
+  'forbidden:mode_not_allowed:practice': 'examGrading.error.practiceNotAllowed',
+  'forbidden:mode_not_allowed:exam': 'examGrading.error.examNotAllowed',
+  'forbidden:exam_server_only': 'examGrading.error.examServerOnly',
+  'forbidden:accounts_only': 'examGrading.error.accountsOnly',
+  'forbidden:secret_quiz': 'examGrading.error.secretQuiz',
+  'forbidden:duplicate_disabled': 'examGrading.error.duplicateDisabled',
+  'invalid_input:question_ids': 'examGrading.error.noQuestions',
+  'too_large:saves': 'examGrading.error.tooManySaves',
 };
 
 export function errorKey(error: unknown): TranslationKey {
@@ -139,7 +152,13 @@ export function errorMessage(error: unknown): string {
  * phản hồi. Đừng dọn dẹp theo kiểu "server đã từ chối" khi gặp lỗi này.
  */
 export function isAmbiguousError(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.code === 'network' || error.code === 'unknown';
+  return (
+    !(error instanceof ApiError) ||
+    error.code === 'network' ||
+    error.code === 'unknown' ||
+    // Phản hồi sai dạng (zod, src/api/exams.ts): server đã trả lời, có thể đã làm xong.
+    error.code === 'bad_response'
+  );
 }
 
 type PgLike = { code?: string; message?: string; details?: string | null; hint?: string | null };
@@ -153,7 +172,10 @@ export function fromPostgrest(error: PgLike, status?: number): ApiError {
   // Chuỗi không phải uuid (vd. /admin/spaces/not-a-uuid) thì coi như không có dòng đó.
   if (error.code === '22P02' && /type uuid/i.test(msg))
     return new ApiError('not_found', status, { cause: error });
-  if (error.code === '42501') return new ApiError('forbidden', status, { cause: error });
+  // forbidden giữ một mã (hàng chờ cũ nhận ra); lý do máy đọc được (023: mode_not_allowed:exam…)
+  // nằm ở detail.
+  if (error.code === '42501')
+    return new ApiError('forbidden', status, { cause: error, detail: error.details });
   if (error.code === 'PGRST301' || error.code === 'PGRST303')
     return new ApiError('unauthorized', status, { cause: error });
   if (error.code === '23505') {

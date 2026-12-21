@@ -69,7 +69,7 @@ function seedPrefs() {
   );
 }
 
-function renderPlayer(initial = '/') {
+function renderPlayer(initial = '/', opts: { serverExam?: boolean } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -86,6 +86,7 @@ function renderPlayer(initial = '/') {
             isDraft={false}
             backHref="/s/triet"
             account={{ userId: 'user-1' }}
+            serverExam={opts.serverExam}
           />
         ),
       },
@@ -186,5 +187,43 @@ describe('QuizPlayer với tài khoản', () => {
     expect(
       (JSON.parse(localStorage.getItem(sessionKey(ITEM)) ?? '{}') as { owner?: string }).owner,
     ).toBe('user-2');
+  });
+
+  it('thi thử chấm trên máy chủ: start_exam theo client_id, submit_exam, không bao giờ submit_attempt', async () => {
+    const server = fake.server!;
+    const user = userEvent.setup();
+    localStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({
+        version: 1,
+        wrong: {},
+        prefs: {
+          mode: 'exam',
+          count: null,
+          timeMin: null,
+          shuffleQuestions: false,
+          shuffleOptions: false,
+        },
+      }),
+    );
+    renderPlayer('/', { serverExam: true });
+    await user.click(await screen.findByRole('button', { name: /Bắt đầu/ }));
+    expect(await screen.findByText('Câu 1/2')).toBeInTheDocument();
+    const start = server.calls.find((c) => c.fn === 'start_exam')!;
+    const payload = start.args.p_payload as { client_id?: string; secret?: string };
+    expect(payload.client_id).toBe(savedSession().attemptId);
+    expect(payload.secret).toBeUndefined();
+
+    await user.click(screen.getByRole('radio', { name: /Phạm trù triết học/ }));
+    await user.click(screen.getAllByRole('button', { name: /Nộp bài/ })[0]!);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Nộp bài' }));
+    expect(await screen.findByText('Bạn trả lời đúng 1/2 câu.')).toBeInTheDocument();
+    expect(server.calls.filter((c) => c.fn === 'submit_exam')).toHaveLength(1);
+    expect(submitCalls(server)).toEqual([]);
+    expect(savedSession().exam?.status).toBe('graded');
+    // Bài thi đã chấm của tài khoản nằm trên server: báo đã lưu (FA review #3).
+    expect(screen.getByText('Đã lưu vào tài khoản')).toBeInTheDocument();
+    // Tài khoản: kết quả giữ lâu dài, không có dòng "khách chỉ giữ 12 giờ".
+    expect(screen.queryByTestId('exam-guest-retention')).not.toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@
 // chấm lại bằng engine grade(), idempotent theo client_id, câu ghi một lần mỗi lượt, câu trống
 // không đụng thống kê, "câu sai còn lại" = wrong > 0 và last_ok = false.
 import { grade, orderedQuestions, scorePercent, type Choice } from '../engine';
+import { createFakeExamServer, type FakeExamServer } from '../exam/testing';
 import type { QuizData } from '../types';
 
 interface StoredAnswer {
@@ -45,6 +46,8 @@ export interface FakeProgressServer {
   due: string[];
   /** Ghi đè một phần kết quả my_review_status (mặc định next_due_at null). */
   review: { due?: number; scheduled?: number; next_due_at: string | null };
+  /** Phần thi chấm trên máy chủ (start_exam / submit_exam…). */
+  exam: FakeExamServer;
 }
 
 export function createFakeProgressServer(quiz: QuizData): FakeProgressServer {
@@ -61,6 +64,7 @@ export function createFakeProgressServer(quiz: QuizData): FakeProgressServer {
     calls: [],
     due: [],
     review: { next_due_at: null },
+    exam: createFakeExamServer(() => quiz),
     client: {
       rpc: (fn, args) => {
         const ms = server.latency?.(fn, args) ?? 0;
@@ -177,6 +181,8 @@ export function createFakeProgressServer(quiz: QuizData): FakeProgressServer {
   function handle(fn: string, args: Record<string, unknown>): RpcResult {
     server.calls.push({ fn, args });
     if (server.offline) return { data: null, error: { message: 'TypeError: Failed to fetch' } };
+    const exam = server.exam.handle(fn, args);
+    if (exam) return exam;
     switch (fn) {
       case 'submit_attempt':
         if (server.rejectSubmit) return { data: null, error: server.rejectSubmit };

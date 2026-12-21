@@ -1,11 +1,15 @@
 // Phiên làm bài: hàm thuần, bất biến (mỗi thao tác trả phiên mới). Tham chiếu câu bằng
 // question.id, không dùng chỉ số mảng, để sửa quiz không làm hỏng phiên đã lưu (05 §6).
 
-import type { QuizData, QuizMode, QuizOption, QuizQuestion } from '../types';
+import type { QuestionBase, QuizMode, QuizOption, QuizShape } from '../types';
+import { isKeyed } from '../types';
 import { type Choice, grade, isBlank } from './grade';
 import { mulberry32, shuffle, toSeed } from './rng';
 
 export const SESSION_VERSION = 1;
+
+/** Đáp án có thể vắng (câu phiếu thi chưa mở). */
+type QuizAnswerLike = string | string[] | null;
 
 /**
  * Khoảng câu theo số `number`, gồm cả hai đầu. Số đánh lại từ 1 trong mỗi phần, nên màn
@@ -62,12 +66,64 @@ export interface Session {
   finishedAt: number | null;
   /** Nộp tự động vì hết giờ. */
   timedOut: boolean;
+  /**
+   * Bài thi chấm trên máy chủ (D-51, trang người học). Không có = chấm trên máy (luyện tập, bản xem
+   * trước của trình nhập).
+   */
+  exam?: ExamState;
+}
+
+/**
+ * Kết quả chấm trên máy chủ lưu kèm phiên (localStorage): điểm, và đúng / sai từng câu khi công tắc
+ * bật. Không bao giờ có đáp án hay lời giải (chúng nằm trong IndexedDB, revealStore.ts).
+ */
+export interface ExamGrade {
+  sessionId: string;
+  submittedAt: string;
+  correct: number;
+  wrong: number;
+  blank: number;
+  total: number;
+  scorePct: number;
+  durationS: number | null;
+  late: boolean;
+  timeUnverified: boolean;
+  /** Công tắc showExplanationInExam lúc chấm / lúc xem lại gần nhất. */
+  reveal: boolean;
+  /** Chỉ khi reveal: id câu → đúng (true) / sai (false) / bỏ trống (null). */
+  ok?: Record<string, boolean | null>;
+  /** Chỉ khi reveal. */
+  perSection?: {
+    sectionId: string;
+    correct: number;
+    wrong: number;
+    blank: number;
+    total: number;
+  }[];
+}
+
+/**
+ * Trạng thái bài thi chấm trên máy chủ:
+ * - `open`: đang làm; `sessionId` có khi start_exam đã xong (bắt đầu offline thì tạo muộn lúc nộp).
+ * - `pending`: đã nộp trên máy, chờ chấm (mất mạng, bị giới hạn…); mở lại trang thì chấm tiếp.
+ * - `graded`: đã chấm, `grade` có điểm.
+ * - `failed`: server từ chối hẳn (`failure` = mã / detail), không gửi lại.
+ */
+export interface ExamState {
+  status: 'open' | 'pending' | 'graded' | 'failed';
+  sessionId?: string;
+  /** Khách: bí mật 64 hex của phiên (server chỉ giữ sha256). Không bao giờ chứa đáp án. */
+  secret?: string;
+  /** Số câu đầu đã lưu nháp lên `sessionId` (gửi lại không gửi lại các lô đó). */
+  sent?: number;
+  failure?: string;
+  grade?: ExamGrade;
 }
 
 // ---- Chọn câu ----------------------------------------------------------------------
 
 /** Câu theo thứ tự gốc: phần (sort_order) rồi sort_order trong phần. Sắp ổn định. */
-export function orderedQuestions(quiz: QuizData): QuizQuestion[] {
+export function orderedQuestions<Q extends QuestionBase>(quiz: QuizShape<Q>): Q[] {
   const sectionRank = new Map(quiz.sections.map((s) => [s.id, s.sort_order]));
   return quiz.questions
     .map((q, i) => ({ q, i }))
@@ -91,7 +147,7 @@ export function normalizeRange(range: QuestionRange | null): QuestionRange | nul
 }
 
 /** Tập câu sau khi lọc phần, khoảng, onlyQuestionIds (chưa trộn, chưa cắt số câu). */
-export function selectPool(quiz: QuizData, config: SessionConfig): QuizQuestion[] {
+export function selectPool<Q extends QuestionBase>(quiz: QuizShape<Q>, config: SessionConfig): Q[] {
   const sections = config.sectionIds.length > 0 ? new Set(config.sectionIds) : null;
   const only = config.onlyQuestionIds ? new Set(config.onlyQuestionIds) : null;
   const range = normalizeRange(config.range);
@@ -118,12 +174,12 @@ function effectiveCount(poolSize: number, count: number | null): number {
 }
 
 /** Số câu sẽ có trong phiên (hiện ở màn Thiết lập). */
-export function plannedCount(quiz: QuizData, config: SessionConfig): number {
+export function plannedCount(quiz: QuizShape<QuestionBase>, config: SessionConfig): number {
   return effectiveCount(selectPool(quiz, config).length, config.count);
 }
 
 /** Câu được trộn phương án: chỉ single / multiple, không khoá thứ tự. */
-export function canShuffleOptions(question: QuizQuestion): boolean {
+export function canShuffleOptions(question: QuestionBase): boolean {
   return !question.lock_options && (question.type === 'single' || question.type === 'multiple');
 }
 
@@ -132,7 +188,7 @@ export function canShuffleOptions(question: QuizQuestion): boolean {
  * Thứ tự: lọc → trộn câu (nếu bật) → cắt số câu → trộn phương án từng câu.
  */
 export function buildSession(
-  quiz: QuizData,
+  quiz: QuizShape<QuestionBase>,
   config: SessionConfig,
   seed: number,
   now: number = Date.now(),
@@ -216,7 +272,7 @@ export function check(s: Session, qid: string): Session {
  * - multiple: bật / tắt phương án đó (luyện tập cần check() sau)
  * - short_text: không áp dụng (dùng answer())
  */
-export function select(s: Session, question: QuizQuestion, optionId: string): Session {
+export function select(s: Session, question: QuestionBase, optionId: string): Session {
   const qid = question.id;
   if (!question.options.some((o) => o.id === optionId)) return s;
   switch (question.type) {
@@ -320,7 +376,7 @@ export function optionLetter(index: number): string {
 }
 
 /** Phương án theo thứ tự hiển thị của phiên (phương án lạ / thiếu được bỏ / thêm cuối). */
-export function displayOptions(s: Session, question: QuizQuestion): QuizOption[] {
+export function displayOptions(s: Session, question: QuestionBase): QuizOption[] {
   const byId = new Map(question.options.map((o) => [o.id, o]));
   const order = s.optionOrder[question.id] ?? [];
   const out: QuizOption[] = [];
@@ -345,8 +401,14 @@ export interface LiveStats {
   flagged: number;
 }
 
-/** Thống kê trực tiếp khi làm (L13). Đúng / sai chỉ tính câu đã chấm. */
-export function liveStats(s: Session, quiz: QuizData): LiveStats {
+/**
+ * Thống kê trực tiếp khi làm (L13). Đúng / sai chỉ tính câu đã chấm (luyện tập; câu phiếu thi
+ * không có đáp án thì không chấm).
+ */
+export function liveStats(
+  s: Session,
+  quiz: QuizShape<QuestionBase & { answer: QuizAnswerLike }>,
+): LiveStats {
   const byId = new Map(quiz.questions.map((q) => [q.id, q]));
   let answered = 0;
   let correct = 0;
@@ -355,7 +417,7 @@ export function liveStats(s: Session, quiz: QuizData): LiveStats {
     const choice = s.answers[qid];
     if (!isBlank(choice)) answered++;
     const q = byId.get(qid);
-    if (!q || !s.checked[qid]) continue;
+    if (!q || !s.checked[qid] || !isKeyed(q)) continue;
     const r = grade(q, choice);
     if (r === 'correct') correct++;
     else if (r === 'wrong') wrong++;

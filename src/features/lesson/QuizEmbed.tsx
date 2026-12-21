@@ -1,9 +1,34 @@
-import { CircleCheck, CircleHelp, CircleX, RotateCcw, TriangleAlert } from 'lucide-react';
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { useEmbeddedQuestions } from '../../api/embeds';
+import {
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  LoaderCircle,
+  RotateCcw,
+  TriangleAlert,
+  WifiOff,
+} from 'lucide-react';
+import {
+  Fragment,
+  useCallback,
+  useId,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import { useAssetUrls } from '../../api/assets';
+import {
+  useCheckEmbeddedAnswer,
+  useEmbeddedQuestions,
+  type EmbedAsset,
+  type EmbedQuestion,
+  type EmbeddedQuestion,
+} from '../../api/embeds';
 import { errorMessage } from '../../api/errors';
 import { useLesson } from '../../api/lessons';
+import { isBrowserOffline, isNetworkError } from '../../api/offline';
 import { useSpaceRights } from '../../api/spaces';
+import { MarkdownAssetsProvider, useMarkdownAssets } from '../../components/markdown/assets';
 import { Button, TextField, cx } from '../../components/ui';
 import {
   decodeBase64Url,
@@ -18,7 +43,7 @@ import { svlfIssueMessage } from '../admin/lesson/svlfIssueText';
 import { grade, isBlank, type Choice } from '../quiz/engine';
 import { OptionList } from '../quiz/OptionList';
 import { QuizText } from '../quiz/QuizText';
-import type { QuizQuestion } from '../quiz/types';
+import type { PlayerQuestion, QuizAnswer, QuizQuestion } from '../quiz/types';
 import { useLessonItem } from './annotations/lessonItemContext';
 
 /*
@@ -26,12 +51,13 @@ import { useLessonItem } from './annotations/lessonItemContext';
   <sv-quiz> rồi gọi component này (tải lười) với thuộc tính đã qua sanitize:
     - item + refs: câu của một quiz cùng không gian, tải bằng get_embedded_questions; cần biết bài
       đang đọc (LessonItemContext do trình đọc đặt). Xem trước (trình soạn, wizard) không có bài đang
-      đọc → khung giữ chỗ.
+      đọc → khung giữ chỗ. Chấm trên máy chủ bằng check_embedded_answers (023, D-51): đáp án và lời
+      giải chỉ về sau khi trả lời; mất mạng thì báo cần mạng + Thử lại. Không ghi lượt làm.
     - inline: base64url của JSON một câu SVQF, giải mã + kiểm bằng zod (cùng hàm với trình soạn).
+      Chấm ngay trên máy (engine/grade.ts): nội dung câu nằm sẵn trong bài.
     - error: khối hỏng.
-  Chấm ngay trên máy bằng engine/grade.ts (như luyện tập). Đáp án và giải thích có sẵn trong dữ
-  liệu (như get_quiz, D-07), chỉ ẩn trên giao diện tới khi trả lời. Không ghi lượt làm.
-  Khối hỏng / câu không tìm thấy: người soạn thấy khung báo lỗi, người học không thấy gì.
+  Khối hỏng / câu không tìm thấy: người soạn thấy khung báo lỗi, người học không thấy gì. Câu của quiz
+  chỉ cho thi: người học nhận `missing` (không thấy gì), người soạn thấy câu kèm khung nhắc.
 */
 
 export interface QuizEmbedProps {
@@ -72,7 +98,7 @@ function useCanEditLesson(): boolean {
   return rights.data?.canEdit === true;
 }
 
-function EmbedProblem({ message }: { message: string }) {
+function EmbedProblem({ message, title }: { message: string; title?: string }) {
   const canEdit = useCanEditLesson();
   if (!canEdit) return null;
   return (
@@ -83,7 +109,7 @@ function EmbedProblem({ message }: { message: string }) {
     >
       <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
       <div className="min-w-0 space-y-1">
-        <p className="font-semibold text-text">{t('embeds.problem.title')}</p>
+        <p className="font-semibold text-text">{title ?? t('embeds.problem.title')}</p>
         <p className="text-text">{message}</p>
         <p className="text-muted">{t('embeds.problem.hint')}</p>
       </div>
@@ -91,7 +117,7 @@ function EmbedProblem({ message }: { message: string }) {
   );
 }
 
-// ---- Câu inline ----------------------------------------------------------------------------------
+// ---- Câu inline: chấm trên máy -------------------------------------------------------------------
 
 function InlineEmbed({ data }: { data: string }) {
   const parsed = useMemo(() => {
@@ -115,7 +141,41 @@ function InlineEmbed({ data }: { data: string }) {
   return <EmbeddedQuestionCard question={parsed.question} />;
 }
 
-// ---- Câu tham chiếu quiz -------------------------------------------------------------------------
+/** Câu có sẵn đáp án (inline): chấm bằng engine/grade.ts ngay khi trả lời. */
+export function EmbeddedQuestionCard({
+  question,
+  label,
+}: {
+  question: QuizQuestion;
+  label?: string;
+}) {
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [checked, setChecked] = useState(false);
+  const state: CheckState = checked
+    ? {
+        phase: 'graded',
+        ok: grade(question, choice) === 'correct',
+        answer: question.answer,
+        explanation: question.explanation_md,
+      }
+    : { phase: 'answering' };
+  return (
+    <QuestionCardView
+      question={question}
+      label={label}
+      choice={choice}
+      onChoice={setChoice}
+      state={state}
+      onCheck={() => setChecked(true)}
+      onReset={() => {
+        setChoice(null);
+        setChecked(false);
+      }}
+    />
+  );
+}
+
+// ---- Câu tham chiếu quiz: chấm trên máy chủ ------------------------------------------------------
 
 function RefEmbed({ item, refs }: { item: string; refs: string }) {
   const lesson = useLessonItem();
@@ -141,6 +201,10 @@ function RefEmbed({ item, refs }: { item: string; refs: string }) {
     );
   }
   return <RefEmbedLoaded lessonItemId={lesson.itemId} item={item} refs={parsed.refs} />;
+}
+
+function refParams(row: EmbeddedQuestion) {
+  return { item: row.ref.item, ref: `${row.ref.section}/${row.ref.number}` };
 }
 
 function RefEmbedLoaded({
@@ -190,24 +254,148 @@ function RefEmbedLoaded({
         row.missing ? (
           <EmbedProblem
             key={`${row.ref.section}/${row.ref.number}`}
-            message={t('embeds.problem.missing', {
-              item: row.ref.item,
-              ref: `${row.ref.section}/${row.ref.number}`,
-            })}
+            message={t('embeds.problem.missing', refParams(row))}
           />
         ) : (
-          <EmbeddedQuestionCard
-            key={row.question.id}
-            question={row.question}
-            label={t('embeds.labelRef', { n: row.question.number, section: row.sectionTitle })}
-          />
+          <Fragment key={row.question.id}>
+            {/* Chỉ người sửa được nhận câu của quiz kín; người học nhận `missing` (đã lọc ở trên). */}
+            {canEdit && row.learnerHidden && (
+              <EmbedProblem
+                title={t('embeds.learnerHidden.title')}
+                message={t('embeds.learnerHidden', refParams(row))}
+              />
+            )}
+            <ServerCheckedQuestion
+              lessonItemId={lessonItemId}
+              question={row.question}
+              checkable={row.checkable}
+              assets={row.assets}
+              label={t('embeds.labelRef', { n: row.question.number, section: row.sectionTitle })}
+            />
+          </Fragment>
         ),
       )}
     </div>
   );
 }
 
-// ---- Một câu hỏi -------------------------------------------------------------------------------
+const NO_ASSETS: EmbedAsset[] = [];
+
+/**
+ * Ảnh `asset:` của câu nhúng: URL ký từ ảnh đề + phương án mà get_embedded_questions trả, cộng ảnh
+ * check_embedded_answers trả (thêm ảnh lời giải của câu chấm được), tên nào không có thì hỏi provider
+ * của bài (ảnh của chính bài học / ảnh dùng chung).
+ */
+function EmbedAssets({ assets, children }: { assets: EmbedAsset[]; children: ReactNode }) {
+  const parent = useMarkdownAssets();
+  const own = useAssetUrls(assets.length > 0 ? assets : undefined);
+  const ownResolve = own.resolve;
+  const parentResolve = parent.resolve;
+  const resolve = useCallback(
+    (name: string) => ownResolve(name) ?? parentResolve?.(name),
+    [ownResolve, parentResolve],
+  );
+  return (
+    <MarkdownAssetsProvider resolve={resolve} pending={own.pending || parent.pending === true}>
+      {children}
+    </MarkdownAssetsProvider>
+  );
+}
+
+/** Gộp hai danh sách ảnh theo tên (tên trùng: giữ cái đầu). */
+function mergeAssets(a: EmbedAsset[], b: EmbedAsset[]): EmbedAsset[] {
+  if (b.length === 0) return a;
+  if (a.length === 0) return b;
+  const known = new Set(a.map((x) => x.name));
+  const added = b.filter((x) => !known.has(x.name));
+  return added.length === 0 ? a : [...a, ...added];
+}
+
+function ServerCheckedQuestion({
+  lessonItemId,
+  question,
+  checkable,
+  assets: questionAssets,
+  label,
+}: {
+  lessonItemId: string;
+  question: EmbedQuestion;
+  /** false: server báo trước là không chấm được (khỏi để người học trả lời rồi mới báo). */
+  checkable: boolean;
+  /** Ảnh đề + phương án (get_embedded_questions). */
+  assets: EmbedAsset[];
+  label?: string;
+}) {
+  const mutation = useCheckEmbeddedAnswer(lessonItemId);
+  const [choice, setChoice] = useState<Choice | null>(null);
+  // Ảnh từ các lần chấm (thêm ảnh lời giải), giữ qua các lần "Làm lại".
+  const [checkedAssets, setCheckedAssets] = useState<EmbedAsset[]>(NO_ASSETS);
+  const assets = useMemo(
+    () => mergeAssets(questionAssets, checkedAssets),
+    [questionAssets, checkedAssets],
+  );
+
+  const send = (c: Choice) => {
+    mutation.mutate(
+      { q: question.id, c },
+      {
+        onSuccess: (data) => {
+          if (data.assets.length > 0) setCheckedAssets((prev) => mergeAssets(prev, data.assets));
+        },
+      },
+    );
+  };
+
+  let state: CheckState;
+  if (!checkable) state = { phase: 'uncheckable', upfront: true };
+  else if (mutation.isPending) state = { phase: 'checking' };
+  else if (mutation.isError) {
+    const offline = isNetworkError(mutation.error) || isBrowserOffline();
+    state = {
+      phase: 'failed',
+      offline,
+      message: offline
+        ? t('embeds.check.offline')
+        : t('embeds.check.failed', { message: errorMessage(mutation.error) }),
+    };
+  } else if (mutation.isSuccess) {
+    const row = mutation.data.row;
+    state = row.checkable
+      ? { phase: 'graded', ok: row.ok, answer: row.answer, explanation: row.explanation_md }
+      : { phase: 'uncheckable', upfront: false };
+  } else state = { phase: 'answering' };
+
+  return (
+    <EmbedAssets assets={assets}>
+      <QuestionCardView
+        question={question}
+        label={label}
+        choice={choice}
+        onChoice={setChoice}
+        state={state}
+        onCheck={send}
+        onRetry={() => {
+          const last = mutation.variables;
+          if (last && last.c !== null && !isBlank(last.c)) send(last.c);
+        }}
+        onReset={() => {
+          mutation.reset();
+          setChoice(null);
+        }}
+      />
+    </EmbedAssets>
+  );
+}
+
+// ---- Khung một câu hỏi (dùng chung) -------------------------------------------------------------
+
+type CheckState =
+  | { phase: 'answering' }
+  | { phase: 'checking' }
+  | { phase: 'graded'; ok: boolean; answer: QuizAnswer; explanation: string | null }
+  /** upfront: biết trước khi trả lời (get_embedded_questions), không có gì để "Làm lại". */
+  | { phase: 'uncheckable'; upfront: boolean }
+  | { phase: 'failed'; offline: boolean; message: string };
 
 /** Id phương án đang chọn (cho OptionList). */
 function pickedIds(choice: Choice | null): string[] {
@@ -215,45 +403,63 @@ function pickedIds(choice: Choice | null): string[] {
   return typeof choice === 'string' ? [choice] : choice;
 }
 
-export function EmbeddedQuestionCard({
+function QuestionCardView({
   question,
   label,
+  choice,
+  onChoice,
+  state,
+  onCheck,
+  onRetry,
+  onReset,
 }: {
-  question: QuizQuestion;
+  question: EmbedQuestion;
   label?: string;
+  choice: Choice | null;
+  onChoice: (choice: Choice | null) => void;
+  state: CheckState;
+  onCheck: (choice: Choice) => void;
+  onRetry?: () => void;
+  onReset: () => void;
 }) {
   const stemId = useId();
-  const [choice, setChoice] = useState<Choice | null>(null);
-  const [checked, setChecked] = useState(false);
-  const result = checked ? grade(question, choice) : null;
-  const correct = result === 'correct';
+  const locked = state.phase !== 'answering';
+  const graded = state.phase === 'graded' ? state : null;
 
   const pick = (id: string) => {
-    if (checked) return;
+    if (locked) return;
     if (question.type === 'multiple') {
       const current = pickedIds(choice);
       const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
-      setChoice(next.length > 0 ? next : null);
+      onChoice(next.length > 0 ? next : null);
       return;
     }
     // Một đáp án: chấm ngay khi chọn (như luyện tập).
-    setChoice(id);
-    setChecked(true);
+    onChoice(id);
+    onCheck(id);
   };
 
   const check = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!checked && !isBlank(choice)) setChecked(true);
+    if (!locked && choice !== null && !isBlank(choice)) onCheck(choice);
   };
 
-  const reset = () => {
-    setChoice(null);
-    setChecked(false);
-  };
+  let live = '';
+  if (graded) live = graded.ok ? t('embeds.correct') : t('embeds.wrong');
+  else if (state.phase === 'checking') live = t('embeds.checking');
+  else if (state.phase === 'failed') live = state.message;
+  else if (state.phase === 'uncheckable') {
+    live = state.upfront ? t('embeds.uncheckableUpfront') : t('embeds.uncheckable');
+  }
 
-  const feedback = result === null ? '' : correct ? t('embeds.correct') : t('embeds.wrong');
   const accepted =
-    question.type === 'short_text' && Array.isArray(question.answer) ? question.answer : [];
+    question.type === 'short_text' && graded && Array.isArray(graded.answer) ? graded.answer : [];
+  // OptionList tô đúng / sai theo `answer`: chỉ đưa đáp án sau khi chấm, kể cả khi payload còn đáp
+  // án (bước 1) để không lộ gì trước khi trả lời.
+  const shown: Pick<PlayerQuestion, 'type' | 'answer'> = {
+    type: question.type,
+    answer: graded ? graded.answer : null,
+  };
 
   let control: ReactNode;
   if (question.type === 'short_text') {
@@ -262,8 +468,8 @@ export function EmbeddedQuestionCard({
         <TextField
           label={t('embeds.shortTextLabel')}
           value={typeof choice === 'string' ? choice : ''}
-          onChange={(e) => setChoice(e.target.value === '' ? null : e.target.value)}
-          disabled={checked}
+          onChange={(e) => onChoice(e.target.value === '' ? null : e.target.value)}
+          disabled={locked}
           autoComplete="off"
           spellCheck={false}
           maxLength={500}
@@ -271,7 +477,7 @@ export function EmbeddedQuestionCard({
           // Markdown bài học đặt [&_input]:mr-2 cho ô tick của danh sách công việc.
           className="mr-0!"
         />
-        {!checked && (
+        {!locked && (
           <Button type="submit" disabled={isBlank(choice)}>
             {t('embeds.check')}
           </Button>
@@ -282,16 +488,16 @@ export function EmbeddedQuestionCard({
     control = (
       <>
         <OptionList
-          question={question}
+          question={shown}
           options={question.options}
           selected={pickedIds(choice)}
-          reveal={checked}
+          reveal={graded !== null}
           interactive
-          locked={checked}
+          locked={locked}
           onSelect={pick}
           labelledBy={stemId}
         />
-        {question.type === 'multiple' && !checked && (
+        {question.type === 'multiple' && !locked && (
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => check()} disabled={isBlank(choice)}>
               {t('embeds.check')}
@@ -303,9 +509,21 @@ export function EmbeddedQuestionCard({
     );
   }
 
+  const resetButton = (
+    <Button
+      variant="secondary"
+      className="w-fit"
+      onClick={onReset}
+      icon={<RotateCcw className="size-4" aria-hidden="true" />}
+    >
+      {t('embeds.retry')}
+    </Button>
+  );
+
   return (
     <section
       aria-labelledby={stemId}
+      aria-busy={state.phase === 'checking' || undefined}
       data-quiz-embed="question"
       className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:p-5 print:break-inside-avoid"
     >
@@ -319,51 +537,87 @@ export function EmbeddedQuestionCard({
       </div>
       {control}
 
-      {checked && result !== null && (
+      {state.phase === 'checking' && (
+        <p
+          aria-hidden="true"
+          data-quiz-embed="checking"
+          className="flex items-center gap-2 text-sm text-muted"
+        >
+          <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+          {t('embeds.checking')}
+        </p>
+      )}
+
+      {state.phase === 'failed' && (
+        <div
+          data-quiz-embed={state.offline ? 'check-offline' : 'check-error'}
+          className="flex flex-col gap-3 rounded-xl border border-border bg-surface-2 p-4"
+        >
+          <p aria-hidden="true" className="flex items-start gap-2 text-sm text-text">
+            {state.offline ? (
+              <WifiOff className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
+            ) : (
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
+            )}
+            <span className="min-w-0">{state.message}</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {onRetry && <Button onClick={onRetry}>{t('embeds.reload')}</Button>}
+            {resetButton}
+          </div>
+        </div>
+      )}
+
+      {state.phase === 'uncheckable' && (
+        <div
+          data-quiz-embed="uncheckable"
+          className="flex flex-col gap-3 rounded-xl border border-border bg-surface-2 p-4"
+        >
+          <p aria-hidden="true" className="text-sm text-text">
+            {live}
+          </p>
+          {!state.upfront && resetButton}
+        </div>
+      )}
+
+      {graded && (
         <div
           className={cx(
             'flex flex-col gap-3 rounded-xl border p-4',
-            correct ? 'border-success/40 bg-success/10' : 'border-danger/40 bg-danger/10',
+            graded.ok ? 'border-success/40 bg-success/10' : 'border-danger/40 bg-danger/10',
           )}
         >
           <p
             aria-hidden="true"
             className={cx(
               'flex items-center gap-2 font-semibold',
-              correct ? 'text-success' : 'text-danger',
+              graded.ok ? 'text-success' : 'text-danger',
             )}
           >
-            {correct ? (
+            {graded.ok ? (
               <CircleCheck className="size-5 shrink-0" aria-hidden="true" />
             ) : (
               <CircleX className="size-5 shrink-0" aria-hidden="true" />
             )}
-            {feedback}
+            {live}
           </p>
           {accepted.length > 0 && (
             <p className="text-sm break-words text-text">
               {t('embeds.acceptedAnswers', { answers: accepted.join(' · ') })}
             </p>
           )}
-          {question.explanation_md && (
+          {graded.explanation && (
             <div className="flex flex-col gap-1">
               <p className="text-sm font-semibold text-text">{t('embeds.explanation')}</p>
-              <QuizText md={question.explanation_md} />
+              <QuizText md={graded.explanation} />
             </div>
           )}
-          <Button
-            variant="secondary"
-            className="w-fit"
-            onClick={reset}
-            icon={<RotateCcw className="size-4" aria-hidden="true" />}
-          >
-            {t('embeds.retry')}
-          </Button>
+          {resetButton}
         </div>
       )}
       {/* Vùng thông báo luôn có sẵn trong DOM: vùng aria-live chèn sau thường không được đọc. */}
       <p className="sr-only" aria-live="polite">
-        {feedback}
+        {live}
       </p>
     </section>
   );

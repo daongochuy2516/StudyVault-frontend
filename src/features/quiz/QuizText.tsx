@@ -13,7 +13,11 @@ export interface QuizTextProps {
   className?: string;
 }
 
-/** Nội dung do người soạn viết (đề, phương án, giải thích). Markdown luôn đi qua MarkdownView. */
+/**
+ * Nội dung do người soạn viết (đề, phương án, giải thích). Markdown luôn đi qua MarkdownView, bản gọn
+ * có vẽ Mermaid (batch E). Ảnh `asset:` lấy URL từ MarkdownAssetsProvider của trang (trình làm quiz,
+ * trình soạn); không có provider thì ảnh bị bỏ.
+ */
 export function QuizText({ md, query, variant = 'body', className }: QuizTextProps) {
   const base = variant === 'stem' ? 'text-base sm:text-lg' : 'text-sm sm:text-base';
   const q = query?.trim();
@@ -39,7 +43,7 @@ export function QuizText({ md, query, variant = 'body', className }: QuizTextPro
     return <div className={cx(base, 'break-words text-text', className)}>{md}</div>;
   }
   return (
-    <MarkdownView compact className={cx(base, className)}>
+    <MarkdownView compact diagrams className={cx(base, className)}>
       {md}
     </MarkdownView>
   );

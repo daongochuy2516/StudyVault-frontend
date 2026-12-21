@@ -28,6 +28,7 @@ function store(): ProgressStore {
     reload: vi.fn<() => void>(),
     recordGraded: vi.fn<ProgressStore['recordGraded']>(),
     recordFinished: vi.fn<ProgressStore['recordFinished']>(),
+    recordExamGraded: vi.fn<ProgressStore['recordExamGraded']>(),
     setFlag: vi.fn<ProgressStore['setFlag']>(),
     resetWrong: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   };

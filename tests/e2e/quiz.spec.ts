@@ -1,9 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fakeGuestNetwork } from './support/guestNet';
 
 // P2-63: quiz mẫu trong supabase/seed.sql (/s/triet-hoc/trac-nghiem, 5 câu, 2 phần).
 test.skip(!process.env.E2E_SUPABASE, 'Cần Supabase local có seed (E2E_SUPABASE=1)');
 
 const QUIZ = '/s/triet-hoc/trac-nghiem';
+
+// Thi thử của khách tính vào trần 10 phiên / mạng / 24 giờ: mỗi test một mạng giả riêng.
+test.beforeEach(async ({ page }) => {
+  await fakeGuestNetwork(page);
+});
 
 /** Đề (một đoạn đủ phân biệt) → các phương án đúng. Thứ tự câu / phương án có thể bị trộn. */
 const ANSWERS: { stem: string; correct: string[]; wrong: string }[] = [
@@ -156,8 +162,12 @@ test('thi thử: kho đáp án khoá khi đang thi; xem lại không có giải 
   await expect(page.getByRole('heading', { name: 'Giải thích' })).toHaveCount(0);
   await expect(page.getByText('Đó là quan điểm')).toHaveCount(0);
 
-  // Đã nộp: kho đáp án mở lại, vẫn có giải thích.
+  // Đã nộp: kho đáp án mở lại. Quiz "cả hai" theo công tắc (D-51): tắt → kho chỉ có câu hỏi.
   await page.goto(`${QUIZ}?view=bank`);
   await expect(page.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeVisible();
-  await expect(page.getByText('Đó là quan điểm', { exact: false })).toBeVisible();
+  await expect(page.getByTestId('bank-mode-note')).toHaveText(
+    'Người soạn chưa cho xem đáp án: kho chỉ có câu hỏi.',
+  );
+  await expect(page.getByText('Phương thức tồn tại của vật chất là gì?')).toBeVisible();
+  await expect(page.getByText('Đó là quan điểm', { exact: false })).toHaveCount(0);
 });

@@ -2,11 +2,14 @@ import { CircleAlert, KeyRound, Lock, RotateCw, TriangleAlert } from 'lucide-rea
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../../../api/errors';
 import {
+  hasDuplicateToggle,
+  spaceAllowsDuplicate,
   useSpaceHasPassword,
   useSpaceMutations,
   useSpaceRights,
   VISIBILITIES,
   type Space,
+  type SpacePatch,
   type Visibility,
 } from '../../../api/spaces';
 import {
@@ -44,6 +47,8 @@ interface AccessForm {
   listed: boolean;
   members_skip_password: boolean;
   grant_ttl: string;
+  /** Cho phép người cùng sửa nhân bản (025_fork_toggle, D-55). */
+  allow_duplicate: boolean;
 }
 
 function toForm(space: Space): AccessForm {
@@ -52,6 +57,7 @@ function toForm(space: Space): AccessForm {
     listed: space.listed,
     members_skip_password: space.members_skip_password,
     grant_ttl: space.grant_ttl,
+    allow_duplicate: spaceAllowsDuplicate(space),
   };
 }
 
@@ -60,7 +66,8 @@ function sameForm(a: AccessForm, b: AccessForm) {
     a.visibility === b.visibility &&
     a.listed === b.listed &&
     a.members_skip_password === b.members_skip_password &&
-    a.grant_ttl === b.grant_ttl
+    a.grant_ttl === b.grant_ttl &&
+    a.allow_duplicate === b.allow_duplicate
   );
 }
 
@@ -87,6 +94,8 @@ export function AccessTab({ space }: { space: Space }) {
   // Chưa biết quyền (đang tải) thì cũng khoá, để không gửi thay đổi sẽ bị từ chối.
   const rights = useSpaceRights(space.id);
   const locked = rights.data?.canManage !== true;
+  // Dòng chưa có cột allow_duplicate (Postgres chưa chạy 025): không hiện công tắc, không gửi cột.
+  const duplicateToggle = hasDuplicateToggle(base);
 
   const set = <K extends keyof AccessForm>(key: K, value: AccessForm[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -95,15 +104,16 @@ export function AccessTab({ space }: { space: Space }) {
     e.preventDefault();
     if (!dirty || locked) return;
     try {
-      const result = await update.mutateAsync({
-        id: space.id,
-        patch: {
-          visibility: form.visibility,
-          listed: form.listed,
-          members_skip_password: form.members_skip_password,
-          grant_ttl: form.grant_ttl,
-        },
-      });
+      const patch: SpacePatch = {
+        visibility: form.visibility,
+        listed: form.listed,
+        members_skip_password: form.members_skip_password,
+        grant_ttl: form.grant_ttl,
+      };
+      // Chỉ gửi khi đổi: check_space_row chặn mọi thay đổi cột này của người không quản lý.
+      if (duplicateToggle && form.allow_duplicate !== baseForm.allow_duplicate)
+        patch.allow_duplicate = form.allow_duplicate;
+      const result = await update.mutateAsync({ id: space.id, patch });
       setSaved(result);
       setForm(toForm(result));
       notify.success(t('admin.saved'));
@@ -173,6 +183,16 @@ export function AccessTab({ space }: { space: Space }) {
           label={t('admin.access.listed')}
           description={t('admin.access.listedNote')}
         />
+
+        {duplicateToggle && (
+          <Switch
+            checked={form.allow_duplicate}
+            onChange={(v) => set('allow_duplicate', v)}
+            disabled={locked}
+            label={t('duplicate.toggle.label')}
+            description={t('duplicate.toggle.hint')}
+          />
+        )}
 
         {isPassword && (
           <>

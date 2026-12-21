@@ -8,6 +8,9 @@ import { callRpc } from './untyped';
 // Nhân bản mục / không gian (018_duplicate, D-44). RPC chép dòng trong một transaction và trả các
 // cặp file R2 cần chép; client chép bằng copyFiles (Edge Function `files` action `copy`) sau đó.
 // Chưa có trong database.types.ts: gọi qua callRpc, kết quả đi qua zod.
+// Quyền (025_fork_toggle, D-55): người quản lý không gian nguồn, hoặc người sửa được khi không gian
+// bật "Cho phép nhân bản" (`can_duplicate_space`, xem SpaceRights.canDuplicate). Người sửa được nhưng
+// công tắc tắt nhận `forbidden` kèm detail `duplicate_disabled`.
 
 const pairSchema = z.object({
   from: z.string(),
@@ -81,6 +84,21 @@ export async function duplicateSpace(v: DuplicateSpaceVars): Promise<DuplicateSp
   return parse(spaceResultSchema, data);
 }
 
+/** Server từ chối vì không gian nguồn tắt "Cho phép nhân bản" (025_fork_toggle). */
+export function isDuplicateDisabled(error: unknown): boolean {
+  return (
+    error instanceof ApiError && error.code === 'forbidden' && error.detail === 'duplicate_disabled'
+  );
+}
+
+/**
+ * Bị từ chối duplicate_disabled = quyền nhân bản đã cache (SpaceRights, cột allow_duplicate trong
+ * danh sách không gian) cũ: hỏi lại để nút nhân bản ẩn đi.
+ */
+function refreshRightsOnRefusal(qc: ReturnType<typeof useQueryClient>, error: unknown) {
+  if (isDuplicateDisabled(error)) void qc.invalidateQueries({ queryKey: queryKeys.spaces.all });
+}
+
 /** Nhân bản mục: làm mới danh sách mục, ảnh, bài học của không gian đích. */
 export function useDuplicateItem() {
   const qc = useQueryClient();
@@ -91,6 +109,7 @@ export function useDuplicateItem() {
       void qc.invalidateQueries({ queryKey: queryKeys.assets.bySpace(r.space_id) });
       void qc.invalidateQueries({ queryKey: queryKeys.lessons.bySpace(r.space_id) });
     },
+    onError: (error) => refreshRightsOnRefusal(qc, error),
   });
 }
 
@@ -100,5 +119,6 @@ export function useDuplicateSpace() {
   return useMutation({
     mutationFn: duplicateSpace,
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.spaces.all }),
+    onError: (error) => refreshRightsOnRefusal(qc, error),
   });
 }

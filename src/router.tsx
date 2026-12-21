@@ -51,6 +51,9 @@ const PromptsPage = lazy(() => import('./features/admin/prompts/PromptsPage'));
 const TrashPage = lazy(() => import('./features/admin/trash/TrashPage'));
 const AuditPage = lazy(() => import('./features/admin/audit/AuditPage'));
 const StatusPage = lazy(() => import('./features/admin/status/StatusPage'));
+// Batch E: trình nhập đề thi PDF (D-53), trang tạo prompt cho AI của người dùng (Phase 7, D-54).
+const PaperImportPage = lazy(() => import('./features/admin/paper/PaperImportPage'));
+const OnboardingPage = lazy(() => import('./features/admin/onboarding/OnboardingPage'));
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageSkeleton variant="detail" />}>{children}</Suspense>;
@@ -213,6 +216,24 @@ export const routes: RouteObject[] = [
             element: (
               <Lazy>
                 <ImportWizardPage />
+              </Lazy>
+            ),
+          },
+          {
+            // Đề thi PDF + bảng đáp án (D-53): như trình nhập, biên tập viên vào được.
+            path: 'import/paper',
+            element: (
+              <Lazy>
+                <PaperImportPage />
+              </Lazy>
+            ),
+          },
+          {
+            // Tạo prompt cho AI của người dùng (Phase 7, D-54): như trình nhập.
+            path: 'agent',
+            element: (
+              <Lazy>
+                <OnboardingPage />
               </Lazy>
             ),
           },

@@ -3,7 +3,14 @@
 import type { SVLF_VERSION, SVQF_VERSION } from '../../formats';
 
 export type TemplateId =
-  'quiz-extract' | 'quiz-generate' | 'quiz-solve' | 'lesson-convert' | 'lesson-solve-exam';
+  | 'quiz-extract'
+  | 'quiz-generate'
+  | 'quiz-solve'
+  | 'lesson-convert'
+  | 'lesson-solve-exam'
+  // batch E (FT viết mẫu): bảng đáp án của đề thi PDF (SVAF), file PDF để đọc (D-53, D-54)
+  | 'pdf-exam-key'
+  | 'pdf-document';
 
 interface OptionBase {
   /** Tên biến, cũng là khoá trong `render(opts)`. */
@@ -28,8 +35,11 @@ export type TemplateOption =
 export type OptionValue = string | number | boolean;
 export type OptionValues = Record<string, OptionValue>;
 
-/** Định dạng đầu ra: SVQF (quiz, khối ```json) hay SVLF (bài học, khối ````markdown). */
-export type TemplateOutput = 'svqf' | 'svlf';
+/**
+ * Định dạng đầu ra: SVQF (quiz, khối ```json), SVLF (bài học, khối ````markdown), SVAF (bảng đáp án
+ * của đề thi PDF, khối ```json) hay file PDF (AI tạo file; web nhập thành mục PDF để đọc, không parse).
+ */
+export type TemplateOutput = 'svqf' | 'svlf' | 'svaf' | 'pdf';
 
 export interface PromptTemplate {
   id: TemplateId;

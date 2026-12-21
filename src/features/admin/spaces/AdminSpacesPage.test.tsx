@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Space } from '../../../api/spaces';
 import AdminSpacesPage from './AdminSpacesPage';
 
@@ -30,12 +30,13 @@ function makeSpace(id: string, title: string, slug: string): Space {
   };
 }
 
-const spaces = [
+const DEFAULT_SPACES = [
   makeSpace('s1', 'Triết học Mác – Lênin', 'triet-k1'),
   makeSpace('s2', 'Toán cao cấp', 'toan-cc'),
 ];
+const spaces: Space[] = [...DEFAULT_SPACES];
 
-const auth = vi.hoisted(() => ({ isAdmin: true, user: { id: 'me' } }));
+const auth = vi.hoisted(() => ({ isAdmin: true, user: { id: 'me' }, canCreateSpace: false }));
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => auth }));
 
 vi.mock('../../../api/spaces', async (importOriginal) => {
@@ -77,7 +78,49 @@ function renderAt(url: string) {
   return router;
 }
 
+beforeEach(() => {
+  spaces.splice(0, spaces.length, ...DEFAULT_SPACES);
+  auth.isAdmin = true;
+  auth.canCreateSpace = false;
+});
+
 describe('AdminSpacesPage', () => {
+  it('nút nhân bản không gian: chủ luôn có; không gian người khác chỉ khi bật "Cho phép nhân bản" (025)', () => {
+    auth.isAdmin = false;
+    auth.canCreateSpace = true;
+    spaces.splice(
+      0,
+      spaces.length,
+      { ...makeSpace('s1', 'Của tôi', 'cua-toi'), owner_id: 'me' },
+      { ...makeSpace('s2', 'Cùng sửa, tắt', 'cung-sua-tat'), owner_id: 'u2' },
+      // allow_duplicate chỉ có trong database.types.ts sau gen:types (025).
+      {
+        ...makeSpace('s3', 'Cùng sửa, bật', 'cung-sua-bat'),
+        owner_id: 'u2',
+        allow_duplicate: true,
+      } as Space,
+    );
+    renderAt('/admin/spaces');
+    expect(screen.getByRole('button', { name: 'Nhân bản không gian “Của tôi”' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Nhân bản không gian “Cùng sửa, tắt”' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Nhân bản không gian “Cùng sửa, bật”' }),
+    ).toBeVisible();
+  });
+
+  it('không có quyền tạo không gian thì không có nút nhân bản không gian', () => {
+    renderAt('/admin/spaces');
+    expect(screen.queryByRole('button', { name: /^Nhân bản không gian/ })).toBeNull();
+  });
+
+  it('admin có quyền tạo không gian: nhân bản được mọi không gian', () => {
+    auth.canCreateSpace = true;
+    renderAt('/admin/spaces');
+    expect(screen.getAllByRole('button', { name: /^Nhân bản không gian/ })).toHaveLength(2);
+  });
+
   it('gõ tìm kiếm giữ nguyên từng chữ, ghi lên URL và lọc danh sách', async () => {
     const user = userEvent.setup();
     renderAt('/admin/spaces');

@@ -30,7 +30,7 @@ describe('HelpPage', () => {
   it('có mục Nhập bằng AI, Claude Project và giải thích mọi mã lỗi E_*', () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 2, name: 'Nhập bằng AI' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Tải hướng dẫn cho Claude Project' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tải file hướng dẫn cho AI' })).toBeVisible();
     for (const code of ERROR_CODES) expect(screen.getByText(code)).toBeVisible();
     // Người không phải admin không thấy nút mở wizard.
     expect(screen.queryByRole('link', { name: /Mở wizard/ })).not.toBeInTheDocument();

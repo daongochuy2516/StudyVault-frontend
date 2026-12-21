@@ -147,6 +147,11 @@ export const quizStatsSchema = z.object({
       wrong_remaining: count,
     }),
   ),
+  /** Lượt thi chấm ở server (023): nộp quá giờ / làm offline không kiểm được giờ (cả khách). */
+  exam_flags: z
+    .object({ submitted: count, late: count, time_unverified: count })
+    .optional()
+    .catch(undefined),
 });
 
 export const importGuestResultSchema = z.object({

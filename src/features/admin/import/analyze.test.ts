@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeBatches, similarTitles } from './analyze';
+import { analyzeBatches, isAutoFixable, isInformational, similarTitles } from './analyze';
 import type { PastedBatch, QuestionOverride } from './draft';
-import { autoFixChanges, fixPromptParts, toPreviewQuiz } from './editing';
+import {
+  autoFixChanges,
+  autoFixCount,
+  duplicateNumberCount,
+  fixPromptParts,
+  toPreviewQuiz,
+} from './editing';
 
 const FENCE = '```';
 
@@ -351,5 +357,190 @@ describe('similarTitles', () => {
     ['Chương 3: Phép biện chứng', 'Chuong 3 phep bien chung duy vat', true],
   ])('%s ~ %s → %s', (a, b, same) => {
     expect(similarTitles(a, b)).toBe(same);
+  });
+});
+
+function keyDoc(sections: Q[], extra: Q = {}) {
+  return { format: 'studyvault.answerkey', version: 1, language: 'vi', ...extra, sections };
+}
+
+describe('analyzeBatches: bảng đáp án SVAF (format svaf)', () => {
+  it('dựng đề giả, gộp lô theo key, meta + cảnh báo riêng của bảng đáp án', () => {
+    const b1 = batch(
+      block(
+        keyDoc(
+          [{ key: 'p1', title: 'Phần I', count: 3, questions: [{ n: 1, answer: 'B', page: 1 }] }],
+          { examCode: '101', pages: 3, answerPages: [3] },
+        ),
+      ),
+    );
+    const b2 = batch(
+      block(
+        keyDoc([{ key: 'p1', title: 'Phần I', questions: [{ n: 2, answer: 'C', page: 5 }] }], {
+          examCode: '101',
+        }),
+      ),
+    );
+    const a = analyzeBatches([b1, b2], [], { format: 'svaf', pdfPages: 3 });
+    expect(a.format).toBe('svaf');
+    expect(a.errors).toEqual([]);
+    expect(a.meta).toEqual({ pages: 3, examCode: '101', answerPages: [3] });
+    const qs = a.payload!.sections[0]!.questions;
+    expect(qs.map((x) => [x.stem_md, x.answer, x.source_ref, x.lock_options])).toEqual([
+      ['Câu 1', 'b', 'tr. 1', true],
+      ['Câu 2', 'c', 'tr. 5', true],
+    ]);
+    expect(a.warnings.map((w) => [w.code, w.path])).toEqual(
+      expect.arrayContaining([
+        ['W_KEY_COUNT', 'sections[0].count'],
+        ['W_KEY_PAGE_RANGE', 'sections[0].questions[1].page'],
+        ['W_KEY_ANSWER_PAGES', 'answerPages'],
+      ]),
+    );
+    // Không có cảnh báo của đề / phương án (đề giả).
+    expect(a.warnings.some((w) => /DUP|PREFIX|LOCK/.test(w.code))).toBe(false);
+  });
+
+  it('số câu trùng: không "Sửa tự động" (đáp án sẽ lệch câu), vẫn chặn Lưu, gửi vào prompt sửa lỗi', () => {
+    const b = batch(
+      block(
+        keyDoc([
+          {
+            key: 'p1',
+            title: 'Phần I',
+            count: 3,
+            questions: [
+              { n: 1, answer: 'A' },
+              { n: 2, answer: 'B' },
+              { n: 2, answer: 'C', explanation: 'Vì \\(x\\)' },
+            ],
+          },
+        ]),
+      ),
+    );
+    const a = analyzeBatches([b], [], { format: 'svaf' });
+    expect(a.errors).toEqual([]);
+    const dup = a.warnings.find((w) => w.code === 'W_NUMBER_GAP');
+    expect(dup?.params?.reason).toBe('duplicate');
+    expect(isAutoFixable(dup!, 'svaf')).toBe(false);
+    expect(isAutoFixable(dup!)).toBe(true);
+    expect(duplicateNumberCount(a)).toBe(1);
+    expect(autoFixCount(a)).toBe(1); // chỉ W_MATH_DELIM của lời giải
+    const changes = autoFixChanges(a);
+    expect(changes.map((c) => [c.question.number, c.question.explanation_md])).toEqual([
+      [2, 'Vì $x$'],
+    ]);
+    const prompt = fixPromptParts(a, true)
+      .map((p) => p.text)
+      .join('\n');
+    expect(prompt).toContain('"n" = 2 bị trùng trong phần');
+  });
+
+  it('W_KEY_ANSWER_PAGES chỉ để báo: không gửi vào prompt sửa lỗi', () => {
+    const b = batch(
+      block(
+        keyDoc([{ key: 'p1', title: 'Phần I', questions: [{ n: 1, answer: 'A' }] }], {
+          answerPages: [4],
+        }),
+      ),
+    );
+    const a = analyzeBatches([b], [], { format: 'svaf' });
+    const w = a.warnings.find((x) => x.code === 'W_KEY_ANSWER_PAGES');
+    expect(w && isInformational(w)).toBe(true);
+    expect(fixPromptParts(a, true)).toEqual([]);
+  });
+
+  it('mã đề khác giữa các lô → lỗi E_INVALID', () => {
+    const b1 = batch(
+      block(
+        keyDoc([{ key: 'p1', title: 'P', questions: [{ n: 1, answer: 'A' }] }], {
+          examCode: '101',
+        }),
+      ),
+    );
+    const b2 = batch(
+      block(
+        keyDoc([{ key: 'p1', title: 'P', questions: [{ n: 2, answer: 'A' }] }], {
+          examCode: '102',
+        }),
+      ),
+    );
+    const a = analyzeBatches([b1, b2], [], { format: 'svaf' });
+    expect(a.errors.map((e) => [e.code, e.path, e.params?.reason])).toContainEqual([
+      'E_INVALID',
+      'examCode',
+      'mismatch',
+    ]);
+  });
+
+  it('câu lỗi SVAF tách dòng lỗi, không kèm lỗi hệ quả của đề giả', () => {
+    const b = batch(
+      block(
+        keyDoc([
+          {
+            key: 'p1',
+            title: 'P',
+            questions: [
+              { n: 1, answer: 'A' },
+              { n: 2, options: 12, answer: 'A' },
+            ],
+          },
+        ]),
+      ),
+    );
+    const a = analyzeBatches([b], [], { format: 'svaf' });
+    expect(a.payload!.sections[0]!.questions).toHaveLength(1);
+    expect(a.errors.map((e) => [e.code, e.path])).toEqual([
+      ['E_OPTIONS_COUNT', 'sections[0].questions[1].options'],
+    ]);
+  });
+
+  it('dán nhầm định dạng: SVAF vào trình nhập quiz, SVQF vào trình nhập đề PDF', () => {
+    const key = batch(
+      block(keyDoc([{ key: 'p1', title: 'P', questions: [{ n: 1, answer: 'A' }] }])),
+    );
+    expect(analyzeBatches([key], []).errors.map((e) => e.params?.reason)).toEqual(['answer_key']);
+    const quiz = batch(block(doc([{ key: 'p1', questions: [q(1)] }])));
+    expect(
+      analyzeBatches([quiz], [], { format: 'svaf' }).errors.map((e) => e.params?.reason),
+    ).toEqual(['quiz']);
+  });
+});
+
+describe('analyzeBatches: LaTeX một dấu \\, cảnh báo mới', () => {
+  it('sửa trước khi parse, W_LATEX_ESCAPE trỏ đúng khối (đếm mọi lô)', () => {
+    const b1 = batch(block(doc([{ key: 'p1', questions: [q(1)] }])));
+    const b2 = batch(
+      block(doc([{ key: 'p1', questions: [q(2, { stem: 'XXX' })] }])).replace(
+        'XXX',
+        '$\\frac{1}{2}$',
+      ),
+    );
+    const a = analyzeBatches([b1, b2], []);
+    expect(a.errors).toEqual([]);
+    expect(a.payload!.sections[0]!.questions[1]!.stem_md).toBe('$\\frac{1}{2}$');
+    const w = a.warnings.filter((x) => x.code === 'W_LATEX_ESCAPE');
+    expect(w.map((x) => x.batch)).toEqual([1]);
+    expect(isInformational(w[0]!)).toBe(true);
+    expect(isAutoFixable(w[0]!)).toBe(false);
+  });
+
+  it('W_MATH_DELIM, W_AI_ARTIFACT, W_NUMERIC_VARIANT sửa tự động được', () => {
+    for (const code of ['W_MATH_DELIM', 'W_AI_ARTIFACT', 'W_NUMERIC_VARIANT'] as const) {
+      expect(isAutoFixable({ code, path: '', batch: null })).toBe(true);
+    }
+    for (const code of ['W_ASSET_NAME', 'W_KEY_COUNT', 'W_SHARED_EXPLANATION_ASSET'] as const) {
+      expect(isAutoFixable({ code, path: '', batch: null })).toBe(false);
+    }
+  });
+
+  it('quiz kín: ảnh dùng chung chỉ trong lời giải → W_SHARED_EXPLANATION_ASSET', () => {
+    const b = batch(
+      block(doc([{ key: 'p1', questions: [q(1, { explanation: '![g](asset:chung.png)' })] }])),
+    );
+    const on = analyzeBatches([b], [], { secretQuiz: true, sharedAssets: ['chung.png'] });
+    expect(on.warnings.map((w) => w.code)).toContain('W_SHARED_EXPLANATION_ASSET');
+    const off = analyzeBatches([b], [], { sharedAssets: ['chung.png'] });
+    expect(off.warnings.map((w) => w.code)).not.toContain('W_SHARED_EXPLANATION_ASSET');
   });
 });

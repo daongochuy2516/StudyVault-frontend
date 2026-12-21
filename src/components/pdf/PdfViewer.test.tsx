@@ -111,6 +111,32 @@ describe('PdfViewer', () => {
     expect(onPageChange.mock.calls).toEqual([[3]]);
   });
 
+  it('pageRequest nhảy tới trang; đổi nonce thì nhảy lại cùng trang', async () => {
+    const { rerender, onPageChange, scroller } = await setup({
+      pageRequest: { page: 4, nonce: 1 },
+    });
+    await waitFor(() => expect(onPageChange).toHaveBeenLastCalledWith(4));
+    fireEvent.keyDown(scroller, { key: 'PageUp' });
+    await waitFor(() => expect(onPageChange).toHaveBeenLastCalledWith(3));
+    const viewer = (pageRequest: { page: number; nonce: number }) => (
+      <PdfViewer
+        src="https://files.example/a.pdf"
+        title="Đề thi mẫu"
+        loader={okLoader}
+        onPageChange={onPageChange}
+        pageRequest={pageRequest}
+      />
+    );
+    // Cùng nonce: không nhảy nữa (người đọc đã tự cuộn đi).
+    rerender(viewer({ page: 4, nonce: 1 }));
+    expect(onPageChange).toHaveBeenLastCalledWith(3);
+    rerender(viewer({ page: 4, nonce: 2 }));
+    await waitFor(() => expect(onPageChange).toHaveBeenLastCalledWith(4));
+    // Trang ngoài phạm vi: kẹp về trang cuối.
+    rerender(viewer({ page: 99, nonce: 3 }));
+    await waitFor(() => expect(onPageChange).toHaveBeenLastCalledWith(5));
+  });
+
   it('một trang ngang không đẩy các trang dọc lệch khỏi khung nhìn', async () => {
     const { container } = await setup({
       loader: loaderFor({ sizeOf: (i) => (i === 1 ? { w: 800, h: 400 } : { w: 300, h: 400 }) }),

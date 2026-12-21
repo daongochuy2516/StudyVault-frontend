@@ -2,6 +2,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { Suspense } from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Markdown, preloadMarkdownChunks } from './Markdown';
+import { MarkdownAssetsProvider } from './markdown/assets';
 import { mayContainMath } from './markdown/detectMath';
 import { FILES_IMAGE_ORIGIN } from './markdown/imageOrigin';
 
@@ -169,6 +170,79 @@ describe('Markdown: ảnh', () => {
 
   it('ảnh đường dẫn tương đối không bắt đầu bằng / bị bỏ', () => {
     expect(renderMd('![x](b.png)').querySelector('img')).toBeNull();
+  });
+});
+
+describe('Markdown gọn (quiz, batch E): ảnh asset: và Mermaid', () => {
+  function compact(md: string, opts: { diagrams?: boolean; provider?: boolean } = {}) {
+    const el = (
+      <Markdown compact diagrams={opts.diagrams}>
+        {md}
+      </Markdown>
+    );
+    return render(
+      opts.provider ? (
+        <MarkdownAssetsProvider
+          resolve={(name) => (name === 'co.png' ? 'https://cdn.example/co.png' : undefined)}
+        >
+          {el}
+        </MarkdownAssetsProvider>
+      ) : (
+        el
+      ),
+    ).container;
+  }
+
+  it('có provider: ảnh có URL thành <img>, ảnh thiếu thành khung giữ chỗ', () => {
+    const c = compact('![Hình](asset:co.png) và ![Sơ đồ](asset:thieu.png)', { provider: true });
+    expect(c.querySelector('img')?.getAttribute('src')).toBe('https://cdn.example/co.png');
+    const ph = c.querySelector('[data-asset-missing]');
+    expect(ph?.getAttribute('role')).toBe('img');
+    expect(ph?.getAttribute('aria-label')).toBe('Thiếu ảnh “thieu.png”');
+    expect(ph?.textContent).toContain('Sơ đồ');
+  });
+
+  it('provider đang tải: khung giữ chỗ báo "đang tải"', () => {
+    const c = render(
+      <MarkdownAssetsProvider resolve={() => undefined} pending>
+        <Markdown compact>{'![x](asset:a.png)'}</Markdown>
+      </MarkdownAssetsProvider>,
+    ).container;
+    const ph = c.querySelector('[data-asset-missing]');
+    expect(ph?.getAttribute('aria-label')).toBe('Đang tải ảnh “a.png”');
+  });
+
+  it('không provider, không resolveAsset: ảnh asset: bị bỏ, không khung giữ chỗ', () => {
+    const c = compact('Trước ![x](asset:a.png) sau');
+    expect(c.querySelector('img')).toBeNull();
+    expect(c.querySelector('[data-asset-missing]')).toBeNull();
+    expect(c.textContent).toContain('Trước');
+  });
+
+  it('compact + resolveAsset (prop) cũng tính là có nguồn URL', () => {
+    const c = render(
+      <Markdown compact resolveAsset={() => undefined}>
+        {'![x](asset:a.png)'}
+      </Markdown>,
+    ).container;
+    expect(c.querySelector('[data-asset-missing]')).not.toBeNull();
+  });
+
+  it('compact không diagrams: ```mermaid vẫn là khối code', () => {
+    const c = compact('```mermaid\nflowchart TD\nA-->B\n```');
+    expect(c.querySelector('pre code')?.className).toBe('language-mermaid');
+    expect(c.querySelector('figure[data-mermaid]')).toBeNull();
+  });
+
+  it('compact + diagrams: ```mermaid vẽ thành SVG đã lọc', async () => {
+    const c = compact('```mermaid\nflowchart TD\n  A[Đầu vào] --> B[Kết quả]\n```', {
+      diagrams: true,
+    });
+    await waitFor(() => expect(c.querySelector('figure[data-mermaid] svg')).not.toBeNull(), {
+      timeout: 15_000,
+    });
+    expect(c.querySelector('figure[data-mermaid] svg')?.textContent).toContain('Đầu vào');
+    expect(c.querySelector('pre')).toBeNull();
   });
 });
 

@@ -65,7 +65,10 @@ async function adminRpc(request: APIRequestContext) {
   return { headers, rpc, token };
 }
 
-/** Tạo quiz short_text đã xuất bản, chạy `fn`, rồi xoá mục (kể cả khi test lỗi). */
+/**
+ * Tạo quiz short_text đã xuất bản, chạy `fn`, rồi xoá mục (kể cả khi test lỗi). `settings`: bản vá
+ * save_quiz_settings (ví dụ chỉ luyện tập để kho đáp án đầy đủ, D-51).
+ */
 async function withQuiz(
   request: APIRequestContext,
   tag: string,
@@ -74,6 +77,7 @@ async function withQuiz(
     id: string,
     rpc: (fn: string, data: unknown) => Promise<unknown>,
   ) => Promise<void>,
+  settings?: Record<string, unknown>,
 ) {
   const { headers, rpc, token } = await adminRpc(request);
   const slug = `short-text-${tag}-${Date.now()}`;
@@ -85,6 +89,7 @@ async function withQuiz(
   const [{ id }] = (await created.json()) as { id: string }[];
   try {
     await rpc('import_quiz', { p_item_id: id, p_payload: PAYLOAD, p_mode: 'replace_all' });
+    if (settings) await rpc('save_quiz_settings', { p_item_id: id, p_settings: settings });
     await fn(slug, id, rpc);
   } finally {
     // 022_lockdown: client không xoá thẳng bảng items; vào thùng rác rồi xoá vĩnh viễn.
@@ -126,45 +131,51 @@ test('khách: luyện tập short_text (không dấu, NBSP, hoa thường), xem 
   page,
   request,
 }, info) => {
-  await withQuiz(request, `guest-${info.project.name}`, async (slug) => {
-    await openSetup(page, slug, 'Luyện tập');
-    await page.getByRole('button', { name: 'Bắt đầu' }).click();
-    await expect(page).toHaveURL(/view=play/);
+  await withQuiz(
+    request,
+    `guest-${info.project.name}`,
+    async (slug) => {
+      await openSetup(page, slug, 'Luyện tập');
+      await page.getByRole('button', { name: 'Bắt đầu' }).click();
+      await expect(page).toHaveURL(/view=play/);
 
-    for (let i = 0; i < 2; i++) {
-      const stem = await currentStem(page);
-      const input = page.getByRole('textbox', { name: 'Câu trả lời của bạn' });
-      await expect(input).toHaveAttribute('maxlength', '500');
-      if (stem === CAPITAL) {
-        await input.fill('  HA\u00a0NOI ');
-        await input.press('Enter');
-        await expect(page.getByTestId('quiz-feedback-live')).toHaveText('Chính xác!');
-      } else {
-        await input.fill('Nguyễn Tất Thành');
-        await input.press('Enter');
-        await expect(page.getByTestId('quiz-feedback-live')).toHaveText(
-          'Chưa đúng. Đáp án đúng: Hồ Chí Minh / Nguyễn Ái Quốc',
-        );
+      for (let i = 0; i < 2; i++) {
+        const stem = await currentStem(page);
+        const input = page.getByRole('textbox', { name: 'Câu trả lời của bạn' });
+        await expect(input).toHaveAttribute('maxlength', '500');
+        if (stem === CAPITAL) {
+          await input.fill('  HA\u00a0NOI ');
+          await input.press('Enter');
+          await expect(page.getByTestId('quiz-feedback-live')).toHaveText('Chính xác!');
+        } else {
+          await input.fill('Nguyễn Tất Thành');
+          await input.press('Enter');
+          await expect(page.getByTestId('quiz-feedback-live')).toHaveText(
+            'Chưa đúng. Đáp án đúng: Hồ Chí Minh / Nguyễn Ái Quốc',
+          );
+        }
+        await expect(input).toBeDisabled();
+        if (i === 0) await page.getByRole('button', { name: 'Câu tiếp' }).first().click();
       }
-      await expect(input).toBeDisabled();
-      if (i === 0) await page.getByRole('button', { name: 'Câu tiếp' }).first().click();
-    }
 
-    await finish(page);
-    await expect(page.getByText('Bạn trả lời đúng 1/2 câu.')).toBeVisible();
+      await finish(page);
+      await expect(page.getByText('Bạn trả lời đúng 1/2 câu.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Xem lại đáp án' }).click();
-    await expect(page).toHaveURL(/view=review/);
-    const wrong = page.getByRole('listitem').filter({ hasText: AUTHOR });
-    await expect(wrong.getByText('Nguyễn Tất Thành')).toBeVisible();
-    await expect(wrong.getByText('Hồ Chí Minh / Nguyễn Ái Quốc')).toBeVisible();
+      await page.getByRole('button', { name: 'Xem lại đáp án' }).click();
+      await expect(page).toHaveURL(/view=review/);
+      const wrong = page.getByRole('listitem').filter({ hasText: AUTHOR });
+      await expect(wrong.getByText('Nguyễn Tất Thành')).toBeVisible();
+      await expect(wrong.getByText('Hồ Chí Minh / Nguyễn Ái Quốc')).toBeVisible();
 
-    await page.goto(`/s/${SPACE_SLUG}/${slug}?view=bank`);
-    await page.getByRole('searchbox', { name: 'Tìm câu hỏi' }).fill('nguyen ai quoc');
-    await expect(page.getByText(AUTHOR)).toBeVisible();
-    await expect(page.getByText(CAPITAL)).toHaveCount(0);
-    await expect(page.locator('mark', { hasText: 'Nguyễn Ái Quốc' })).toBeVisible();
-  });
+      await page.goto(`/s/${SPACE_SLUG}/${slug}?view=bank`);
+      await page.getByRole('searchbox', { name: 'Tìm câu hỏi' }).fill('nguyen ai quoc');
+      await expect(page.getByText(AUTHOR)).toBeVisible();
+      await expect(page.getByText(CAPITAL)).toHaveCount(0);
+      await expect(page.locator('mark', { hasText: 'Nguyễn Ái Quốc' })).toBeVisible();
+      // Quiz chỉ luyện tập: kho đáp án đầy đủ (quiz "cả hai" mà công tắc tắt chỉ có câu hỏi, D-51).
+    },
+    { modes: ['practice'] },
+  );
 });
 
 test('short_text qua SVQF: export_quiz rồi đọc lại không mất đáp án chấp nhận', async ({

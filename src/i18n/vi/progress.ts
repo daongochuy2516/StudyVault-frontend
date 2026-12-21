@@ -101,6 +101,8 @@ export const progress = {
   'progress.stats.takersEmpty': 'Chưa có ai làm quiz này',
   'progress.stats.takersAdminOnly':
     'Chỉ admin xem được danh sách từng người làm (quyền riêng tư của người học).',
+  'progress.stats.examFlags':
+    'Bài thi chấm ở máy chủ: {late} lượt nộp quá giờ, {unverified} lượt làm offline (không kiểm được thời gian). Vẫn được chấm và tính vào thống kê.',
   'progress.stats.col.question': 'Câu',
   'progress.stats.col.section': 'Phần',
   'progress.stats.col.stem': 'Đề',

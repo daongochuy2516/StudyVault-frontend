@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { copySlug, duplicateItem, duplicateSpace } from './duplicate';
+import { copySlug, duplicateItem, duplicateSpace, isDuplicateDisabled } from './duplicate';
 import { ApiError } from './errors';
 import { COPY_BATCH, copyBatches, copyFiles, type FileCopyPair } from './files';
 import { createFakeDb, type FakeHandlers } from './testing';
@@ -166,5 +166,18 @@ describe('copyFiles', () => {
       { ...pair(0), error: 'network' },
       { ...pair(1), error: 'network' },
     ]);
+  });
+});
+
+describe('isDuplicateDisabled (025_fork_toggle)', () => {
+  it('chỉ nhận forbidden kèm detail duplicate_disabled', () => {
+    expect(
+      isDuplicateDisabled(new ApiError('forbidden', undefined, { detail: 'duplicate_disabled' })),
+    ).toBe(true);
+    expect(isDuplicateDisabled(new ApiError('forbidden'))).toBe(false);
+    expect(
+      isDuplicateDisabled(new ApiError('not_found', undefined, { detail: 'duplicate_disabled' })),
+    ).toBe(false);
+    expect(isDuplicateDisabled(new Error('duplicate_disabled'))).toBe(false);
   });
 });

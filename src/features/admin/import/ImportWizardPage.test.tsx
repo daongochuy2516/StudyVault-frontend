@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -9,11 +10,14 @@ import type {
   UndoImportVars,
   UndoResult,
 } from '../../../api/imports';
+import { ApiError } from '../../../api/errors';
 import { ToastProvider } from '../../../components/ui';
 import { makeQuestion, makeQuiz } from '../quiz/testing';
 import ImportWizardPage from './ImportWizardPage';
 
 const m = vi.hoisted(() => ({
+  assets: [] as unknown[],
+  upload: vi.fn<(v: { itemId?: string | null; file: Blob; name?: string }) => Promise<unknown>>(),
   importQuiz: vi.fn<(v: ImportQuizRunVars) => Promise<ImportQuizRunResult>>(),
   createItem: vi.fn<(v: { title: string; slug: string }) => Promise<string>>(),
   undo: vi.fn<(v: UndoImportVars) => Promise<UndoResult>>(),
@@ -50,10 +54,20 @@ vi.mock('../../../api/spaces', async (importOriginal) => {
   };
 });
 
-// Wizard đọc asset của không gian đích khi nhập bài học (SVLF); luồng quiz không dùng tới.
+// Wizard đọc asset của không gian đích (bài học: tải ngay; quiz, batch E: chọn tệp, tải khi lưu).
 vi.mock('../../../api/assets', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/assets')>();
-  return { ...actual, useSpaceAssets: () => ({ data: [], isPending: false }) };
+  const { fakeMutation: fake } = await import('../quiz/testing');
+  return {
+    ...actual,
+    useSpaceAssets: () => ({
+      data: m.assets,
+      isPending: false,
+      refetch: () => Promise.resolve({ data: m.assets }),
+    }),
+    useAssetMutations: () => ({ upload: fake(m.upload) }),
+    useAssetUrls: () => ({ resolve: () => undefined, pending: false }),
+  };
 });
 
 vi.mock('../../../api/quizItems', async (importOriginal) => {
@@ -116,16 +130,20 @@ function Where() {
 }
 
 function renderAt(url: string) {
+  // Trình làm quiz ở bước Xem trước có thể đọc dữ liệu qua React Query (không gọi mạng ở đây).
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <ToastProvider>
-      <MemoryRouter initialEntries={[url]}>
-        <Routes>
-          <Route path="/admin/import" element={<ImportWizardPage />} />
-          <Route path="/admin/spaces/:spaceId/quiz/:itemId" element={<p>Trang soạn quiz</p>} />
-        </Routes>
-        <Where />
-      </MemoryRouter>
-    </ToastProvider>,
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[url]}>
+          <Routes>
+            <Route path="/admin/import" element={<ImportWizardPage />} />
+            <Route path="/admin/spaces/:spaceId/quiz/:itemId" element={<p>Trang soạn quiz</p>} />
+          </Routes>
+          <Where />
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -148,6 +166,8 @@ beforeEach(() => {
   m.undo.mockResolvedValue({ restored: 0, deleted: 2, reinserted: 0 });
   m.overrides = [];
   m.createItem.mockResolvedValue('newitem');
+  m.assets = [];
+  m.upload.mockImplementation((v) => Promise.resolve({ name: v.name }));
 });
 
 describe('ImportWizardPage', () => {
@@ -451,7 +471,6 @@ describe('ImportWizardPage', () => {
   });
 
   it('nhập bị từ chối vì trùng số: báo đúng phần và số câu', async () => {
-    const { ApiError } = await import('../../../api/errors');
     m.importQuiz.mockRejectedValue(new ApiError('number_conflict', 400, { detail: 'p1#2' }));
     const user = userEvent.setup();
     renderAt('/admin/import?item=item1&step=paste');
@@ -511,5 +530,193 @@ describe('ImportWizardPage', () => {
     await user.click(await screen.findByRole('link', { name: /Mở trang soạn quiz/ }));
     expect(await screen.findByText('Trang soạn quiz')).toBeVisible();
     expect(screen.getByTestId('where')).toHaveTextContent('/admin/spaces/sp1/quiz/newitem');
+  });
+
+  describe('ảnh asset: của quiz (batch E): chọn tệp ở bước Kiểm tra, tải lên khi lưu', () => {
+    const withImage = svqf([
+      { n: 2, stem: 'Xem hình ![](asset:hinh-1.png)', options: ['Một', 'Hai'], answer: 'A' },
+      {
+        n: 3,
+        stem: 'Câu có ảnh dùng chung',
+        options: ['A', 'B'],
+        answer: 'B',
+        explanation: 'Như ![](asset:chung.png)',
+      },
+    ]);
+    const png = () =>
+      new File([new Uint8Array([137, 80, 78, 71, 1, 2, 3])], 'h.png', {
+        type: 'image/png',
+      });
+    const shared = {
+      id: 'a1',
+      space_id: 'sp1',
+      item_id: null,
+      name: 'chung.png',
+      storage_path: 'sp1/_shared/chung.png',
+      mime: 'image/png',
+      size_bytes: 10,
+      width: null,
+      height: null,
+      sha256: null,
+      created_by: null,
+      created_at: '',
+      updated_at: '',
+    };
+
+    async function pickMissing(user: ReturnType<typeof userEvent.setup>) {
+      const section = screen.getByRole('heading', { name: 'Ảnh trong quiz' }).closest('section')!;
+      expect(within(section).getByText('hinh-1.png')).toBeVisible();
+      expect(within(section).queryByText('chung.png')).toBeNull();
+      await user.click(within(section).getByRole('button', { name: /Chọn ảnh.*hinh-1\.png/ }));
+      await user.upload(screen.getByTestId('missing-asset-file'), png());
+      expect(await within(section).findByText('Tải lên khi lưu')).toBeVisible();
+      return section;
+    }
+
+    it('quiz có sẵn: ảnh thiếu báo W_MISSING_ASSET, tệp chọn được tải lên (ảnh riêng của quiz) trước import_quiz', async () => {
+      m.assets = [shared];
+      const user = userEvent.setup();
+      renderAt('/admin/import?item=item1&step=paste');
+      await pasteBatch(user, withImage);
+      await user.click(screen.getByRole('button', { name: 'Tiếp: Kiểm tra' }));
+      expect(screen.getByText('1 câu ổn · 1 câu có cảnh báo · 0 chỗ lỗi')).toBeVisible();
+      await pickMissing(user);
+      // Đã chọn tệp: tên được coi là có, hết cảnh báo thiếu ảnh. Chưa tải gì lên.
+      expect(screen.getByText('2 câu ổn · 0 câu có cảnh báo · 0 chỗ lỗi')).toBeVisible();
+      expect(m.upload).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Tiếp: Xem trước' }));
+      await user.click(await screen.findByRole('button', { name: 'Tiếp: Lưu' }));
+      expect(
+        screen.getByText('1 ảnh đã chọn sẽ được tải lên trước khi nhập câu hỏi.'),
+      ).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Lưu 2 câu' }));
+
+      await waitFor(() => expect(m.importQuiz).toHaveBeenCalledTimes(1));
+      expect(m.upload).toHaveBeenCalledTimes(1);
+      expect(m.upload.mock.calls[0]![0]).toMatchObject({ itemId: 'item1', name: 'hinh-1.png' });
+      expect(m.upload.mock.invocationCallOrder[0]!).toBeLessThan(
+        m.importQuiz.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it('quiz mới: tạo mục → tải ảnh vào mục mới → import_quiz; tải lỗi thì chưa nhập, thử lại không tạo mục lần nữa', async () => {
+      const user = userEvent.setup();
+      renderAt('/admin/import?space=sp1&step=paste');
+      await pasteBatch(user, withImage);
+      await user.click(screen.getByRole('button', { name: 'Tiếp: Kiểm tra' }));
+      // Quiz mới chỉ dùng được ảnh dùng chung: chung.png chưa có nên cũng thiếu.
+      const section = screen.getByRole('heading', { name: 'Ảnh trong quiz' }).closest('section')!;
+      expect(within(section).getByText('chung.png')).toBeVisible();
+      await user.click(within(section).getByRole('button', { name: /Chọn ảnh.*hinh-1\.png/ }));
+      await user.upload(screen.getByTestId('missing-asset-file'), png());
+      expect(await within(section).findByText('Tải lên khi lưu')).toBeVisible();
+
+      await user.click(screen.getByRole('button', { name: 'Tiếp: Xem trước' }));
+      await user.click(await screen.findByRole('button', { name: 'Tiếp: Lưu' }));
+      m.upload.mockRejectedValueOnce(new Error('mạng'));
+      await user.click(screen.getByRole('button', { name: 'Lưu 2 câu' }));
+      expect(
+        await screen.findByText(/Không tải được ảnh “hinh-1.png”.*bấm Lưu để thử lại/, {
+          selector: '[role="alert"]',
+        }),
+      ).toBeVisible();
+      expect(m.createItem).toHaveBeenCalledTimes(1);
+      expect(m.importQuiz).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Lưu 2 câu' }));
+      await waitFor(() => expect(m.importQuiz).toHaveBeenCalledTimes(1));
+      expect(m.createItem).toHaveBeenCalledTimes(1);
+      expect(m.upload).toHaveBeenCalledTimes(2);
+      expect(m.upload.mock.calls[1]![0]).toMatchObject({ itemId: 'newitem', name: 'hinh-1.png' });
+      expect(m.importQuiz).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'newitem' }));
+    });
+
+    it('quiz đích chỉ thi thử: lời giải gọi ảnh dùng chung thì cảnh báo W_SHARED_EXPLANATION_ASSET trên dòng câu', async () => {
+      m.assets = [shared];
+      quiz.settings = { ...quiz.settings, modes: ['exam'] };
+      try {
+        const user = userEvent.setup();
+        renderAt('/admin/import?item=item1&step=paste');
+        await pasteBatch(user, withImage);
+        await user.click(screen.getByRole('button', { name: 'Tiếp: Kiểm tra' }));
+        // Câu 2 thiếu ảnh, câu 3 gọi ảnh dùng chung trong lời giải: cả hai có cảnh báo (một mã của
+        // định dạng, có trong prompt sửa lỗi), không còn đoạn cảnh báo riêng của mục ảnh.
+        expect(screen.getByText('0 câu ổn · 2 câu có cảnh báo · 0 chỗ lỗi')).toBeVisible();
+        expect(screen.getAllByText(/Lời giải dùng ảnh dùng chung “chung\.png”/).length).toBe(1);
+      } finally {
+        quiz.settings = { ...quiz.settings, modes: ['practice', 'exam'] };
+      }
+    });
+
+    it('quiz cho luyện tập: ảnh dùng chung trong lời giải không bị cảnh báo', async () => {
+      m.assets = [shared];
+      const user = userEvent.setup();
+      renderAt('/admin/import?item=item1&step=paste');
+      await pasteBatch(user, withImage);
+      await user.click(screen.getByRole('button', { name: 'Tiếp: Kiểm tra' }));
+      expect(screen.queryByText(/Lời giải dùng ảnh dùng chung/)).toBeNull();
+    });
+
+    async function toSaveWithPick(user: ReturnType<typeof userEvent.setup>) {
+      renderAt('/admin/import?item=item1&step=paste');
+      await pasteBatch(user, withImage);
+      await user.click(screen.getByRole('button', { name: 'Tiếp: Kiểm tra' }));
+      await pickMissing(user);
+      await user.click(screen.getByRole('button', { name: 'Tiếp: Xem trước' }));
+      await user.click(await screen.findByRole('button', { name: 'Tiếp: Lưu' }));
+    }
+
+    it('tên ảnh đã được đăng ký cho chính quiz (mất phản hồi lần trước): coi như đã tải, nhập tiếp', async () => {
+      m.assets = [shared];
+      const user = userEvent.setup();
+      await toSaveWithPick(user);
+      m.upload.mockImplementationOnce(() => {
+        // register_asset từ chối vì dòng đã có (của chính quiz này).
+        m.assets = [
+          shared,
+          {
+            ...shared,
+            id: 'a2',
+            item_id: 'item1',
+            name: 'hinh-1.png',
+            storage_path: 'sp1/item1/hinh-1.png',
+          },
+        ];
+        return Promise.reject(new ApiError('asset_name_taken'));
+      });
+      await user.click(screen.getByRole('button', { name: 'Lưu 2 câu' }));
+      await waitFor(() => expect(m.importQuiz).toHaveBeenCalledTimes(1));
+      expect(m.upload).toHaveBeenCalledTimes(1);
+    });
+
+    it('tên ảnh là ảnh riêng của mục khác: không nhập, báo đổi tên thay vì "thử lại"', async () => {
+      m.assets = [shared];
+      const user = userEvent.setup();
+      await toSaveWithPick(user);
+      m.upload.mockImplementationOnce(() => {
+        m.assets = [
+          shared,
+          {
+            ...shared,
+            id: 'a3',
+            item_id: 'other',
+            name: 'hinh-1.png',
+            storage_path: 'sp1/other/hinh-1.png',
+          },
+        ];
+        return Promise.reject(new ApiError('asset_name_taken'));
+      });
+      await user.click(screen.getByRole('button', { name: 'Lưu 2 câu' }));
+      expect(
+        await screen.findByText(
+          /“hinh-1\.png” đã là ảnh riêng của mục khác.*đổi tên ảnh trong JSON/,
+          {
+            selector: '[role="alert"]',
+          },
+        ),
+      ).toBeVisible();
+      expect(m.importQuiz).not.toHaveBeenCalled();
+    });
   });
 });

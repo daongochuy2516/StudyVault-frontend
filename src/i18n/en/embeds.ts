@@ -43,6 +43,14 @@ export const embeds = {
   'embeds.loading': 'Loading question…',
   'embeds.loadError': 'Could not load the question in this lesson.',
   'embeds.previewRef': 'Questions from quiz “{item}”: {refs}',
+  'embeds.checking': 'Checking…',
+  'embeds.check.offline':
+    'Checking this question needs a connection (questions taken from a quiz are graded on the server). When you are back online, click Retry.',
+  'embeds.check.failed': 'Could not check this question. {message}',
+  'embeds.uncheckableUpfront':
+    'This question cannot be checked right now, so it cannot be answered yet.',
+  'embeds.uncheckable':
+    'This question cannot be checked right now: the quiz may have just been switched to exam only, or you can no longer view it. Reload the page to update.',
   'embeds.previewRefBody':
     'The preview does not load questions from the quiz. Open the lesson in the reader to see and try them.',
 
@@ -52,20 +60,25 @@ export const embeds = {
   'embeds.problem.missing':
     'Question {ref} was not found in quiz “{item}”. The quiz must be in the same space and not in the trash; learners only see questions from published quizzes.',
 
+  // Câu của quiz chỉ cho thi (chỉ người soạn thấy câu và khung nhắc này)
+  'embeds.learnerHidden.title': 'Learners do not see this question',
+  'embeds.learnerHidden':
+    'Question {ref} belongs to quiz “{item}”, which is exam only (practice off), so learners do not see it in the lesson; only authors do. Turn on practice for the quiz, or write the question directly in the lesson.',
+
   // Trợ giúp (/help#cau-hoi-trong-bai)
   'embeds.help.title': 'Questions in lessons',
   'embeds.help.intro':
-    'A lesson can include quiz questions right in the text so readers can check themselves. Questions are graded on the device, no sign-in needed.',
+    'A lesson can include quiz questions right in the text so readers can check themselves, no sign-in needed. Questions written in the lesson are graded on the device; questions taken from a quiz are graded on the server, so they need a connection.',
   'embeds.help.ref':
     'Take questions from a quiz in the same space: one line :::quiz item="quiz-slug" ref="p1/12, p1/13" (section/number keys, up to 50 questions per block).',
   'embeds.help.inline':
     'Write a question directly in the lesson: a :::quiz line, then one JSON question like a question in a quiz file (stem, options, answer, explanation…), then a ::: line. Import with AI using the “Chuyển tài liệu thành bài học” (convert material into a lesson) template and turn on “Câu hỏi kiểm tra cuối mỗi mục” (check questions at the end of each section), and Claude writes these blocks for you.',
   'embeds.help.answer':
-    'The answer and explanation appear only after you answer; “Try again” lets you retry. Answers are hidden only in the interface: anyone who can view the quiz can download the answers, just like when taking the quiz.',
+    'The answer and explanation appear only after you answer; “Try again” lets you retry. Questions taken from a quiz: the server sends the answer only after you answer. Questions written in the lesson: the answer is part of the lesson text, so anyone who can view the lesson can read it.',
   'embeds.help.noAttempts':
     'Answering questions in a lesson does not save an attempt and does not count toward progress or spaced review. To have it recorded, take the quiz on the quiz page.',
   'embeds.help.hidden':
-    'Learners do not see questions from draft quizzes, quizzes in the trash or quizzes in another space; authors see an error box so they can fix it.',
+    'Learners do not see questions from draft quizzes, quizzes in the trash, quizzes in another space or exam-only quizzes (practice off); authors see an error box so they can fix it.',
   'embeds.help.version':
     'Lessons that use :::quiz need “version: 2” in the front matter. Older versions of the site (before this feature) show :::quiz blocks as plain text, including the answers of inline questions.',
 } satisfies EnPart<typeof vi>;

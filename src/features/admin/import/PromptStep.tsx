@@ -1,10 +1,13 @@
 import { Check, Copy, ExternalLink, Lightbulb } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { withPreamble } from '../../../ai/onboarding';
 import { Button, useNotify } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import { formatCount } from '../../../lib/format';
 import type { TranslationKey } from '../../../i18n/vi';
 import { copyText } from '../people/password';
+import { AGENT_PATH } from '../onboarding/routes';
 import { InstructionsDownload } from './InstructionsDownload';
 import { SkillDownload } from './SkillDownload';
 
@@ -67,8 +70,12 @@ export function CopyButton({
   );
 }
 
-/** Bước 3: xem prompt, Copy, hướng dẫn gửi cho Claude (P3-13). */
-export function PromptStep({ prompt, attachHint, batchSize, batchTip }: PromptStepProps) {
+/**
+ * Bước 3: xem prompt, Copy, hướng dẫn gửi cho Claude (P3-13). Prompt hiện và copy có lời dặn chung
+ * AGENT_PREAMBLE ở đầu (D-54), như trang /admin/agent.
+ */
+export function PromptStep({ prompt: body, attachHint, batchSize, batchTip }: PromptStepProps) {
+  const prompt = withPreamble(body);
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
@@ -98,7 +105,8 @@ export function PromptStep({ prompt, attachHint, batchSize, batchTip }: PromptSt
             className="min-h-64 w-full resize-y rounded-lg border border-border bg-surface-2 p-3 font-mono text-xs text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
           <p className="text-xs text-muted">
-            {t('import.prompt.chars', { count: formatCount(prompt.length) })}
+            {t('import.prompt.chars', { count: formatCount(prompt.length) })}{' '}
+            {t('onboarding.wizard.preamble')}
           </p>
         </div>
 
@@ -129,6 +137,15 @@ export function PromptStep({ prompt, attachHint, batchSize, batchTip }: PromptSt
           <InstructionsDownload />
           <SkillDownload />
         </div>
+        <p className="text-sm text-muted">
+          {t('onboarding.choices.agentHint')}{' '}
+          <Link
+            to={AGENT_PATH}
+            className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-2 hover:underline sm:min-h-0"
+          >
+            {t('onboarding.choices.agentLink')}
+          </Link>
+        </p>
       </section>
     </div>
   );
