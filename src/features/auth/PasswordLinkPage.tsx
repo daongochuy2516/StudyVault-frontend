@@ -12,14 +12,14 @@ import { SetPasswordForm } from './SetPasswordForm';
 
 type Mode = 'welcome' | 'reset';
 
-/** Trạng thái của trang sau khi bấm link trong email. */
-export type LinkPageState = 'loading' | 'form' | 'signed-in' | 'expired' | 'invalid';
+/** Trạng thái của trang sau khi dùng link trong email (qua /auth/confirm). */
+export type LinkPageState = 'loading' | 'form' | 'signed-in' | 'invalid';
 
 /**
- * Quyết định hiện gì: link hỏng (GoTrue chuyển về kèm error_code) → expired / invalid; có phiên
- * tài khoản thật vừa tạo từ link, hoặc tài khoản được mời chưa đặt mật khẩu (`sv_welcome`, kể cả
- * ở tab khác / sau khi link đã hết hạn nhớ) → form; đã đăng nhập bình thường → signed-in;
- * còn lại (mở thẳng URL, link đã bị client khác dùng) → invalid.
+ * Quyết định hiện gì: có phiên tài khoản thật vừa tạo từ link đặt mật khẩu (trang /auth/confirm
+ * ghi `landing` sau verifyOtp, của đúng tài khoản đang đăng nhập), hoặc tài khoản được mời chưa đặt
+ * mật khẩu (`sv_welcome`, kể cả ở tab khác) → form; đã đăng nhập bình thường → signed-in; còn lại
+ * (mở thẳng URL, chưa đăng nhập) → invalid. Link hết hạn / đã dùng báo ở /auth/confirm.
  */
 export function linkPageState(input: {
   status: 'loading' | 'ready';
@@ -28,19 +28,10 @@ export function linkPageState(input: {
   pendingWelcome?: boolean;
 }): LinkPageState {
   if (input.status === 'loading') return 'loading';
-  const { landing } = input;
-  if (landing?.error) {
-    return landing.error.code === 'otp_expired' || landing.error.code === 'access_denied'
-      ? 'expired'
-      : 'invalid';
-  }
   if (!input.hasAccountSession) return 'invalid';
   if (input.pendingWelcome) return 'form';
-  return landing && PASSWORD_LINK_TYPES.has(landing.type) ? 'form' : 'signed-in';
+  return input.landing ? 'form' : 'signed-in';
 }
-
-/** Link cho phép đặt mật khẩu không cần mật khẩu cũ. Link xác nhận đăng ký / đổi email thì không. */
-const PASSWORD_LINK_TYPES = new Set<AuthLanding['type']>(['recovery', 'invite', 'magiclink']);
 
 function Notice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
@@ -61,7 +52,8 @@ function PasswordLinkPage({ mode }: { mode: Mode }) {
   const state = linkPageState({
     status: auth.status,
     hasAccountSession,
-    landing,
+    // Chỉ tin link của đúng tài khoản đang đăng nhập (người khác dùng chung tab sau đó thì không).
+    landing: landing && landing.uid === auth.user?.id ? landing : null,
     pendingWelcome: isPendingWelcome(auth.user),
   });
   const welcome = mode === 'welcome';
@@ -69,7 +61,7 @@ function PasswordLinkPage({ mode }: { mode: Mode }) {
 
   if (state === 'loading') return <PageSkeleton variant="detail" />;
 
-  if (state === 'expired' || state === 'invalid') {
+  if (state === 'invalid') {
     const canRequest = !welcome && flag;
     return (
       <AuthCard
@@ -90,7 +82,7 @@ function PasswordLinkPage({ mode }: { mode: Mode }) {
               <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
             }
           >
-            {t(state === 'expired' ? 'emailAuth.link.expired' : 'emailAuth.link.invalid')}
+            {t('emailAuth.link.invalid')}
           </Notice>
           {canRequest ? (
             <ButtonLink
@@ -174,7 +166,7 @@ export function WelcomePage() {
   return <PasswordLinkPage mode="welcome" />;
 }
 
-/** /reset-password: bấm link "đặt lại mật khẩu" trong thư (PASSWORD_RECOVERY) → updateUser. */
+/** /reset-password: sau khi dùng link "đặt lại mật khẩu" ở /auth/confirm → updateUser. */
 export function ResetPasswordPage() {
   return <PasswordLinkPage mode="reset" />;
 }

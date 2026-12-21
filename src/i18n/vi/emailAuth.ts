@@ -55,6 +55,47 @@ export const emailAuth = {
   'emailAuth.link.askAdmin': 'Nhờ admin gửi lại liên kết mời cho bạn.',
   'emailAuth.link.askAdminReset': 'Liên hệ admin để được đặt lại mật khẩu.',
 
+  // /auth/confirm: màn xác nhận trước khi dùng link trong thư (10 §4b, D-58)
+  'emailAuth.confirm.recovery.title': 'Đặt mật khẩu qua liên kết',
+  'emailAuth.confirm.recovery.body':
+    'Liên kết này đăng nhập vào tài khoản nhận thư để đặt mật khẩu mới (đặt lại mật khẩu, hoặc lời mời của admin).',
+  'emailAuth.confirm.recovery.submit': 'Tiếp tục đặt mật khẩu',
+  'emailAuth.confirm.invite.title': 'Nhận lời mời',
+  'emailAuth.confirm.invite.body':
+    'Liên kết này đăng nhập vào tài khoản được mời để bạn đặt mật khẩu.',
+  'emailAuth.confirm.invite.submit': 'Nhận lời mời',
+  'emailAuth.confirm.magiclink.title': 'Đăng nhập bằng liên kết',
+  'emailAuth.confirm.magiclink.body': 'Liên kết này đăng nhập vào tài khoản nhận thư.',
+  'emailAuth.confirm.magiclink.submit': 'Đăng nhập',
+  'emailAuth.confirm.signup.title': 'Xác nhận email',
+  'emailAuth.confirm.signup.body':
+    'Liên kết này xác nhận email, kích hoạt tài khoản rồi đăng nhập vào tài khoản đó.',
+  'emailAuth.confirm.signup.submit': 'Xác nhận email',
+  'emailAuth.confirm.emailChange.title': 'Xác nhận đổi email',
+  'emailAuth.confirm.emailChange.body': 'Liên kết này xác nhận địa chỉ email mới của tài khoản.',
+  'emailAuth.confirm.emailChange.submit': 'Xác nhận',
+  'emailAuth.confirm.target': 'Liên kết này dành cho',
+  'emailAuth.confirm.notice':
+    'Liên kết chỉ được dùng khi bạn bấm nút. Chỉ tiếp tục nếu email trên là của bạn và chính bạn vừa yêu cầu hoặc vừa được mời: liên kết do người khác gửi có thể đăng nhập bạn vào tài khoản của họ.',
+  'emailAuth.confirm.cancel': 'Huỷ',
+  'emailAuth.confirm.conflictTitle': 'Bạn đang đăng nhập',
+  'emailAuth.confirm.conflictBody':
+    'Thiết bị này đang đăng nhập {who}. Dùng liên kết sẽ đăng xuất tài khoản này rồi đăng nhập vào tài khoản nhận thư.',
+  'emailAuth.confirm.someAccount': 'một tài khoản',
+  'emailAuth.confirm.signOutContinue': 'Đăng xuất và tiếp tục',
+  'emailAuth.confirm.keepSession': 'Huỷ, giữ tài khoản này',
+  'emailAuth.confirm.offTitle': 'Chưa nhận liên kết qua email',
+  'emailAuth.confirm.offBody':
+    'Trang này chưa bật đăng nhập qua email nên không dùng được liên kết. Liên hệ admin.',
+  'emailAuth.confirm.errorTitle': 'Chưa dùng được liên kết',
+  'emailAuth.confirm.retry': 'Thử lại',
+  'emailAuth.confirm.invitedHint': 'Liên kết mời của admin hết hạn thì nhờ admin gửi lại.',
+  'emailAuth.confirm.signedOutNote': 'Bạn đã được đăng xuất khỏi tài khoản trước đó.',
+  'emailAuth.confirm.doneTitle': 'Đã xác nhận',
+  'emailAuth.confirm.doneBody':
+    'Liên kết đã được dùng. Nếu được yêu cầu, mở tiếp liên kết gửi tới email còn lại; xong thì đăng nhập như thường.',
+  'emailAuth.confirm.signedIn': 'Đã đăng nhập: {email}',
+
   // /signup khi bật xác nhận email
   'emailAuth.signup.checkTitle': 'Kiểm tra hộp thư',
   'emailAuth.signup.checkBody':
@@ -106,6 +147,8 @@ export const emailAuth = {
     'Tài khoản này đã được dùng nên không gửi liên kết mời được. Muốn đổi mật khẩu cho người này thì dùng "Đặt lại mật khẩu" ở danh sách người dùng.',
   'emailAuth.error.invalidDelivery': 'Cách gửi không hợp lệ.',
   'emailAuth.error.otpExpired': 'Liên kết đã hết hạn hoặc đã được dùng.',
+  'emailAuth.error.emailMismatch':
+    'Liên kết không thuộc về email ghi trên nó nên đã bị từ chối, và bạn đã được đăng xuất. Đừng dùng liên kết do người khác gửi.',
 
   // /help#quen-mat-khau
   'emailAuth.help.title': 'Quên mật khẩu, đặt mật khẩu',

@@ -56,6 +56,48 @@ export const emailAuth = {
   'emailAuth.link.askAdmin': 'Ask an admin to send you a new invitation link.',
   'emailAuth.link.askAdminReset': 'Contact an admin to reset your password.',
 
+  // /auth/confirm: màn xác nhận trước khi dùng link trong thư (10 §4b, D-58)
+  'emailAuth.confirm.recovery.title': 'Set a password with this link',
+  'emailAuth.confirm.recovery.body':
+    'This link signs in to the account that received the email so you can set a new password (a password reset, or an invitation from an admin).',
+  'emailAuth.confirm.recovery.submit': 'Continue to set password',
+  'emailAuth.confirm.invite.title': 'Accept invitation',
+  'emailAuth.confirm.invite.body':
+    'This link signs in to the invited account so you can set a password.',
+  'emailAuth.confirm.invite.submit': 'Accept invitation',
+  'emailAuth.confirm.magiclink.title': 'Sign in with a link',
+  'emailAuth.confirm.magiclink.body': 'This link signs in to the account that received the email.',
+  'emailAuth.confirm.magiclink.submit': 'Sign in',
+  'emailAuth.confirm.signup.title': 'Confirm your email',
+  'emailAuth.confirm.signup.body':
+    'This link confirms the email, activates the account and signs in to it.',
+  'emailAuth.confirm.signup.submit': 'Confirm email',
+  'emailAuth.confirm.emailChange.title': 'Confirm email change',
+  'emailAuth.confirm.emailChange.body': "This link confirms the account's new email address.",
+  'emailAuth.confirm.emailChange.submit': 'Confirm',
+  'emailAuth.confirm.target': 'This link is for',
+  'emailAuth.confirm.notice':
+    'The link is only used when you press the button. Continue only if the email above is yours and you just asked for it or were just invited: a link sent by someone else can sign you in to their account.',
+  'emailAuth.confirm.cancel': 'Cancel',
+  'emailAuth.confirm.conflictTitle': 'You are signed in',
+  'emailAuth.confirm.conflictBody':
+    'This device is signed in as {who}. Using the link signs that account out, then signs in to the account that received the email.',
+  'emailAuth.confirm.someAccount': 'an account',
+  'emailAuth.confirm.signOutContinue': 'Sign out and continue',
+  'emailAuth.confirm.keepSession': 'Cancel, stay signed in',
+  'emailAuth.confirm.offTitle': 'Email links are not enabled',
+  'emailAuth.confirm.offBody':
+    'This site has not turned on email sign-in, so the link cannot be used. Contact an admin.',
+  'emailAuth.confirm.errorTitle': 'The link could not be used',
+  'emailAuth.confirm.retry': 'Try again',
+  'emailAuth.confirm.invitedHint':
+    'If an admin invitation link has expired, ask the admin to send a new one.',
+  'emailAuth.confirm.signedOutNote': 'You have been signed out of the previous account.',
+  'emailAuth.confirm.doneTitle': 'Confirmed',
+  'emailAuth.confirm.doneBody':
+    'The link has been used. If asked, also open the link sent to your other email address; then sign in as usual.',
+  'emailAuth.confirm.signedIn': 'Signed in: {email}',
+
   // /signup khi bật xác nhận email
   'emailAuth.signup.checkTitle': 'Check your inbox',
   'emailAuth.signup.checkBody':
@@ -110,6 +152,8 @@ export const emailAuth = {
     'This account is already in use, so an invitation link cannot be sent. To change this person’s password, use "Reset password" in the user list.',
   'emailAuth.error.invalidDelivery': 'Invalid delivery method.',
   'emailAuth.error.otpExpired': 'The link has expired or has already been used.',
+  'emailAuth.error.emailMismatch':
+    'The link does not belong to the email shown on it, so it was rejected and you have been signed out. Do not use links sent by someone else.',
 
   // /help#quen-mat-khau
   'emailAuth.help.title': 'Forgot password, set password',

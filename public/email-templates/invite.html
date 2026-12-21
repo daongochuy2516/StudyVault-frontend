@@ -10,7 +10,13 @@
     Mẫu email của GoTrue (StudyVault, D-48). GoTrue tải file này qua URL đặt trong
     GOTRUE_MAILER_TEMPLATES_* (xem docs/project/plan/deployment-and-ops.md, mục email).
     Không dùng ảnh, font hay CSS từ ngoài: mọi kiểu viết inline để hộp thư nào cũng hiện đúng.
-    Biến của GoTrue dùng ở đây: .ConfirmationURL, .Email, .SiteURL, .Data (user_metadata).
+    Biến của GoTrue dùng ở đây: .TokenHash, .SiteURL, .Email, .Data (user_metadata).
+    Liên kết về trang /auth/confirm của app (10 §4b, D-58), không dùng .ConfirmationURL: app chỉ
+    gọi verifyOtp(token_hash, type) khi người nhận bấm nút xác nhận, nên máy quét link của hộp
+    thư hay một liên kết do người khác gửi không tự đăng nhập ai.
+    email = .Email: app hiện email này trước khi bấm và sau verifyOtp so với email của tài khoản
+    vừa đăng nhập, lệch thì đăng xuất (chặn link do người khác gửi). Biến trong query luôn qua
+    `| urlquery` (html/template không mã hoá lại trong href; trong thẻ span thì cần).
   -->
   <body style="margin: 0; padding: 0; background: #f4f4f5; color: #18181b">
     <div style="display: none; max-height: 0; overflow: hidden">
@@ -60,7 +66,7 @@
                 style="padding: 8px 28px 8px; font-family: Arial, Helvetica, sans-serif"
               >
                 <a
-                  href="{{ .ConfirmationURL }}"
+                  href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite&amp;email={{ .Email | urlquery }}"
                   style="
                     display: inline-block;
                     padding: 12px 20px;
@@ -91,7 +97,8 @@
                 </p>
                 <p style="margin: 12px 0 0">
                   Nút không bấm được? Chép liên kết này vào trình duyệt:<br />
-                  <span style="word-break: break-all; color: #4f46e5">{{ .ConfirmationURL }}</span>
+                  <!-- prettier-ignore -->
+                  <span style="word-break: break-all; color: #4f46e5">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite&amp;email={{ .Email | urlquery }}</span>
                 </p>
               </td>
             </tr>

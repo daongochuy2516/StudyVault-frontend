@@ -40,7 +40,7 @@ const invited: AuthState = {
   isAccount: true,
 };
 
-const recovery: AuthLanding = { type: 'recovery', path: '/welcome', error: null, at: 1 };
+const recovery: AuthLanding = { type: 'recovery', path: '/welcome', uid: 'u1', at: 1 };
 
 function renderAt(url: string) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -64,22 +64,11 @@ describe('linkPageState', () => {
   it('đang tải phiên', () => {
     expect(linkPageState({ ...base, status: 'loading' })).toBe('loading');
   });
-  it('link hỏng thắng mọi thứ (kể cả đang đăng nhập)', () => {
-    const err = (code: string): AuthLanding => ({
-      ...recovery,
-      type: null,
-      error: { code, description: '' },
-    });
-    expect(linkPageState({ ...base, landing: err('otp_expired') })).toBe('expired');
-    expect(linkPageState({ ...base, landing: err('access_denied') })).toBe('expired');
-    expect(linkPageState({ ...base, landing: err('bad_jwt') })).toBe('invalid');
-  });
   it('có phiên từ link recovery / invite / magiclink → form', () => {
     expect(linkPageState(base)).toBe('form');
     expect(linkPageState({ ...base, landing: { ...recovery, type: 'magiclink' } })).toBe('form');
   });
-  it('link xác nhận đăng ký không mở form đặt mật khẩu; đăng nhập thường → signed-in', () => {
-    expect(linkPageState({ ...base, landing: { ...recovery, type: 'signup' } })).toBe('signed-in');
+  it('không vừa dùng link đặt mật khẩu (đăng nhập thường) → signed-in', () => {
     expect(linkPageState({ ...base, landing: null })).toBe('signed-in');
   });
   it('không có phiên tài khoản (khách / ẩn danh) → invalid', () => {
@@ -87,10 +76,7 @@ describe('linkPageState', () => {
   });
   it('người được mời chưa đặt mật khẩu (sv_welcome): form kể cả khi không còn nhớ link', () => {
     expect(linkPageState({ ...base, landing: null, pendingWelcome: true })).toBe('form');
-    expect(
-      linkPageState({ ...base, landing: { ...recovery, type: 'signup' }, pendingWelcome: true }),
-    ).toBe('form');
-    // Link hỏng / không có phiên vẫn thắng.
+    // Không có phiên vẫn thắng.
     expect(linkPageState({ ...base, hasAccountSession: false, pendingWelcome: true })).toBe(
       'invalid',
     );
@@ -148,21 +134,23 @@ describe('WelcomePage / ResetPasswordPage', () => {
     expect(screen.queryByText('Trang chủ')).not.toBeInTheDocument();
   });
 
-  it('link hết hạn ở /reset-password: cờ bật thì mời gửi link mới', () => {
+  it('/reset-password khi chưa đăng nhập: cờ bật thì mời gửi link mới', () => {
     vi.stubEnv('VITE_EMAIL_AUTH_ENABLED', 'true');
     authState.current = guest;
-    api.getAuthLanding.mockReturnValue({
-      type: null,
-      path: '/reset-password',
-      error: { code: 'otp_expired', description: '' },
-      at: 1,
-    });
+    api.getAuthLanding.mockReturnValue(null);
     renderAt('/reset-password');
-    expect(screen.getByText(/Liên kết đã hết hạn hoặc đã được dùng/)).toBeInTheDocument();
+    expect(screen.getByText(/Không tìm thấy liên kết hợp lệ/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Gửi liên kết mới' })).toHaveAttribute(
       'href',
       '/forgot-password',
     );
+  });
+
+  it('bản ghi link của tài khoản khác (dùng chung tab) không mở form đặt mật khẩu', () => {
+    api.getAuthLanding.mockReturnValue({ ...recovery, uid: 'nguoi-truoc' });
+    renderAt('/reset-password');
+    expect(screen.getByRole('heading', { name: 'Bạn đang đăng nhập' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Mật khẩu mới/)).not.toBeInTheDocument();
   });
 
   it('/welcome không có link hợp lệ: nhờ admin gửi lại (không tự gửi được)', () => {

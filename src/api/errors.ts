@@ -95,6 +95,7 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
   user_not_found: 'emailAuth.error.userNotFound',
   invalid_delivery: 'emailAuth.error.invalidDelivery',
   otp_expired: 'emailAuth.error.otpExpired',
+  email_mismatch: 'emailAuth.error.emailMismatch',
   not_pending: 'emailAuth.error.notPending',
   // 015_trash (W2, D-42)
   in_trash: 'trash.error.inTrash',

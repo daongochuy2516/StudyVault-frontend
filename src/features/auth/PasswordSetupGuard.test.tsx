@@ -1,51 +1,25 @@
 import type { User } from '@supabase/supabase-js';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AuthLanding } from '../../api/auth';
+import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthState } from '../../auth/AuthContext';
 import { isPendingWelcome, passwordSetupRedirect, PasswordSetupGuard } from './PasswordSetupGuard';
 
-const api = vi.hoisted(() => ({
-  getAuthLanding: vi.fn<() => AuthLanding | null>(),
-  retargetAuthLanding: vi.fn<(path: string) => void>(),
-}));
-vi.mock('../../api/auth', () => ({
-  getAuthLanding: api.getAuthLanding,
-  retargetAuthLanding: api.retargetAuthLanding,
-}));
-
 const pending = { user_metadata: { sv_welcome: true }, is_anonymous: false };
 const active = { user_metadata: { display_name: 'A' }, is_anonymous: false };
-const recoveryAtRoot: AuthLanding = { type: 'recovery', path: '/', error: null, at: 1 };
 
 describe('passwordSetupRedirect', () => {
-  const base = { status: 'ready' as const, pathname: '/help', landing: null };
+  const base = { status: 'ready' as const, pathname: '/help' };
 
-  it('tài khoản còn sv_welcome: mọi trang → /welcome, trừ hai trang đặt mật khẩu', () => {
+  it('tài khoản còn sv_welcome: mọi trang → /welcome, trừ hai trang đặt mật khẩu và /auth/confirm', () => {
     expect(passwordSetupRedirect({ ...base, user: pending })).toBe('/welcome');
     expect(passwordSetupRedirect({ ...base, user: pending, pathname: '/' })).toBe('/welcome');
     expect(passwordSetupRedirect({ ...base, user: pending, pathname: '/welcome' })).toBeNull();
     expect(
       passwordSetupRedirect({ ...base, user: pending, pathname: '/reset-password' }),
     ).toBeNull();
-  });
-
-  it('GoTrue lùi về SITE_URL (link recovery rơi vào /): → /reset-password; người được mời → /welcome', () => {
-    expect(
-      passwordSetupRedirect({ ...base, user: active, pathname: '/', landing: recoveryAtRoot }),
-    ).toBe('/reset-password');
-    expect(
-      passwordSetupRedirect({ ...base, user: pending, pathname: '/', landing: recoveryAtRoot }),
-    ).toBe('/welcome');
-    // Đã chuyển rồi (landing trỏ về trang đặt mật khẩu), link lỗi, link xác nhận đăng ký: thôi.
-    for (const landing of [
-      { ...recoveryAtRoot, path: '/reset-password' },
-      { ...recoveryAtRoot, type: null, error: { code: 'otp_expired', description: '' } },
-      { ...recoveryAtRoot, type: 'signup' as const },
-    ]) {
-      expect(passwordSetupRedirect({ ...base, user: active, pathname: '/', landing })).toBeNull();
-    }
+    // Đang cầm token của link trong thư: chuyển đi là mất link.
+    expect(passwordSetupRedirect({ ...base, user: pending, pathname: '/auth/confirm' })).toBeNull();
   });
 
   it('khách, phiên ẩn danh, đang tải, tài khoản bình thường: không làm gì', () => {
@@ -102,11 +76,6 @@ function renderAt(url: string, auth: AuthState | null) {
 }
 
 describe('PasswordSetupGuard', () => {
-  beforeEach(() => {
-    api.getAuthLanding.mockReset().mockReturnValue(null);
-    api.retargetAuthLanding.mockReset();
-  });
-
   it('người được mời chưa đặt mật khẩu rời /welcome → bị đưa về /welcome', () => {
     renderAt('/help', authWith({ id: 'u1', ...pending }));
     expect(screen.getByText('Trang chào mừng')).toBeInTheDocument();
@@ -116,13 +85,6 @@ describe('PasswordSetupGuard', () => {
   it('đã đặt mật khẩu (sv_welcome xoá) → đi lại bình thường', () => {
     renderAt('/help', authWith({ id: 'u1', ...active }));
     expect(screen.getByText('Trợ giúp')).toBeInTheDocument();
-  });
-
-  it('link recovery rơi vào / → /reset-password và ghi lại trang đích để chỉ chuyển một lần', () => {
-    api.getAuthLanding.mockReturnValue(recoveryAtRoot);
-    renderAt('/', authWith({ id: 'u1', ...active }));
-    expect(screen.getByText('Trang đặt lại')).toBeInTheDocument();
-    expect(api.retargetAuthLanding).toHaveBeenCalledWith('/reset-password');
   });
 
   it('không có AuthProvider (test, xem trước): không làm gì', () => {

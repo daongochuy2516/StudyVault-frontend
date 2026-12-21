@@ -87,61 +87,71 @@ export async function setNewPassword(password: string) {
   if (error) throw fromAuth(error);
 }
 
-/** Loại link GoTrue gửi kèm trong `#type=` khi chuyển về app (luồng implicit). */
-export type AuthLandingType = 'recovery' | 'invite' | 'magiclink' | 'signup' | 'email_change';
-
-export interface AuthLanding {
-  type: AuthLandingType | null;
-  /** Trang link trỏ về (/welcome, /reset-password…). */
-  path: string;
-  /** Link hỏng / hết hạn: GoTrue chuyển về kèm `error_code` thay vì token. */
-  error: { code: string; description: string } | null;
-  at: number;
-}
-
-const LANDING_TYPES = new Set<string>([
+/** Loại link trong thư (tham số `type` của /auth/confirm, cũng là `type` của `verifyOtp`). */
+export const EMAIL_LINK_TYPES = [
   'recovery',
   'invite',
   'magiclink',
   'signup',
+  'email',
   'email_change',
-]);
-export const AUTH_LANDING_KEY = 'sv:auth-landing:v1';
-/** Bằng hạn mặc định của link recovery (GOTRUE_MAILER_OTP_EXP = 1 giờ). */
-const LANDING_TTL_MS = 60 * 60_000;
+] as const;
+export type EmailLinkType = (typeof EMAIL_LINK_TYPES)[number];
 
-/** Đọc tham số GoTrue gắn vào URL khi chuyển về app (`#access_token=…&type=recovery` hoặc
- *  `#error=…&error_code=otp_expired`). Không phải link của Auth thì trả null. */
-export function parseAuthLanding(href: string, now = Date.now()): AuthLanding | null {
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return null;
-  }
-  const params = new URLSearchParams(url.search);
-  for (const [k, v] of new URLSearchParams(url.hash.replace(/^#/, ''))) params.set(k, v);
-  const hasToken = params.has('access_token');
-  const errorCode = params.get('error_code') ?? params.get('error');
-  if (!hasToken && !errorCode) return null;
-  const type = params.get('type');
+export interface EmailLinkResult {
+  /** Tài khoản của phiên vừa tạo (null nếu GoTrue không trả user). */
+  userId: string | null;
+  /** Email của tài khoản vừa xác nhận (GoTrue trả về), để báo cho người dùng. */
+  email: string | null;
+  /** Email mới đang chờ xác nhận (đổi email), cũng là email của tài khoản này. */
+  newEmail: string | null;
+  /** Người được mời chưa đặt mật khẩu (`sv_welcome`): đưa sang /welcome thay vì /reset-password. */
+  pendingWelcome: boolean;
+  /** GoTrue cấp phiên chưa (đổi email hai bước: lần xác nhận đầu không có phiên). */
+  hasSession: boolean;
+}
+
+/**
+ * Dùng link trong thư (10 §4b, D-58): đổi `token_hash` thành phiên. Chỉ trang /auth/confirm gọi,
+ * và chỉ sau khi người dùng bấm xác nhận; app không bao giờ tự đọc token trên URL
+ * (`detectSessionInUrl: false` ở lib/supabase.ts). Thành công thì auth-js thay phiên đang có.
+ */
+export async function verifyEmailLink(
+  tokenHash: string,
+  type: EmailLinkType,
+): Promise<EmailLinkResult> {
+  const { data, error } = await db().auth.verifyOtp({ token_hash: tokenHash, type });
+  if (error) throw fromAuth(error);
   return {
-    type: type && LANDING_TYPES.has(type) ? (type as AuthLandingType) : null,
-    path: url.pathname,
-    error: hasToken
-      ? null
-      : {
-          code: errorCode ?? 'unknown',
-          description: (params.get('error_description') ?? '').slice(0, 300),
-        },
-    at: now,
+    userId: data.user?.id ?? null,
+    email: data.user?.email ?? null,
+    newEmail: data.user?.new_email ?? null,
+    pendingWelcome: data.user?.user_metadata?.sv_welcome === true,
+    hasSession: Boolean(data.session?.access_token),
   };
 }
 
+/** Loại link cho phép đặt mật khẩu không cần mật khẩu cũ (/welcome, /reset-password). */
+export type AuthLandingType = 'recovery' | 'invite' | 'magiclink';
+
+/** Vừa dùng một link đặt mật khẩu trong tab này (trang /auth/confirm ghi, sau verifyOtp). */
+export interface AuthLanding {
+  type: AuthLandingType;
+  /** Trang đã chuyển tới (/welcome, /reset-password…). */
+  path: string;
+  /** Tài khoản của phiên tạo từ link: trang đặt mật khẩu chỉ tin bản ghi của đúng người này. */
+  uid: string;
+  at: number;
+}
+
+export const AUTH_LANDING_KEY = 'sv:auth-landing:v2';
+/** Bằng hạn mặc định của link recovery (GOTRUE_MAILER_OTP_EXP = 1 giờ). */
+const LANDING_TTL_MS = 60 * 60_000;
+
 const storedLandingSchema = z.object({
-  type: z.enum(['recovery', 'invite', 'magiclink', 'signup', 'email_change']).nullable(),
+  type: z.enum(['recovery', 'invite', 'magiclink']),
   path: z.string().max(200),
-  error: z.null(),
+  uid: z.string().min(1).max(64),
   at: z.number(),
 });
 
@@ -156,25 +166,24 @@ function sessionStore(): Storage | null {
 let landing: AuthLanding | null = null;
 
 /**
- * Chụp lại tham số link Auth ngay khi module này nạp (cùng lúc với client Supabase, trước khi
- * client đổi token trong `#…` thành phiên rồi xoá hash). Link hợp lệ được nhớ trong sessionStorage
- * để tải lại /welcome giữa chừng vẫn còn biết người dùng đến từ link (chưa đặt mật khẩu).
+ * Ghi lại "vừa vào bằng link đặt mật khẩu" sau khi verifyOtp thành công, nhớ trong sessionStorage
+ * để tải lại /welcome hay /reset-password giữa chừng vẫn còn form. Không còn đọc từ URL: một link
+ * `#access_token=…&type=recovery` do người khác gửi không mở được form đặt mật khẩu nữa.
  */
-export function captureAuthLanding(href: string, now = Date.now()): AuthLanding | null {
-  const found = parseAuthLanding(href, now);
-  if (!found) return null;
-  landing = found;
-  if (!found.error) {
-    try {
-      sessionStore()?.setItem(AUTH_LANDING_KEY, JSON.stringify(found));
-    } catch {
-      // hết chỗ / bị chặn: vẫn còn bản trong bộ nhớ
-    }
+export function rememberAuthLanding(
+  input: { type: AuthLandingType; path: string; uid: string },
+  now = Date.now(),
+): AuthLanding {
+  landing = { ...input, at: now };
+  try {
+    sessionStore()?.setItem(AUTH_LANDING_KEY, JSON.stringify(landing));
+  } catch {
+    // hết chỗ / bị chặn: vẫn còn bản trong bộ nhớ
   }
-  return found;
+  return landing;
 }
 
-/** Link Auth của lần mở trang này (hoặc của lần trước trong cùng tab, còn hạn). */
+/** Link đặt mật khẩu đã dùng trong tab này (còn hạn), hoặc null. */
 export function getAuthLanding(now = Date.now()): AuthLanding | null {
   if (landing) return landing;
   const raw = sessionStore()?.getItem(AUTH_LANDING_KEY);
@@ -193,31 +202,17 @@ export function getAuthLanding(now = Date.now()): AuthLanding | null {
   return parsed.data;
 }
 
-/** Ghi lại trang đích của link (sau khi chuyển người dùng từ trang GoTrue lùi về, vd. SITE_URL,
- *  sang /welcome hay /reset-password), để chỉ chuyển một lần. */
-export function retargetAuthLanding(path: string) {
-  const current = getAuthLanding();
-  if (!current) return;
-  landing = { ...current, path };
-  if (!current.error) {
-    try {
-      sessionStore()?.setItem(AUTH_LANDING_KEY, JSON.stringify(landing));
-    } catch {
-      // bỏ qua: bản trong bộ nhớ đã đổi
-    }
-  }
-}
-
 export function clearAuthLanding() {
   landing = null;
   try {
-    sessionStore()?.removeItem(AUTH_LANDING_KEY);
+    const store = sessionStore();
+    store?.removeItem(AUTH_LANDING_KEY);
+    // Bản cũ (luồng implicit, trước D-58): không còn ai đọc.
+    store?.removeItem('sv:auth-landing:v1');
   } catch {
     // bỏ qua
   }
 }
-
-if (typeof window !== 'undefined') captureAuthLanding(window.location.href);
 
 export async function signOut() {
   if (!supabase) return;

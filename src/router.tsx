@@ -26,6 +26,12 @@ const ResetPasswordPage = lazy(() =>
 const WelcomePage = lazy(() =>
   import('./features/auth/PasswordLinkPage').then((m) => ({ default: m.WelcomePage })),
 );
+// Link trong thư mang token_hash về đây; chỉ dùng khi người dùng bấm xác nhận (10 §4b, D-58).
+const ConfirmEmailLinkPage = lazy(() =>
+  import('./features/auth/ConfirmEmailLinkPage').then((m) => ({
+    default: m.ConfirmEmailLinkPage,
+  })),
+);
 const AccountPage = lazy(() =>
   import('./features/account/AccountPage').then((m) => ({ default: m.AccountPage })),
 );
@@ -107,6 +113,14 @@ export const routes: RouteObject[] = [
         element: (
           <Lazy>
             <WelcomePage />
+          </Lazy>
+        ),
+      },
+      {
+        path: 'auth/confirm',
+        element: (
+          <Lazy>
+            <ConfirmEmailLinkPage />
           </Lazy>
         ),
       },
