@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -252,7 +252,8 @@ describe('SpaceGate + ItemPage khi mất mạng', () => {
     await seed(ANON);
     const { rerender } = renderAt('/s/kinh-te/trac-nghiem');
     expect(await screen.findByText('Quiz Trắc nghiệm chương 1')).toBeInTheDocument();
-    expect(h.quizMounts).toBe(1);
+    // useEffect của trình làm quiz có thể chạy sau lần vẽ đầu khi máy CI chậm.
+    await waitFor(() => expect(h.quizMounts).toBe(1));
 
     // Có mạng: TanStack chạy tiếp query đang dừng (pending + fetching, chưa có dữ liệu).
     h.access = FETCHING;
