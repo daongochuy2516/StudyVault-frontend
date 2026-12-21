@@ -8,14 +8,15 @@ import {
 import { useEffect } from 'react';
 import { z } from 'zod';
 import type { ImportMode, ImportPayload } from '../features/quiz/types';
-import { ApiError } from './errors';
+import type { Database, Json } from '../lib/database.types';
+import { db } from './client';
+import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
 import { buildSaveLessonPayload, type SaveLessonInput } from './lessons';
 import type { ImportSource } from './quizzes';
-import { callRpc } from './untyped';
 
-// Lịch sử nhập + hoàn tác (012_import_history, D-37). RPC chưa có trong database.types.ts: gọi qua
-// callRpc, mọi jsonb qua zod.
+// Lịch sử nhập + hoàn tác (012_import_history, D-37). RPC có kiểu sinh tự động (database.types.ts
+// sau 012); mọi jsonb trả về vẫn qua zod.
 
 /** Chế độ ghi của một lần nhập (import_runs.mode). */
 export type ImportRunMode = 'append' | 'replace_section' | 'replace_all' | 'new_section' | 'lesson';
@@ -69,6 +70,16 @@ const undoResultSchema = z.object({
 });
 export type UndoResult = z.infer<typeof undoResultSchema>;
 
+type Functions = Database['public']['Functions'];
+type ImportFn = 'list_import_runs' | 'undo_import_run' | 'import_quiz' | 'save_lesson';
+
+/** Gọi một RPC nhập liệu; kết quả qua zod ở nơi gọi nên trả `unknown`. Lỗi → ApiError. */
+async function rpc<K extends ImportFn>(fn: K, args: Functions[K]['Args']): Promise<unknown> {
+  const { data, error } = await db().rpc(fn, args);
+  if (error) throw fromPostgrest(error);
+  return data;
+}
+
 function parse<T>(schema: z.ZodType<T>, data: unknown): T {
   const parsed = schema.safeParse(data);
   if (!parsed.success) throw new ApiError('invalid_input', undefined, { cause: parsed.error });
@@ -77,7 +88,7 @@ function parse<T>(schema: z.ZodType<T>, data: unknown): T {
 
 /** 50 lần nhập gần nhất của mục (mới trước). Không sửa được mục → ApiError forbidden / not_found. */
 export async function listImportRuns(itemId: string): Promise<ImportRun[]> {
-  return parse(z.array(importRunSchema), await callRpc('list_import_runs', { p_item_id: itemId }));
+  return parse(z.array(importRunSchema), await rpc('list_import_runs', { p_item_id: itemId }));
 }
 
 /** Khoá cache của quiz / bài học mà lịch sử nhập theo dõi. */
@@ -133,10 +144,7 @@ export function useImportRuns(
  * lần nhập (ApiError 'stale' nếu không force).
  */
 export async function undoImportRun(runId: string, force = false): Promise<UndoResult> {
-  return parse(
-    undoResultSchema,
-    await callRpc('undo_import_run', { p_run_id: runId, p_force: force }),
-  );
+  return parse(undoResultSchema, await rpc('undo_import_run', { p_run_id: runId, p_force: force }));
 }
 
 export interface UndoImportVars {
@@ -211,9 +219,9 @@ export function buildImportQuizPayload(payload: ImportPayload, source: ImportRun
 export async function importQuizWithRun(v: ImportQuizRunVars): Promise<ImportQuizRunResult> {
   return parse(
     importQuizResultSchema,
-    await callRpc('import_quiz', {
+    await rpc('import_quiz', {
       p_item_id: v.itemId,
-      p_payload: buildImportQuizPayload(v.payload, v.source),
+      p_payload: buildImportQuizPayload(v.payload, v.source) as unknown as Json,
       p_mode: v.mode,
     }),
   );
@@ -259,9 +267,9 @@ export function buildImportLessonPayload(
 export async function importLessonWithRun(v: ImportLessonRunVars): Promise<ImportLessonRunResult> {
   return parse(
     lessonResultSchema,
-    await callRpc('save_lesson', {
+    await rpc('save_lesson', {
       p_item_id: v.itemId,
-      p_lesson: buildImportLessonPayload(v.input, v.source),
+      p_lesson: buildImportLessonPayload(v.input, v.source) as unknown as Json,
     }),
   );
 }

@@ -4,6 +4,7 @@ import {
   ScrollText,
   Settings,
   Ticket,
+  Trash2,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -65,6 +66,7 @@ export const ADMIN_NAV: readonly AdminNavEntry[] = [
     icon: ScrollText,
     need: 'admin',
   },
+  { id: 'trash', to: '/admin/trash', labelKey: 'trash.nav', icon: Trash2, need: 'editor' },
 ];
 
 export interface NavViewer {

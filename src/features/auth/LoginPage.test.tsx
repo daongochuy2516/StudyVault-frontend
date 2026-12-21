@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
 import type { AuthState } from '../../auth/AuthContext';
 import { ToastProvider } from '../../components/ui';
@@ -36,6 +36,11 @@ vi.mock('../../auth/AuthContext', () => ({ useAuth: () => authState.current }));
 
 const guest = { ...authState.current };
 
+function ForgotProbe() {
+  const { state } = useLocation();
+  return <p>Trang quên mật khẩu {JSON.stringify(state)}</p>;
+}
+
 function renderAt(url: string) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return render(
@@ -44,6 +49,7 @@ function renderAt(url: string) {
         <MemoryRouter initialEntries={[url]}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotProbe />} />
             <Route path="/s/:slug" element={<p>Trang đích</p>} />
             <Route path="/" element={<p>Trang chủ</p>} />
           </Routes>
@@ -124,5 +130,22 @@ describe('LoginPage', () => {
     renderAt('/login');
     await user.click(screen.getByRole('button', { name: 'Quên mật khẩu?' }));
     expect(screen.getByText('Liên hệ admin để đặt lại mật khẩu.')).toBeInTheDocument();
+  });
+
+  describe('cờ email bật (D-48)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('"Quên mật khẩu?" là link sang /forgot-password, mang theo email đã gõ qua state', async () => {
+      vi.stubEnv('VITE_EMAIL_AUTH_ENABLED', 'true');
+      const user = userEvent.setup();
+      renderAt('/login');
+      await user.type(screen.getByLabelText(/^Email/), ' ban@vidu.vn ');
+      await user.click(screen.getByRole('link', { name: 'Quên mật khẩu?' }));
+      expect(
+        await screen.findByText('Trang quên mật khẩu {"email":"ban@vidu.vn"}'),
+      ).toBeInTheDocument();
+    });
   });
 });

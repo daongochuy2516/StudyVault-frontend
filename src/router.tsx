@@ -3,6 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import { RequireAccount, RequireRole } from './auth/guards';
 import { AppLayout } from './components/AppLayout';
 import { PageSkeleton } from './components/ui';
+import { PasswordSetupGuard } from './features/auth/PasswordSetupGuard';
 import { NotFoundPage } from './features/errors/NotFoundPage';
 import { HomePage } from './features/home/HomePage';
 import { ItemPage } from './features/space/ItemPage';
@@ -14,6 +15,16 @@ const LoginPage = lazy(() =>
 );
 const SignupPage = lazy(() =>
   import('./features/auth/SignupPage').then((m) => ({ default: m.SignupPage })),
+);
+// Link email (P6-06, D-48): quên mật khẩu, đặt lại mật khẩu, chào mừng người được mời.
+const ForgotPasswordPage = lazy(() =>
+  import('./features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('./features/auth/PasswordLinkPage').then((m) => ({ default: m.ResetPasswordPage })),
+);
+const WelcomePage = lazy(() =>
+  import('./features/auth/PasswordLinkPage').then((m) => ({ default: m.WelcomePage })),
 );
 const AccountPage = lazy(() =>
   import('./features/account/AccountPage').then((m) => ({ default: m.AccountPage })),
@@ -35,6 +46,7 @@ const AdminUserDetailPage = lazy(() => import('./features/admin/people/AdminUser
 const AdminInvitesPage = lazy(() => import('./features/admin/people/AdminInvitesPage'));
 const AdminSettingsPage = lazy(() => import('./features/admin/people/AdminSettingsPage'));
 const PromptsPage = lazy(() => import('./features/admin/prompts/PromptsPage'));
+const TrashPage = lazy(() => import('./features/admin/trash/TrashPage'));
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageSkeleton variant="detail" />}>{children}</Suspense>;
@@ -43,7 +55,12 @@ function Lazy({ children }: { children: ReactNode }) {
 // Bảng route đầy đủ: docs/project/baseline/09-ui-ux.md §2.
 export const routes: RouteObject[] = [
   {
-    element: <AppLayout />,
+    // PasswordSetupGuard: người được mời chưa đặt mật khẩu luôn về /welcome (D-48).
+    element: (
+      <PasswordSetupGuard>
+        <AppLayout />
+      </PasswordSetupGuard>
+    ),
     children: [
       { index: true, element: <HomePage /> },
       {
@@ -59,6 +76,30 @@ export const routes: RouteObject[] = [
         element: (
           <Lazy>
             <SignupPage />
+          </Lazy>
+        ),
+      },
+      {
+        path: 'forgot-password',
+        element: (
+          <Lazy>
+            <ForgotPasswordPage />
+          </Lazy>
+        ),
+      },
+      {
+        path: 'reset-password',
+        element: (
+          <Lazy>
+            <ResetPasswordPage />
+          </Lazy>
+        ),
+      },
+      {
+        path: 'welcome',
+        element: (
+          <Lazy>
+            <WelcomePage />
           </Lazy>
         ),
       },
@@ -211,6 +252,15 @@ export const routes: RouteObject[] = [
                   <PromptsPage />
                 </Lazy>
               </RequireRole>
+            ),
+          },
+          {
+            // Thùng rác (015_trash): biên tập viên thấy nội dung của mình, admin thấy hết.
+            path: 'trash',
+            element: (
+              <Lazy>
+                <TrashPage />
+              </Lazy>
             ),
           },
         ],

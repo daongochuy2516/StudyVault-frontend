@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import srsTest from '../../supabase/tests/013_srs.test.sql?raw';
 import { describeIssuePath, parsePath, pathToString } from './issues';
 import {
   SVQF_LIMITS,
@@ -383,7 +384,14 @@ describe('parseSvqf: lỗi', () => {
   it('E_EMPTY (reason normalized): đáp án short_text chuẩn hoá ra rỗng như lúc chấm', () => {
     // Chỉ dấu kết hợp, NEL, U+001C: trim() của JS giữ lại, normalizeShortText / server bỏ hết.
     // '\ufeff\u0301': trim() bỏ U+FEFF đầu chuỗi, bản lưu là '\u0301'.
-    for (const bad of ['\u0301', '\u0300\u0323', '\u0085', '\u001c', ' \u0301 \u0085 ', '\ufeff\u0301']) {
+    for (const bad of [
+      '\u0301',
+      '\u0300\u0323',
+      '\u0085',
+      '\u001c',
+      ' \u0301 \u0085 ',
+      '\ufeff\u0301',
+    ]) {
       const r = parseSvqf(doc([{ type: 'short_text', stem: 'x', answer: ['Hà Nội', bad] }]));
       expect(codes(r)).toEqual([['E_EMPTY', 'sections[0].questions[0].answer[1]']]);
       expect(r.errors[0]?.params).toEqual({ reason: 'normalized' });
@@ -393,6 +401,25 @@ describe('parseSvqf: lỗi', () => {
       const r = parseSvqf(doc([{ type: 'short_text', stem: 'x', answer: [good] }]));
       expect(codes(r)).toEqual([]);
     }
+  });
+
+  it('khớp trigger questions_short_text_check: cùng các ca trong 013_srs.test.sql', () => {
+    // Mỗi `tests.reason(tests.stq('<mảng đáp án JSON>' …)), '<kết quả>'` của pgTAP: 'ok' thì
+    // server ghi được, 'invalid_question:answer' thì bị từ chối. Client phải ra đúng như vậy.
+    const cases = Array.from(
+      srsTest.matchAll(/tests\.reason\(tests\.stq\('(\[[^']*\])'[^)]*\)[^,]*,\s*'([^' @]+)/g),
+      (m) => ({ answer: JSON.parse(m[1] ?? '') as string[], expect: m[2] }),
+    );
+    expect(cases.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(cases.map((c) => c.expect))).toEqual(new Set(['ok', 'invalid_question:answer']));
+    const issues = (answer: string[]) =>
+      parseSvqf(doc([{ type: 'short_text', stem: 'x', answer }])).errors.map((e) => [
+        e.code,
+        e.params,
+      ]);
+    expect(cases.map((c) => issues(c.answer))).toEqual(
+      cases.map((c) => (c.expect === 'ok' ? [] : [['E_EMPTY', { reason: 'normalized' }]])),
+    );
   });
 
   it('isShortTextAnswerEmpty khớp normalizeShortText của bộ chấm', () => {

@@ -124,10 +124,6 @@ export const admin = {
   'admin.items.comingSoon': 'Sắp có',
   'admin.items.compose': 'Soạn',
   'admin.items.questionCount': '{count} câu',
-  'admin.items.delete': 'Xoá mục',
-  'admin.items.deleteTitle': 'Xoá mục này?',
-  'admin.items.deleteMessage': 'Mục “{title}” sẽ bị xoá vĩnh viễn. Không hoàn tác được.',
-  'admin.items.deleted': 'Đã xoá “{title}”.',
   'admin.items.pickType': 'Thêm mục',
   'admin.items.pickTypeHint': 'Chọn loại mục bạn muốn thêm.',
 
@@ -202,13 +198,4 @@ export const admin = {
   'admin.password.removed': 'Đã gỡ mật khẩu.',
   'admin.password.removeBlocked':
     'Không gỡ được khi không gian đang xuất bản ở mức Mật khẩu. Đổi mức truy cập hoặc chuyển về nháp trước.',
-
-  'admin.danger.title': 'Xoá không gian',
-  'admin.danger.body':
-    'Xoá không gian sẽ xoá luôn mọi mục bên trong, quyền mở khoá và ảnh bìa. Không hoàn tác được.',
-  'admin.danger.delete': 'Xoá không gian',
-  'admin.danger.confirmTitle': 'Xoá “{title}”?',
-  'admin.danger.confirmMessage':
-    'Mọi mục trong không gian /s/{slug} sẽ bị xoá vĩnh viễn, người học không mở được nữa.',
-  'admin.danger.deleted': 'Đã xoá “{title}”.',
 } as const;

@@ -11,6 +11,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
+    // Bản build có service worker (PWA, D-40). Khi SW điều khiển trang, page.route có thể không thấy
+    // request (ví dụ R2 giả trong lessons.spec). Chặn SW mặc định; pwa.spec.ts tự bật lại.
+    serviceWorkers: 'block',
   },
   projects: [
     {

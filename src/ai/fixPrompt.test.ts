@@ -244,6 +244,19 @@ describe('buildFixPrompt', () => {
     expect(r.text).toContain('… và 1 lỗi khác, sẽ gửi sau.');
   });
 
+  it('E_EMPTY reason normalized: nói rõ đáp án chỉ có dấu hoặc ký tự vô hình', () => {
+    const r = buildFixPrompt([
+      {
+        code: 'E_EMPTY',
+        path: 'sections[0].questions[0].answer[1]',
+        params: { reason: 'normalized' },
+        batch: 0,
+      },
+    ]);
+    expect(r.text).toContain('phần tử thứ 2 của "answer" chỉ có dấu kết hợp hoặc ký tự vô hình');
+    expect(r.text).not.toContain(' rỗng.');
+  });
+
   it('không có lỗi → prompt rỗng', () => {
     expect(buildFixPrompt([])).toEqual({ text: '', included: [], remaining: [] });
   });

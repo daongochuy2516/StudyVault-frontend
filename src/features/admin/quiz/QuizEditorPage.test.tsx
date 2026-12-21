@@ -28,6 +28,7 @@ interface RightsState {
 const h = vi.hoisted(() => ({
   rights: null as unknown as RightsState,
   refetch: vi.fn<() => Promise<unknown>>(),
+  rightsFor: vi.fn<(id: string) => void>(),
 }));
 
 const ok = (data: unknown) => ({
@@ -37,7 +38,7 @@ const ok = (data: unknown) => ({
   error: null,
   isFetching: false,
   fetchStatus: 'idle',
-  refetch: vi.fn(),
+  refetch: vi.fn<() => void>(),
 });
 
 vi.mock('../../../api/items', async (importOriginal) => {
@@ -45,7 +46,7 @@ vi.mock('../../../api/items', async (importOriginal) => {
   return {
     ...actual,
     useItem: () => ok(item),
-    useItemMutations: () => ({ update: { mutate: vi.fn(), isPending: false } }),
+    useItemMutations: () => ({ update: { mutate: vi.fn<() => void>(), isPending: false } }),
   };
 });
 
@@ -59,7 +60,10 @@ vi.mock('../../../api/spaces', async (importOriginal) => {
   return {
     ...actual,
     useAdminSpace: () => ok({ id: 'sp1', slug: 'triet' }),
-    useSpaceRights: () => ({ ...h.rights, isFetching: false, refetch: h.refetch }),
+    useSpaceRights: (id: string) => {
+      h.rightsFor(id);
+      return { ...h.rights, isFetching: false, refetch: h.refetch };
+    },
   };
 });
 
@@ -92,6 +96,7 @@ const rights = (canEdit: boolean): RightsState => ({
 describe('QuizEditorPage: quyền sửa không gian (biên tập viên, 011)', () => {
   beforeEach(() => {
     h.refetch.mockReset();
+    h.rightsFor.mockReset();
   });
 
   it('sửa được: hiện trình soạn', () => {
@@ -99,6 +104,9 @@ describe('QuizEditorPage: quyền sửa không gian (biên tập viên, 011)', (
     renderPage();
     expect(screen.getByRole('tablist')).toBeInTheDocument();
     expect(screen.getByText('questions-tab')).toBeInTheDocument();
+    // Hỏi quyền đúng không gian trên URL, không phải không gian nào khác.
+    expect(h.rightsFor).toHaveBeenCalledWith('sp1');
+    expect(h.rightsFor.mock.calls.every(([id]) => id === 'sp1')).toBe(true);
   });
 
   it('không sửa được (đọc được mục công khai của người khác): như không tồn tại', () => {
@@ -109,7 +117,7 @@ describe('QuizEditorPage: quyền sửa không gian (biên tập viên, 011)', (
     expect(screen.queryByText('questions-tab')).toBeNull();
   });
 
-  it('đang hỏi quyền: chưa hiện trình soạn', () => {
+  it('đang hỏi quyền: hiện khung xương, chưa hiện trình soạn', () => {
     h.rights = {
       isPending: true,
       isError: false,
@@ -119,6 +127,8 @@ describe('QuizEditorPage: quyền sửa không gian (biên tập viên, 011)', (
     renderPage();
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByText('Không tìm thấy quiz')).toBeNull();
+    // Đang tải thật (khung xương), không phải trang trống.
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
   });
 
   it('lỗi not_found khi hỏi quyền: như không tồn tại', () => {

@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { PromptOverride } from '../ai/overrides';
+import { db } from './client';
 import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
-import { untypedDb } from './untyped';
 
 // Mẫu prompt admin sửa trong web (bảng prompt_overrides, 012_import_history, D-37). Đọc: admin và
 // biên tập viên (can_create_space; thành viên đọc được 0 dòng = dùng mẫu trong code); ghi: chỉ admin
-// (RLS). Bảng chưa có trong database.types.ts: client không
-// kiểu, dữ liệu qua zod.
+// (RLS). Bảng có kiểu sinh tự động (database.types.ts sau 012); dòng đọc về vẫn qua zod (bỏ từng
+// dòng hỏng).
 
 const COLUMNS = 'template_id, body, based_on_version, updated_at, updated_by';
 
@@ -40,10 +40,7 @@ export function parseOverrides(data: unknown): PromptOverride[] {
 }
 
 export async function listPromptOverrides(): Promise<PromptOverride[]> {
-  const { data, error } = await untypedDb()
-    .from('prompt_overrides')
-    .select(COLUMNS)
-    .order('template_id');
+  const { data, error } = await db().from('prompt_overrides').select(COLUMNS).order('template_id');
   if (error) throw fromPostgrest(error);
   return parseOverrides(data ?? []);
 }
@@ -70,7 +67,7 @@ export interface SavePromptOverrideInput {
 
 /** Ghi (thêm hoặc thay) bản ghi đè của một mẫu. Người sửa / thời điểm do server ghi. */
 export async function savePromptOverride(input: SavePromptOverrideInput): Promise<PromptOverride> {
-  const { data, error } = await untypedDb()
+  const { data, error } = await db()
     .from('prompt_overrides')
     .upsert(
       {
@@ -90,10 +87,7 @@ export async function savePromptOverride(input: SavePromptOverrideInput): Promis
 
 /** Xoá bản ghi đè: mẫu về bản trong code. */
 export async function deletePromptOverride(templateId: string): Promise<void> {
-  const { error } = await untypedDb()
-    .from('prompt_overrides')
-    .delete()
-    .eq('template_id', templateId);
+  const { error } = await db().from('prompt_overrides').delete().eq('template_id', templateId);
   if (error) throw fromPostgrest(error);
 }
 

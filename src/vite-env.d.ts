@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string;
   readonly VITE_TURNSTILE_SITE_KEY?: string;
   readonly VITE_SANDBOX_ORIGIN?: string;
+  readonly VITE_EMAIL_AUTH_ENABLED?: string;
 }
 
 interface ImportMeta {

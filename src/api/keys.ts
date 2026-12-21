@@ -97,6 +97,19 @@ export const queryKeys = {
     /** Ghi chú của tôi ở mọi mục (trang /me, W9). */
     notes: ['sv', 'annotations', 'notes'] as const,
   },
+  // Thùng rác (015_trash): list_trash. Theo danh tính: AuthProvider reset `all`.
+  trash: {
+    all: ['sv', 'trash'] as const,
+    list: ['sv', 'trash', 'list'] as const,
+  },
+  // Bản lưu offline trong IndexedDB (P6-20, src/lib/offline). Theo danh tính: AuthProvider reset `all`.
+  offline: {
+    all: ['sv', 'offline'] as const,
+    access: (slug: string) => ['sv', 'offline', 'access', slug.trim().toLowerCase()] as const,
+    item: (slug: string, itemSlug: string) =>
+      ['sv', 'offline', 'item', slug.trim().toLowerCase(), itemSlug] as const,
+    library: ['sv', 'offline', 'library'] as const,
+  },
   files: {
     all: ['sv', 'files'] as const,
     signed: (paths: readonly string[]) => ['sv', 'files', 'signed', [...paths].sort()] as const,

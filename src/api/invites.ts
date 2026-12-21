@@ -4,7 +4,6 @@ import type { Tables } from '../lib/database.types';
 import { db } from './client';
 import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
-import { callRpc } from './untyped';
 
 const checkSchema = z.object({
   valid: z.boolean(),
@@ -67,13 +66,15 @@ export interface CreateInviteInput {
 export async function createInvite(input: CreateInviteInput): Promise<string> {
   if (input.spaceId) {
     // Bản 5 tham số (011): mọi tham số bắt buộc nên phải gửi đủ, kể cả ghi chú null.
-    const data = await callRpc('create_invite', {
-      p_note: input.note,
+    // Kiểu sinh tự động ghi tham số là string, nhưng hàm SQL nhận null (= không ghi chú / không hạn).
+    const { data, error } = await db().rpc('create_invite', {
+      p_note: input.note as string,
       p_max_uses: input.maxUses,
-      p_expires_at: input.expiresAt,
+      p_expires_at: input.expiresAt as string,
       p_role: input.role,
       p_space_id: input.spaceId,
     });
+    if (error) throw fromPostgrest(error);
     const parsed = z.string().safeParse(data);
     if (!parsed.success) throw new ApiError('invalid_input', undefined, { cause: parsed.error });
     return parsed.data;

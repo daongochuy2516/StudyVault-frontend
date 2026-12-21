@@ -54,6 +54,8 @@ describe('safeNext: từ chối', () => {
     ['/s/../login', '/s/../login'],
     ['/%6cogin mã hoá', '/%6cogin'],
     ['/reset-password', '/reset-password'],
+    ['/forgot-password', '/forgot-password'],
+    ['/welcome', '/welcome'],
     ['%2e%2e tới /login', '/s/%2e%2e/login'],
   ])('%s', (_name, raw) => {
     expect(safeNext(raw)).toBe('/');

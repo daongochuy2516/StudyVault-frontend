@@ -9,9 +9,18 @@ import type {
   QuizSettings,
 } from '../features/quiz/types';
 import type { Json } from '../lib/database.types';
+import { markOfflineCopy, offlineCopyCachedAt } from '../lib/offline/copies';
 import { db } from './client';
 import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
+import {
+  isBrowserOffline,
+  isNetworkError,
+  isRevokedError,
+  offlineCache,
+  offlineIdentity,
+} from './offline';
+import type { SpaceAccess } from './spaces';
 
 // Mọi jsonb từ RPC quiz đi qua zod trước khi dùng (CLAUDE.md). Hình dạng: src/features/quiz/types.ts,
 // SQL: supabase/migrations/007_quizzes.sql.
@@ -78,12 +87,128 @@ export async function getQuiz(itemId: string): Promise<QuizData> {
   return parse(quizSchema, data);
 }
 
-export function useQuiz(itemId: string | undefined) {
+/**
+ * Ngữ cảnh để lưu quiz cho lúc mất mạng (P6-20, D-40): trang mục của người học truyền vào, trang
+ * soạn / wizard thì không (không lưu, không đọc bản lưu).
+ */
+export interface OfflineQuizContext {
+  spaceSlug: string;
+  itemSlug: string;
+  title: string;
+  summary: string | null;
+  isDraft: boolean;
+  /** space_access lúc mở (reason 'ok'). */
+  access: SpaceAccess;
+}
+
+async function saveOfflineQuiz(
+  identity: string,
+  quiz: QuizData,
+  ctx: OfflineQuizContext,
+): Promise<void> {
+  if (ctx.access.reason !== 'ok' || !ctx.access.space) return;
+  // Phiên đổi giữa lúc tải (đăng xuất / đổi tài khoản): không ghi dưới danh tính mới.
+  if ((await offlineIdentity()) !== identity) return;
+  await offlineCache().save({
+    identity,
+    itemId: quiz.item_id,
+    itemSlug: ctx.itemSlug,
+    spaceSlug: ctx.access.space.slug,
+    title: ctx.title,
+    summary: ctx.summary,
+    isDraft: ctx.isDraft,
+    quiz,
+    quizUpdatedAt: quiz.updated_at,
+    spaceAccess: ctx.access,
+  });
+}
+
+/** Bản lưu offline của danh tính hiện tại, đã parse lại bằng zod; hỏng / không có → null. */
+export async function readOfflineQuiz(itemId: string): Promise<QuizData | null> {
+  try {
+    const identity = await offlineIdentity();
+    const rec = await offlineCache().readQuiz(identity, itemId);
+    if (!rec) return null;
+    const parsed = quizSchema.safeParse(rec.quiz);
+    if (!parsed.success || parsed.data.item_id !== itemId) {
+      await offlineCache().purgeQuiz(identity, itemId);
+      return null;
+    }
+    markOfflineCopy(parsed.data, rec.cachedAt);
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * get_quiz có bản lưu: thành công → ghi bản lưu; server từ chối (không còn quyền / mục) → xoá;
+ * lỗi mạng mà chưa có dữ liệu trong bộ nhớ → đọc bản lưu của cùng danh tính.
+ * Trình duyệt báo offline thì không gọi mạng: supabase-js sẽ chờ làm mới token hết hạn (~25 s).
+ */
+export async function getQuizWithOfflineCopy(
+  itemId: string,
+  ctx: OfflineQuizContext,
+  hasData: () => boolean = () => false,
+): Promise<QuizData> {
+  if (isBrowserOffline()) {
+    // Đã có dữ liệu (bản lưu hoặc bản online): ném lỗi để TanStack giữ nguyên dữ liệu đang có.
+    const copy = hasData() ? null : await readOfflineQuiz(itemId);
+    if (copy) return copy;
+    throw new ApiError('network');
+  }
+  const identity = await offlineIdentity();
+  try {
+    const quiz = await getQuiz(itemId);
+    void saveOfflineQuiz(identity, quiz, ctx).catch(() => undefined);
+    return quiz;
+  } catch (error) {
+    if (isRevokedError(error)) {
+      await offlineCache()
+        .purgeQuiz(identity, itemId)
+        .catch(() => undefined);
+    } else if (isNetworkError(error) && !hasData()) {
+      const copy = await readOfflineQuiz(itemId);
+      if (copy) return copy;
+    }
+    throw error;
+  }
+}
+
+/** Đang hiện bản lưu offline: cứ chừng này lại thử lấy bản mới từ server. */
+export const OFFLINE_COPY_RECHECK_MS = 30_000;
+
+export function useQuiz(itemId: string | undefined, offline?: OfflineQuizContext) {
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.quizzes.detail(itemId ?? '');
   return useQuery({
-    queryKey: queryKeys.quizzes.detail(itemId ?? ''),
-    queryFn: () => getQuiz(itemId!),
+    queryKey,
+    queryFn: offline
+      ? () =>
+          getQuizWithOfflineCopy(
+            itemId!,
+            offline,
+            () => queryClient.getQueryData(queryKey) !== undefined,
+          )
+      : () => getQuiz(itemId!),
     enabled: Boolean(itemId),
     staleTime: 60_000,
+    // Có bản lưu: vẫn chạy khi trình duyệt báo offline (để rơi về IndexedDB thay vì treo), và
+    // không structural sharing để bản lưu (đánh dấu bằng markOfflineCopy) không bị thay bằng object cũ.
+    // Đang hiện bản lưu: luôn cũ (có mạng lại / mở lại là tải ngay) và hỏi lại server mỗi 30 giây
+    // (server chết mà trình duyệt vẫn báo online thì không có sự kiện 'online' nào).
+    ...(offline
+      ? {
+          networkMode: 'always' as const,
+          // networkMode 'always' làm mặc định refetchOnReconnect thành false: bật lại.
+          refetchOnReconnect: true,
+          structuralSharing: false,
+          staleTime: (q: { state: { data: QuizData | undefined } }) =>
+            offlineCopyCachedAt(q.state.data) !== null ? 0 : 60_000,
+          refetchInterval: (q: { state: { data: QuizData | undefined } }) =>
+            offlineCopyCachedAt(q.state.data) !== null ? OFFLINE_COPY_RECHECK_MS : false,
+        }
+      : {}),
   });
 }
 

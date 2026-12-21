@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
-import { CircleAlert, CircleCheck, Eye, UserPlus } from 'lucide-react';
+import { CircleAlert, CircleCheck, Eye, MailCheck, UserPlus } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
-import { signUp, type SignUpInput } from '../../api/auth';
+import { appUrl, signUp, type SignUpInput, type SignUpResult } from '../../api/auth';
 import { ApiError, errorMessage } from '../../api/errors';
 import { checkInvite, useInviteCheck, type InviteCheck } from '../../api/invites';
 import { useAuth } from '../../auth/AuthContext';
@@ -12,6 +12,7 @@ import type { TranslationKey } from '../../i18n/vi';
 import { t } from '../../i18n/t';
 import { safeNext } from '../../lib/safeNext';
 import { AuthCard, inlineLinkClass } from './AuthCard';
+import { isEmailAuthEnabled } from './flag';
 import { INVITE_CODE_LENGTH, isEmailLike, normalizeInviteCode, withNext } from './loginHref';
 
 type FieldName = 'email' | 'displayName' | 'password' | 'inviteCode';
@@ -46,12 +47,14 @@ const INVITE_ERROR_CODES = new Set([
 const CHECK_DELAY_MS = 400;
 
 /** Kiểm lại ngay lúc gửi (trạng thái đã hiện có thể cũ), rồi mới tạo tài khoản. */
-async function checkThenSignUp(input: SignUpInput): Promise<void> {
+async function checkThenSignUp(input: SignUpInput & { next: string }): Promise<SignUpResult> {
   const check = await checkInvite(input.inviteCode);
   if (!check.valid) {
     throw new ApiError(check.reason === 'ok' ? 'invite_invalid' : REASON_ERROR[check.reason]);
   }
-  await signUp(input);
+  const { next, ...rest } = input;
+  // Bật xác nhận email (D-21 → D-48): link trong thư đưa về đúng trang đích, đã đăng nhập.
+  return signUp(isEmailAuthEnabled() ? { ...rest, emailRedirectTo: appUrl(next) } : rest);
 }
 
 export function SignupPage() {
@@ -71,6 +74,8 @@ export function SignupPage() {
   const [captchaReset, setCaptchaReset] = useState(0);
   // Mã đã gõ xong (debounce) mới kiểm, để không gọi RPC theo từng phím.
   const [debouncedCode, setDebouncedCode] = useState(inviteCode);
+  // Email đã đăng ký nhưng chờ xác nhận (chỉ khi bật cờ email và GoTrue bật xác nhận email).
+  const [checkInbox, setCheckInbox] = useState<string | null>(null);
 
   const signup = useMutation({ mutationFn: checkThenSignUp });
 
@@ -85,6 +90,29 @@ export function SignupPage() {
   // Đã có tài khoản thì không cần đăng ký. Sau khi đăng ký xong, onSuccess tự điều hướng.
   if (auth.status === 'ready' && auth.isAccount && !signup.isPending && !signup.isSuccess) {
     return <Navigate to={next} replace />;
+  }
+
+  if (checkInbox) {
+    return (
+      <AuthCard
+        title={t('emailAuth.signup.checkTitle')}
+        footer={
+          <Link to={withNext('/login', rawNext)} className={inlineLinkClass}>
+            {t('emailAuth.backToLogin')}
+          </Link>
+        }
+      >
+        <div className="space-y-3" role="status">
+          <p className="flex items-start gap-2 text-sm text-text">
+            <MailCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+            <span className="break-words">
+              {t('emailAuth.signup.checkBody', { email: checkInbox })}
+            </span>
+          </p>
+          <p className="text-sm text-muted">{t('emailAuth.forgot.spamHint')}</p>
+        </div>
+      </AuthCard>
+    );
   }
 
   function clearError(name: FieldName) {
@@ -114,9 +142,13 @@ export function SignupPage() {
       return;
     }
     signup.mutate(
-      { email, password, displayName, inviteCode, captchaToken: captchaToken ?? undefined },
+      { email, password, displayName, inviteCode, captchaToken: captchaToken ?? undefined, next },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
+          if (result.needsConfirmation && isEmailAuthEnabled()) {
+            setCheckInbox(email.trim());
+            return;
+          }
           notify.success(t('auth.signup.success'));
           void navigate(next, { replace: true });
         },

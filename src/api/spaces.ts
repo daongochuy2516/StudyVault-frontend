@@ -4,6 +4,7 @@ import type { Tables, TablesInsert, TablesUpdate } from '../lib/database.types';
 import { db } from './client';
 import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
+import { trashSpace } from './trash';
 import { untypedDb } from './untyped';
 
 export type Space = Tables<'spaces'>;
@@ -231,6 +232,11 @@ export async function updateSpace(id: string, patch: SpaceUpdate): Promise<Space
   return data;
 }
 
+/**
+ * Xoá cứng thẳng bảng (đường cũ, policy DELETE còn tới W16). Giao diện xoá = chuyển vào thùng rác
+ * (`useSpaceMutations().remove` → trash_space).
+ * @deprecated Dùng trashSpace / purgeSpace (src/api/trash.ts).
+ */
 export async function deleteSpace(id: string): Promise<void> {
   const { error, count } = await db().from('spaces').delete({ count: 'exact' }).eq('id', id);
   if (error) throw fromPostgrest(error);
@@ -271,7 +277,14 @@ export function useSpaceMutations() {
       mutationFn: ({ id, patch }: { id: string; patch: SpaceUpdate }) => updateSpace(id, patch),
       onSuccess: (s) => invalidate(s.id),
     }),
-    remove: useMutation({ mutationFn: deleteSpace, onSuccess: () => invalidate() }),
+    /** Chuyển không gian vào thùng rác (015_trash, người quản lý). Trả purge_at. */
+    remove: useMutation({
+      mutationFn: (id: string) => trashSpace(id),
+      onSuccess: (_purgeAt, id) => {
+        invalidate(id);
+        void qc.invalidateQueries({ queryKey: queryKeys.trash.all });
+      },
+    }),
     setPassword: useMutation({
       mutationFn: ({ id, password }: { id: string; password: string | null }) =>
         setSpacePassword(id, password),

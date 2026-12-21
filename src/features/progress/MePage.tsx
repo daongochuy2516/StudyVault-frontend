@@ -4,11 +4,15 @@ import { errorMessage } from '../../api/errors';
 import { useDeleteMyProgress, useMyProgress } from '../../api/progress';
 import { Button, ConfirmDialog, LoadError, PageSkeleton, useNotify } from '../../components/ui';
 import { t } from '../../i18n/t';
+import { MyAnnotationsSections } from '../lesson/annotations/MyAnnotations';
 import { DueTodayCard } from './DueTodayCard';
 import { PrivacyNotice } from './PrivacyNotice';
 import { ProgressOverview, type OverviewQuiz } from './ProgressOverview';
 
-/** Trang /me (P5-07): quiz đã làm, câu sai còn lại, bài đang đọc dở, xoá dữ liệu của tôi. */
+/**
+ * Trang /me (P5-07): quiz đã làm, câu sai còn lại, bài đang đọc dở, dấu trang và ghi chú (W9),
+ * xoá dữ liệu của tôi.
+ */
 export default function MePage() {
   const query = useMyProgress();
   const remove = useDeleteMyProgress();
@@ -59,6 +63,8 @@ export default function MePage() {
       <DueTodayCard />
 
       {body}
+
+      <MyAnnotationsSections />
 
       <section
         aria-labelledby="me-data"

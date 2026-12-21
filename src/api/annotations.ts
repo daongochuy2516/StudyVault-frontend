@@ -464,6 +464,111 @@ export function inkTextBytes(ink: unknown): number {
   return s.length + extra;
 }
 
+/** Ràng buộc annotations_anchor_check: octet_length(anchor::text) ≤ 4096. */
+export const ANCHOR_BYTES = 4096;
+
+const SURROGATE = /[\uD800-\uDFFF]/;
+
+/** Bỏ nửa cặp surrogate lẻ: jsonb của Postgres từ chối "\udXXX" đứng một mình (lỗi 22P02). */
+export function wellFormedText(s: string): string {
+  if (!SURROGATE.test(s)) return s;
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const next = s.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += s.slice(i, i + 2);
+        i++;
+      }
+      continue;
+    }
+    if (c >= 0xdc00 && c <= 0xdfff) continue;
+    out += s[i];
+  }
+  return out;
+}
+
+/** Cắt còn tối đa `max` đơn vị UTF-16, không tách đôi một cặp surrogate (emoji, chữ hiếm…). */
+export function clipText(s: string, max: number): string {
+  if (s.length <= max) return s;
+  let end = Math.max(0, max);
+  const last = s.charCodeAt(end - 1);
+  if (end > 0 && last >= 0xd800 && last <= 0xdbff) end--;
+  return s.slice(0, end);
+}
+
+/** Số byte một ký tự (điểm mã) chiếm trong `anchor::text`: UTF-8, thoát JSON, dấu cách của jsonb. */
+function charTextBytes(cp: number): number {
+  if (cp === 0x22 || cp === 0x5c) return 2; // \" \\
+  if (cp < 0x20) return 6; // \u00XX (đủ cho \n, \t…)
+  if (cp === 0x2c || cp === 0x3a) return 2; // , : (đếm như dấu phân cách: thừa thì an toàn)
+  if (cp < 0x80) return 1;
+  if (cp < 0x800) return 2;
+  if (cp < 0x10000) return 3;
+  return 4;
+}
+
+/**
+ * Cỡ (byte) của `anchor::text` phía Postgres, làm tròn lên: UTF-8 của JSON.stringify, thêm một
+ * byte cho mỗi dấu phẩy / hai chấm (jsonb in ", " và ": "; đếm cả dấu trong chuỗi, thừa thì an toàn).
+ */
+export function anchorTextBytes(anchor: unknown): number {
+  const s = JSON.stringify(anchor) ?? '';
+  let bytes = 0;
+  for (const ch of s) {
+    const cp = ch.codePointAt(0) ?? 0;
+    // Trong JSON.stringify, " và \ ngoài chuỗi chỉ là cú pháp (1 byte): charTextBytes tính 2, thừa.
+    bytes += charTextBytes(cp);
+  }
+  return bytes;
+}
+
+/** Phần đầu dài nhất của `s` (theo điểm mã) mà `anchor::text` của nó không quá `budget` byte. */
+function fitTextBytes(s: string, budget: number): string {
+  let used = 0;
+  let end = 0;
+  for (const ch of s) {
+    const b = charTextBytes(ch.codePointAt(0) ?? 0);
+    if (used + b > budget) break;
+    used += b;
+    end += ch.length;
+  }
+  return s.slice(0, end);
+}
+
+/**
+ * Đưa anchor về đúng ràng buộc của 014 trước khi ghi: chuỗi không có surrogate lẻ, cả anchor không
+ * quá ANCHOR_BYTES byte (chữ CJK / có dấu 3 byte mỗi ký tự: 1000 ký tự + 50 khung PDF vượt 4 KB,
+ * server báo 23514 "dữ liệu không hợp lệ"). Thừa thì bỏ dần thứ ít quan trọng: bài học bỏ ngữ cảnh
+ * trước / sau, rồi heading, cuối cùng mới cắt đoạn trích; PDF cắt đoạn trích (chỉ để hiển thị),
+ * thêm "…".
+ */
+export function fitAnchor<A extends LessonAnchor | PdfAnchor>(
+  target: AnnotationTarget,
+  anchor: A,
+): A {
+  const out: Record<string, unknown> = { ...anchor };
+  for (const k of ['heading', 'quote', 'prefix', 'suffix'] as const) {
+    const v = out[k];
+    if (typeof v === 'string') out[k] = wellFormedText(v);
+  }
+  if (anchorTextBytes(out) <= ANCHOR_BYTES) return out as A;
+  if (target === 'lesson') {
+    for (const k of ['prefix', 'suffix', 'heading'] as const) {
+      delete out[k];
+      if (anchorTextBytes(out) <= ANCHOR_BYTES) return out as A;
+    }
+  }
+  const quote = typeof out.quote === 'string' ? out.quote : '';
+  const ellipsis = target === 'pdf' ? '…' : '';
+  const rest = anchorTextBytes({ ...out, quote: '' });
+  const kept = fitTextBytes(quote, ANCHOR_BYTES - rest - charTextBytes(0x2026)).trimEnd();
+  if (kept === '') delete out.quote;
+  else out.quote = kept === quote ? kept : kept + ellipsis;
+  return out as A;
+}
+
 /** Tô sáng / ghi chú / nét vẽ đã chuẩn hoá (của tài khoản hoặc của khách). */
 export interface ReaderAnnotation<T extends AnnotationTarget = AnnotationTarget> {
   id: string;
@@ -522,8 +627,9 @@ export function parseReaderAnnotation<T extends AnnotationTarget>(
     ink?: unknown;
   },
 ): Pick<ReaderAnnotation<T>, 'kind' | 'anchor' | 'color' | 'noteMd' | 'ink'> {
-  const anchor = anchorSchemaFor(target).safeParse(input.anchor);
-  if (!anchor.success) throw new ApiError('invalid_annotation', undefined, { detail: 'anchor' });
+  const parsed = anchorSchemaFor(target).safeParse(input.anchor);
+  if (!parsed.success) throw new ApiError('invalid_annotation', undefined, { detail: 'anchor' });
+  const anchor = fitAnchor(target, parsed.data) as AnchorFor<T>;
   const color = ANNOTATION_COLORS.includes(input.color as AnnotationColor)
     ? (input.color as AnnotationColor)
     : 'yellow';
@@ -532,18 +638,18 @@ export function parseReaderAnnotation<T extends AnnotationTarget>(
     if (target !== 'pdf' || !ink.success || inkTextBytes(ink.data) > INK_LIMITS.bytes) {
       throw new ApiError('invalid_annotation', undefined, { detail: 'ink' });
     }
-    return { kind: 'ink', anchor: anchor.data as AnchorFor<T>, color, noteMd: null, ink: ink.data };
+    return { kind: 'ink', anchor, color, noteMd: null, ink: ink.data };
   }
   if (input.ink !== undefined && input.ink !== null) {
     throw new ApiError('invalid_annotation', undefined, { detail: 'ink' });
   }
-  const a = anchor.data as LessonAnchor & PdfAnchor;
+  const a = anchor as LessonAnchor & PdfAnchor;
   const placed = target === 'pdf' ? (a.rects?.length ?? 0) > 0 : (a.quote ?? '').trim() !== '';
   if (!placed) throw new ApiError('invalid_annotation', undefined, { detail: 'anchor' });
   const noteMd = cleanNote(input.noteMd);
   return {
     kind: kindFor(input.kind, noteMd),
-    anchor: anchor.data as AnchorFor<T>,
+    anchor,
     color,
     noteMd,
     ink: null,
@@ -621,6 +727,10 @@ function byCreatedAt(a: { createdAt: string; id: string }, b: { createdAt: strin
 }
 
 /** uuid cho dòng mới (server nhận id do client đặt: cột id có trong quyền insert). */
+export function newAnnotationId(): string {
+  return newUuid();
+}
+
 function newUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -709,6 +819,8 @@ export function useItemAnnotations<T extends AnnotationTarget>(
 }
 
 export interface NewAnnotationVars<T extends AnnotationTarget> {
+  /** newAnnotationId() */
+  id: string;
   kind: 'highlight' | 'ink';
   anchor: AnchorFor<T>;
   color: AnnotationColor;
@@ -752,54 +864,42 @@ function useAnnotationCache<T extends AnnotationTarget>(itemId: string, mode: Bo
   };
 }
 
-/** Thêm một đoạn tô sáng (có thể kèm ghi chú) hoặc một nét vẽ. Cập nhật lạc quan. */
+/**
+ * Thêm một đoạn tô sáng (có thể kèm ghi chú) hoặc một nét vẽ. Cập nhật lạc quan. `id` do nơi gọi
+ * sinh bằng newAnnotationId(): dòng lạc quan mang đúng id sẽ lưu, nên sửa / xoá ngay sau khi thêm
+ * (cùng scope, chạy nối tiếp) không phải chờ server trả id.
+ */
 export function useAddAnnotation<T extends AnnotationTarget>(
   itemId: string,
   target: T,
   mode: BookmarkMode,
 ) {
   const cache = useAnnotationCache<T>(itemId, mode);
+  const build = (vars: NewAnnotationVars<T>): ReaderAnnotation<T> => {
+    const now = new Date().toISOString();
+    return {
+      id: vars.id,
+      itemId,
+      ...parseReaderAnnotation(target, vars),
+      createdAt: now,
+      updatedAt: now,
+    };
+  };
   return useMutation({
     scope: { id: `annotations:${itemId}` },
     onMutate: async (vars: NewAnnotationVars<T>) => {
-      if (mode === 'off') return { prev: undefined, row: null };
+      if (mode === 'off') return { prev: undefined };
       let row: ReaderAnnotation<T>;
       try {
-        const now = new Date().toISOString();
-        row = {
-          id: newUuid(),
-          itemId,
-          ...parseReaderAnnotation(target, vars),
-          createdAt: now,
-          updatedAt: now,
-        };
+        row = build(vars);
       } catch {
-        return { prev: undefined, row: null };
+        return { prev: undefined }; // mutationFn báo lỗi, không có gì để hiện trước
       }
-      const ctx = await cache.optimistic((prev) => [...prev, row]);
-      return { ...ctx, row };
+      return cache.optimistic((prev) => [...prev.filter((a) => a.id !== row.id), row]);
     },
     mutationFn: async (vars: NewAnnotationVars<T>): Promise<ReaderAnnotation<T>> => {
       if (mode === 'off') throw new ApiError('forbidden');
-      // onMutate đã chạy xong (TanStack chờ nó) và gắn row vào context; mutationFn không thấy
-      // context nên kiểm lại từ đầu (cùng hàm, cùng kết quả) rồi lấy id lạc quan từ cache.
-      const clean = parseReaderAnnotation(target, vars);
-      const cached = cache.qc
-        .getQueryData<ReaderAnnotation<T>[]>(queryKeys.annotations.item(itemId, mode))
-        ?.findLast(
-          (a) =>
-            a.kind === clean.kind &&
-            sameAnchor(a.anchor, clean.anchor) &&
-            sameInk(a.ink, clean.ink),
-        );
-      const now = new Date().toISOString();
-      const row: ReaderAnnotation<T> = cached ?? {
-        id: newUuid(),
-        itemId,
-        ...clean,
-        createdAt: now,
-        updatedAt: now,
-      };
+      const row = build(vars);
       if (mode === 'account') {
         const [saved] = await insertAccountRows(target, [row]);
         return saved ?? row;
@@ -810,23 +910,11 @@ export function useAddAnnotation<T extends AnnotationTarget>(
       return row;
     },
     onError: (_e, _vars, ctx) => cache.rollback(ctx),
-    onSuccess: (saved, _vars, ctx) => {
-      cache.set((prev) => {
-        const tempId = ctx?.row?.id;
-        const without = prev.filter((a) => a.id !== saved.id && a.id !== tempId);
-        return [...without, saved].sort(byCreatedAt);
-      });
+    onSuccess: (saved) => {
+      cache.set((prev) => [...prev.filter((a) => a.id !== saved.id), saved].sort(byCreatedAt));
       cache.settledAccount();
     },
   });
-}
-
-function sameAnchor(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-function sameInk(a: InkStroke | null, b: InkStroke | null): boolean {
-  if (a === null || b === null) return a === b;
-  return a.points.length === b.points.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Đổi màu / ghi chú của một dòng tô sáng. Cập nhật lạc quan. */
@@ -1054,4 +1142,66 @@ export function useMyNotes(enabled = true) {
       return groupMyNotes(rows, items);
     },
   });
+}
+
+/**
+ * Xoá mọi tô sáng / ghi chú / nét vẽ của mục này (giữ dấu trang). Tài khoản: delete_my_annotations
+ * (một RPC, xoá cả dòng đã ẩn vì mất quyền); khách: xoá bản trên máy. Trả số dòng đã xoá.
+ */
+export function useClearItemAnnotations<T extends AnnotationTarget>(
+  itemId: string,
+  target: T,
+  mode: BookmarkMode,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    scope: { id: `annotations:${itemId}` },
+    mutationFn: async (): Promise<number> => {
+      if (mode === 'off') throw new ApiError('forbidden');
+      if (mode === 'account') {
+        const result = await callRpc('delete_my_annotations', {
+          p_item_id: itemId,
+          p_kinds: [...READER_KINDS],
+        });
+        return z.number().int().min(0).parse(result);
+      }
+      const n = readGuestAnnotations(itemId, target).length;
+      writeGuestAnnotations(itemId, []);
+      return n;
+    },
+    onSuccess: () => {
+      qc.setQueryData(queryKeys.annotations.item(itemId, mode), []);
+      if (mode === 'account') void qc.invalidateQueries({ queryKey: queryKeys.annotations.notes });
+    },
+  });
+}
+
+/** Số dòng khách còn trên máy cho mục này (để mời chuyển lên tài khoản). */
+export function guestAnnotationCount(itemId: string, target: AnnotationTarget): number {
+  return readGuestAnnotations(itemId, target).length;
+}
+
+function sessionStore(): Storage | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Người dùng đã bấm "Để sau" cho lời mời chuyển ghi chú của mục này (trong phiên trình duyệt). */
+export function isGuestMoveDismissed(itemId: string): boolean {
+  try {
+    return sessionStore()?.getItem(guestMoveDismissKey(itemId)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function dismissGuestMove(itemId: string): void {
+  try {
+    sessionStore()?.setItem(guestMoveDismissKey(itemId), '1');
+  } catch {
+    // sessionStorage bị chặn: lời mời hiện lại lần sau, vô hại
+  }
 }

@@ -10,6 +10,7 @@ import { Button, PasswordField, TextField, useNotify } from '../../components/ui
 import { t } from '../../i18n/t';
 import { safeNext } from '../../lib/safeNext';
 import { AuthCard, inlineLinkClass } from './AuthCard';
+import { isEmailAuthEnabled } from './flag';
 import { isEmailLike, withNext } from './loginHref';
 
 interface LoginInput {
@@ -140,26 +141,41 @@ export function LoginPage() {
               if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
             }}
           />
-          <div className="flex justify-end">
-            <button
-              type="button"
-              className={inlineLinkClass + ' text-sm'}
-              aria-expanded={showForgot}
-              aria-controls="login-forgot-help"
-              onClick={() => setShowForgot((v) => !v)}
-            >
-              {t('auth.login.forgot')}
-            </button>
-          </div>
-          {/* Vùng live luôn có trong DOM (aria-controls trỏ tới được, trình đọc màn hình đọc khi nội dung xuất hiện). */}
-          <div id="login-forgot-help" role="status">
-            {showForgot && (
-              <p className="flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
-                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>{t('auth.login.forgotHelp')}</span>
-              </p>
-            )}
-          </div>
+          {isEmailAuthEnabled() ? (
+            // Có SMTP (D-48): tự đặt lại qua email. Email đã gõ đi theo state, không lên URL.
+            <div className="flex justify-end">
+              <Link
+                to="/forgot-password"
+                state={email.trim() ? { email: email.trim() } : undefined}
+                className={inlineLinkClass + ' text-sm'}
+              >
+                {t('auth.login.forgot')}
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  className={inlineLinkClass + ' text-sm'}
+                  aria-expanded={showForgot}
+                  aria-controls="login-forgot-help"
+                  onClick={() => setShowForgot((v) => !v)}
+                >
+                  {t('auth.login.forgot')}
+                </button>
+              </div>
+              {/* Vùng live luôn có trong DOM (aria-controls trỏ tới được, trình đọc màn hình đọc khi nội dung xuất hiện). */}
+              <div id="login-forgot-help" role="status">
+                {showForgot && (
+                  <p className="flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
+                    <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>{t('auth.login.forgotHelp')}</span>
+                  </p>
+                )}
+              </div>
+            </>
+          )}
         </div>
         <Turnstile onToken={setCaptchaToken} resetKey={captchaReset} action="login" />
         <Button

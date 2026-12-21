@@ -70,6 +70,7 @@ function item(type: ItemType, p: Partial<Item> = {}): Item {
     created_at: '',
     created_by: null,
     deleted_at: null,
+    deleted_by: null,
     group_label: null,
     sort_order: 0,
     space_id: 'sp1',

@@ -7,6 +7,7 @@ import { loginHref } from '../features/auth/loginHref';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
 import { BottomNav } from './BottomNav';
+import { PwaUpdater } from './PwaUpdater';
 import { ThemeMenu } from './ThemeMenu';
 import { TooltipLayer } from './ui';
 
@@ -93,6 +94,7 @@ export function AppLayout() {
       <BottomNav />
       <TooltipLayer />
       <MergePromptSlot />
+      <PwaUpdater />
     </div>
   );
 }

@@ -30,6 +30,17 @@ import { cx } from '../ui/cx';
 import { IconButton } from '../ui/IconButton';
 import { LoadError } from '../ui/LoadError';
 import { PdfBookmarks } from './BookmarkButton';
+import {
+  PdfAnnotationsBar,
+  PdfAnnotationsLayer,
+  PdfAnnotationsToggle,
+} from './annotations/PdfAnnotationsLayer';
+import { PdfPageOverlay } from './annotations/PdfPageOverlay';
+import {
+  usePdfAnnotationState,
+  usePdfAnnotations,
+  type PdfAnnotationState,
+} from './annotations/usePdfAnnotations';
 import { PSEUDO_FULLSCREEN_CLASS, useFullscreen } from '../useFullscreen';
 import { Spinner } from '../ui/Spinner';
 import { DESKTOP_QUERY, useMediaQuery } from '../ui/useMediaQuery';
@@ -262,7 +273,21 @@ interface PendingFocal {
   scrollTop: number;
 }
 
-function ReadyViewer({
+function ReadyViewer(props: ReadyViewerProps) {
+  // Ghi chú cần QueryClient: chỉ trang người học (có itemId) mới đọc / ghi ghi chú.
+  return props.itemId ? (
+    <AnnotatedViewer {...props} itemId={props.itemId} />
+  ) : (
+    <ReadyViewerImpl {...props} annotState={null} />
+  );
+}
+
+function AnnotatedViewer(props: ReadyViewerProps & { itemId: string }) {
+  const annotState = usePdfAnnotationState(props.itemId);
+  return <ReadyViewerImpl {...props} annotState={annotState} />;
+}
+
+function ReadyViewerImpl({
   doc,
   title,
   allowDownload,
@@ -270,7 +295,8 @@ function ReadyViewer({
   onPageChange,
   className,
   itemId,
-}: ReadyViewerProps) {
+  annotState,
+}: ReadyViewerProps & { annotState: PdfAnnotationState | null }) {
   const numPages = doc.numPages;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -278,6 +304,7 @@ function ReadyViewer({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const desktop = useMediaQuery(DESKTOP_QUERY, true);
   const searchId = useId();
+  const annotBarId = useId();
 
   // ---- Trang và cỡ trang -------------------------------------------------------------------
   const pageCache = useRef(new Map<number, Promise<PdfPageLike>>());
@@ -489,6 +516,17 @@ function ReadyViewer({
     },
     [recordAnchor],
   );
+
+  // ---- Tô sáng / ghi chú / nét vẽ (P6-14): chỉ trang người học (có itemId) --------------------
+  const annot = usePdfAnnotations(annotState, {
+    numPages,
+    loadPage,
+    goTo: (page, frac) => {
+      const index = page - 1;
+      const h = layout.heights[index] ?? 0;
+      goTo(index, Math.max(0, frac * h - box.height / 3));
+    },
+  });
 
   // ---- Chụm hai ngón và Ctrl + lăn chuột ----------------------------------------------------
   const zoomRef = useRef(zoom);
@@ -725,6 +763,9 @@ function ReadyViewer({
       return;
     }
     if (e.key === 'Escape') {
+      // Esc trong ô nổi / bảng Ghi chú thuộc về chúng (vd. huỷ soạn ghi chú), không đóng thanh
+      // tìm hay thoát toàn màn hình.
+      if (target.closest('[data-annot-popover], [data-annot-panel]')) return;
       if (searchOpen) {
         e.preventDefault();
         closeSearch();
@@ -826,6 +867,20 @@ function ReadyViewer({
         text={searchOpen ? entries[i] : undefined}
       />,
     );
+    if (annot) {
+      pages.push(
+        <PdfPageOverlay
+          key={`annot-${i}`}
+          index={i}
+          top={layout.tops[i] ?? 0}
+          left={Math.max(PAD, (Math.max(box.width, width + 2 * PAD) - width) / 2)}
+          width={width}
+          height={layout.heights[i] ?? 0}
+          cssScale={cssScale}
+          ctl={annot}
+        />,
+      );
+    }
   }
 
   const searchStatus =
@@ -855,8 +910,11 @@ function ReadyViewer({
             : cx(FRAME_CLASS, className)
       }
     >
-      {/* Thanh công cụ: dưới 640px chỉ giữ thứ cần cho ngón tay (zoom bằng chụm). */}
-      <div className="flex items-center gap-1 border-b border-border bg-surface px-1 py-1 sm:px-2">
+      {/*
+        Thanh công cụ: dưới 640px chỉ giữ thứ cần cho ngón tay (zoom bằng chụm). Đủ 7 nút + ô số
+        trang ở 375px (6×44 + ô 44 + "/ 999" + khe 2px ≈ 355px trong 367px) nên khe hẹp lại.
+      */}
+      <div className="flex items-center gap-0.5 border-b border-border bg-surface px-1 py-1 sm:gap-1 sm:px-2">
         <IconButton
           label={t('reader.pdf.sidebarToggle')}
           icon={<PanelLeft className="size-5" aria-hidden="true" />}
@@ -866,7 +924,7 @@ function ReadyViewer({
         <p className="hidden min-w-0 flex-1 truncate px-1 text-sm font-medium text-text sm:block">
           {title}
         </p>
-        <div className="flex flex-1 items-center justify-center gap-1 sm:flex-none">
+        <div className="flex flex-1 items-center justify-center gap-0.5 sm:flex-none sm:gap-1">
           <span className="hidden sm:inline-flex">
             <IconButton
               label={t('reader.pdf.prevPage')}
@@ -889,7 +947,7 @@ function ReadyViewer({
                   commitPage();
                 }
               }}
-              className="h-11 w-14 rounded-lg border border-border bg-surface text-center text-text sm:h-8 sm:w-12"
+              className="h-11 w-11 rounded-lg border border-border bg-surface text-center text-text sm:h-8 sm:w-12"
             />
             <span aria-hidden="true">/ {numPages}</span>
           </div>
@@ -937,6 +995,7 @@ function ReadyViewer({
             onGoTo={(page) => goTo(page - 1)}
           />
         )}
+        {annot && <PdfAnnotationsToggle ctl={annot} controls={annotBarId} />}
         <IconButton
           label={t('reader.pdf.search')}
           icon={<Search className="size-5" aria-hidden="true" />}
@@ -964,6 +1023,8 @@ function ReadyViewer({
           />
         )}
       </div>
+
+      {annot?.barOpen && <PdfAnnotationsBar ctl={annot} id={annotBarId} />}
 
       {searchOpen && (
         <div
@@ -1088,6 +1149,7 @@ function ReadyViewer({
           </div>
         </div>
       </div>
+      {annot && <PdfAnnotationsLayer ctl={annot} scrollerRef={scrollerRef} />}
     </div>
   );
 }

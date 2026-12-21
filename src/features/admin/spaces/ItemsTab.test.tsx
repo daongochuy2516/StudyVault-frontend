@@ -8,7 +8,10 @@ import { ItemsTab } from './ItemsTab';
 
 const reorderMutate = vi.fn<(ids: string[], opts?: unknown) => void>();
 const updateAsync = vi.fn<(vars: unknown) => Promise<void>>(() => Promise.resolve());
-const removeAsync = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
+const removeAsync = vi.fn<(id: string) => Promise<string>>(() =>
+  Promise.resolve('2027-01-20T00:00:00Z'),
+);
+const restoreAsync = vi.fn<(id: string) => Promise<unknown>>(() => Promise.resolve({}));
 const saveLinkAsync = vi.fn<
   (vars: { itemId: string | null; input: LinkItemInput }) => Promise<unknown>
 >(() => Promise.resolve('new-id'));
@@ -28,6 +31,7 @@ function makeItem(id: string, title: string, extra: Partial<Item> = {}): Item {
     updated_at: '2026-01-01T00:00:00Z',
     created_by: null,
     deleted_at: null,
+    deleted_by: null,
     links: { url: `https://example.com/${id}`, note_md: null },
     ...extra,
   };
@@ -55,6 +59,7 @@ vi.mock('../../../api/items', async (importOriginal) => {
       reorder: { mutate: reorderMutate, isPending: reorderPending },
       update: { mutateAsync: updateAsync, isPending: false },
       remove: { mutateAsync: removeAsync, isPending: false },
+      restore: { mutateAsync: restoreAsync, isPending: false },
       saveLink: { mutateAsync: saveLinkAsync, isPending: false },
     }),
   };
@@ -273,18 +278,36 @@ describe('ItemsTab', () => {
     );
   });
 
-  it('xoá mục qua hộp xác nhận', async () => {
+  it('xoá mục = chuyển vào thùng rác ngay, thanh Hoàn tác khôi phục lại', async () => {
     const user = userEvent.setup();
     renderTab();
     const rows = screen.getAllByRole('listitem');
-    await user.click(within(rows[1]!).getByRole('button', { name: 'Xoá mục' }));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/Mục B/)).toBeVisible();
-    // Xoá cứng: phải gõ lại slug thì nút xác nhận mới bật.
-    const confirm = within(dialog).getByRole('button', { name: 'Xoá mục' });
-    expect(confirm).toBeDisabled();
-    await user.type(within(dialog).getByRole('textbox'), 'b');
-    await user.click(confirm);
+    await user.click(
+      within(rows[1]!).getByRole('button', { name: 'Chuyển “Mục B” vào thùng rác' }),
+    );
+    // Không hỏi lại (còn khôi phục được): gọi trash_item luôn.
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(removeAsync).toHaveBeenCalledWith('b');
+    const bar = await screen.findByRole('region', { name: 'Hoàn tác xoá' });
+    expect(within(bar).getByText('Đã chuyển “Mục B” vào thùng rác.')).toBeVisible();
+    await user.click(within(bar).getByRole('button', { name: 'Hoàn tác' }));
+    expect(restoreAsync).toHaveBeenCalledWith('b');
+    expect(await screen.findByText('Đã hoàn tác: “Mục B” quay lại không gian.')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Hoàn tác xoá' })).toBeNull();
+  });
+
+  it('chuyển vào thùng rác lỗi: báo lỗi, không hiện thanh Hoàn tác', async () => {
+    const { ApiError } = await import('../../../api/errors');
+    removeAsync.mockRejectedValueOnce(new ApiError('in_trash'));
+    const user = userEvent.setup();
+    renderTab();
+    const rows = screen.getAllByRole('listitem');
+    await user.click(
+      within(rows[0]!).getByRole('button', { name: 'Chuyển “Mục A” vào thùng rác' }),
+    );
+    expect(
+      await screen.findByText('Nội dung này đang nằm trong thùng rác. Khôi phục trước khi sửa.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Hoàn tác xoá' })).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Suspense } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { listHeadings } from '../../formats/svlf';
-import { Markdown, preloadMarkdownChunks } from '../Markdown';
+import { Markdown, markdownIdPrefix, preloadMarkdownChunks } from '../Markdown';
 import { extractAssetRefs, MarkdownAssetsProvider } from './assets';
 import { filterRawHtml } from './rehype';
 
@@ -417,48 +417,113 @@ describe('Markdown: chú thích (footnote) neo khớp id', () => {
   function expectAnchorsResolve(c: HTMLElement) {
     const anchors = Array.from(c.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
     expect(anchors.length).toBeGreaterThan(0);
-    for (const a of anchors) {
-      const target = (a.getAttribute('href') ?? '').slice(1);
-      expect(c.querySelector(`[id="${CSS.escape(target)}"]`), `#${target}`).not.toBeNull();
-    }
-    for (const el of Array.from(c.querySelectorAll('[aria-describedby]'))) {
-      const target = el.getAttribute('aria-describedby') ?? '';
-      expect(c.querySelector(`[id="${CSS.escape(target)}"]`), target).not.toBeNull();
-    }
+    // Gom id thiếu để thông báo lỗi nêu đúng neo hỏng.
+    const missing = (target: string) => c.querySelector(`[id="${CSS.escape(target)}"]`) === null;
+    const hrefs = anchors.map((a) => (a.getAttribute('href') ?? '').slice(1));
+    expect(hrefs.filter(missing)).toEqual([]);
+    const described = Array.from(
+      c.querySelectorAll('[aria-describedby]'),
+      (el) => el.getAttribute('aria-describedby') ?? '',
+    );
+    expect(described.filter(missing)).toEqual([]);
     for (const el of Array.from(c.querySelectorAll('[id]'))) {
       expect(el.id.startsWith('user-content-user-content-')).toBe(false);
     }
   }
 
-  const SOURCE = 'Câu một[^1] và câu hai[^note].\n\nLại câu một[^1].\n\n[^1]: Ghi chú một.\n[^note]: Ghi chú hai.';
+  const SOURCE =
+    'Câu một[^1] và câu hai[^note].\n\nLại câu một[^1].\n\n[^1]: Ghi chú một.\n[^note]: Ghi chú hai.';
 
+  // Tiền tố id của khối, đọc từ id ref đầu tiên (`<tiền tố>fnref-1`).
+  function idPrefixOf(c: HTMLElement): string {
+    const id = c.querySelector('a[data-footnote-ref]')?.id ?? '';
+    expect(id.endsWith('fnref-1')).toBe(true);
+    return id.slice(0, -'fnref-1'.length);
+  }
+
+  // Bài học: tiền tố tài liệu cố định; chỗ khác: `user-content-<id khối>-`.
+  const BLOCK_PREFIX = /^user-content-[A-Za-z0-9-]+-$/;
   it.each([
-    ['đầy đủ', false, false],
-    ['đầy đủ + headingIds (trình đọc bài học)', false, true],
-    ['compact (quiz)', true, false],
-  ])('%s: ref → chú thích và ↩ → ref', (_name, compact, headingIds) => {
+    ['đầy đủ', false, false, BLOCK_PREFIX],
+    ['đầy đủ + headingIds (trình đọc bài học)', false, true, /^user-content-$/],
+    ['compact (quiz)', true, false, BLOCK_PREFIX],
+  ])('%s: ref → chú thích và ↩ → ref', (_name, compact, headingIds, prefixPattern) => {
     const c = md(`# Bài\n\n${SOURCE}`, compact, headingIds);
+    const p = idPrefixOf(c);
+    expect(p).toMatch(prefixPattern);
     const refs = Array.from(c.querySelectorAll<HTMLAnchorElement>('a[data-footnote-ref]'));
     expect(refs.map((a) => a.getAttribute('href'))).toEqual([
-      '#user-content-fn-1',
-      '#user-content-fn-note',
-      '#user-content-fn-1',
+      `#${p}fn-1`,
+      `#${p}fn-note`,
+      `#${p}fn-1`,
     ]);
-    expect(c.querySelector('li#user-content-fn-1')).toHaveTextContent('Ghi chú một.');
-    expect(c.querySelector('li#user-content-fn-note')).toHaveTextContent('Ghi chú hai.');
+    expect(c.querySelector(`li[id="${p}fn-1"]`)).toHaveTextContent('Ghi chú một.');
+    expect(c.querySelector(`li[id="${p}fn-note"]`)).toHaveTextContent('Ghi chú hai.');
     const backs = Array.from(c.querySelectorAll<HTMLAnchorElement>('a[data-footnote-backref]'));
     expect(backs.map((a) => a.getAttribute('href'))).toEqual([
-      '#user-content-fnref-1',
-      '#user-content-fnref-1-2',
-      '#user-content-fnref-note',
+      `#${p}fnref-1`,
+      `#${p}fnref-1-2`,
+      `#${p}fnref-note`,
     ]);
-    expect(refs[0]?.id).toBe('user-content-fnref-1');
-    expect(refs[0]?.getAttribute('aria-describedby')).toBe('user-content-footnote-label');
+    expect(refs[0]?.getAttribute('aria-describedby')).toBe(`${p}footnote-label`);
     expectAnchorsResolve(c);
   });
 
+  it.each([
+    ['compact (quiz: đề + giải thích từng câu)', true],
+    ['đầy đủ (ghi chú link trên trang không gian)', false],
+  ])('%s: nhiều khối trên một trang không trùng id, neo nhảy đúng khối', (_name, compact) => {
+    const { container } = render(
+      <>
+        <section data-q="1">
+          <Markdown compact={compact}>{'Câu 1[^1].\n\n[^1]: Ghi chú câu 1.'}</Markdown>
+        </section>
+        <section data-q="2">
+          <Markdown compact={compact}>{'Câu 2[^1].\n\n[^1]: Ghi chú câu 2.'}</Markdown>
+        </section>
+      </>,
+    );
+    const ids = Array.from(container.querySelectorAll('[id]'), (el) => el.id);
+    expect(ids.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const n of ['1', '2']) {
+      const block = container.querySelector<HTMLElement>(`section[data-q="${n}"]`)!;
+      // Mọi neo (ref, ↩) và aria-describedby của khối trỏ tới phần tử nằm TRONG khối đó.
+      expectAnchorsResolve(block);
+      const ref = block.querySelector('a[data-footnote-ref]')!;
+      const note = container.querySelector(`[id="${(ref.getAttribute('href') ?? '').slice(1)}"]`);
+      expect(note).toHaveTextContent(`Ghi chú câu ${n}.`);
+      expect(block.contains(note)).toBe(true);
+      const back = block.querySelector('a[data-footnote-backref]')!;
+      const target = container.querySelector(
+        `[id="${(back.getAttribute('href') ?? '').slice(1)}"]`,
+      );
+      expect(target).toBe(ref);
+    }
+  });
+
+  it('markdownIdPrefix: luôn bắt đầu `user-content-`, id React thành ký tự an toàn', () => {
+    expect(markdownIdPrefix(null)).toBe('user-content-');
+    expect(markdownIdPrefix('«r1»')).toBe('user-content-r1-');
+    expect(markdownIdPrefix(':R2a:')).toBe('user-content-R2a-');
+    expect(markdownIdPrefix('_r_1_')).toBe('user-content-r-1-');
+    expect(markdownIdPrefix('«»')).toBe('user-content-md-');
+  });
+
+  it('đích neo chú thích có scroll-margin như heading (không nằm dưới header dính)', () => {
+    const c = md(SOURCE, true);
+    const wrapper = c.firstElementChild as HTMLElement;
+    expect(wrapper.className).toContain('[&_[id^=user-content-]]:scroll-mt-20');
+    expect(wrapper.className).toContain(
+      'max-lg:[.sv-lesson_&_[id^=user-content-]]:scroll-mt-[calc(7.5rem+env(safe-area-inset-top))]',
+    );
+    // Selector `[id^=user-content-]` bắt được cả li chú thích lẫn ref (đích của ↩).
+    expect(wrapper.querySelector('li[id^=user-content-]')).not.toBeNull();
+    expect(wrapper.querySelector('a[data-footnote-ref][id^=user-content-]')).not.toBeNull();
+  });
+
   it('nhãn chú thích có dấu (id mã hoá %) vẫn khớp', () => {
-    const c = md('A[^ghi-chú]\n\n[^ghi-chú]: Có dấu.');
+    const c = md('A[^ghi-chú]\n\n[^ghi-chú]: Có dấu.', false, true);
     const ref = c.querySelector<HTMLAnchorElement>('a[data-footnote-ref]');
     expect(ref?.getAttribute('href')?.startsWith('#user-content-fn-')).toBe(true);
     expectAnchorsResolve(c);
@@ -485,7 +550,8 @@ describe('Markdown: chú thích (footnote) neo khớp id', () => {
   });
 
   it('dạng trang A4: đổi tiền tố theo tờ (namespaceId) giữ ref ↔ chú thích khớp', () => {
-    const c = md(SOURCE);
+    // PagedLessonView render từng tờ với headingIds (tiền tố tài liệu `user-content-`).
+    const c = md(SOURCE, false, true);
     const prefix = 'user-content-p2-';
     const rename = (id: string) =>
       id.startsWith('user-content-') && !id.startsWith(prefix)

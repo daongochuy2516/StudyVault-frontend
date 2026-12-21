@@ -28,6 +28,8 @@ import { t } from '../../i18n/t';
 import { headingId, HEADING_ID_PREFIX } from '../../lib/slug';
 import { useLessonProgress } from '../progress/useLessonPositionSync';
 import { useRecentScope } from '../space/recent';
+import { LessonAnnotations, LessonNotesButton } from './annotations/LessonAnnotations';
+import { LessonItemContext } from './annotations/lessonItemContext';
 import { FindBar } from './FindBar';
 import { LessonBookmarkControls } from './LessonBookmarks';
 import { LessonView } from './LessonView';
@@ -140,6 +142,10 @@ export default function LessonReader({ itemId, title, summary, isDraft }: Lesson
   const fs = useFullscreen(rootRef);
   const [article, setArticle] = useState<HTMLDivElement | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
+  // Bảng Ghi chú (tô sáng / ghi chú, P6-14).
+  const [notesOpen, setNotesOpen] = useState(false);
+  // Chỗ mở rộng cho thành phần nhúng trong thân bài (W10): biết mục đang đọc.
+  const lessonItem = useMemo(() => ({ itemId }), [itemId]);
   const find = useFindInLesson(article);
   const findInputRef = useRef<HTMLInputElement>(null);
   const body = lesson?.body_md ?? '';
@@ -391,6 +397,15 @@ export default function LessonReader({ itemId, title, summary, isDraft }: Lesson
     ? toc.find((e) => e.slug === resumeAt.heading)?.text
     : undefined;
 
+  // Nút nổi (mục lục bên phải, Ghi chú bên trái dưới 640px): thanh đọc to nằm ở đáy thì đứng trên nó.
+  const fabBottom = speakFrom
+    ? fs.active
+      ? 'bottom-[calc(6rem+env(safe-area-inset-bottom))]'
+      : 'bottom-[calc(10rem+env(safe-area-inset-bottom))] sm:bottom-28'
+    : fs.active
+      ? 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
+      : 'bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:bottom-6';
+
   const toolbar = (
     <ReaderToolbar
       orientation={wide ? 'vertical' : 'horizontal'}
@@ -402,7 +417,15 @@ export default function LessonReader({ itemId, title, summary, isDraft }: Lesson
       findOpen={find.open}
       bookmarks={
         empty ? undefined : (
-          <LessonBookmarkControls itemId={itemId} activeSlug={active} toc={toc} onJump={jumpTo} />
+          <>
+            <LessonBookmarkControls itemId={itemId} activeSlug={active} toc={toc} onJump={jumpTo} />
+            {/* Dưới 640px thanh công cụ hết chỗ: bảng Ghi chú mở bằng nút nổi. */}
+            <LessonNotesButton
+              itemId={itemId}
+              onClick={() => setNotesOpen(true)}
+              className="max-sm:hidden"
+            />
+          </>
         )
       }
       readAloud={
@@ -583,23 +606,25 @@ export default function LessonReader({ itemId, title, summary, isDraft }: Lesson
               />
             </div>
           ) : (
-            <LessonView
-              body_md={data.body_md}
-              toc={toc}
-              resolveAsset={assets.resolve}
-              assetsPending={assets.pending}
-              layout={data.layout}
-              sheets={sheets}
-              spread={prefs.spread}
-              fontSize={prefs.fontSize}
-              lineWidth={prefs.lineWidth}
-              activeSlug={active}
-              onNavigate={onNavigate}
-              showToc={wide}
-              tocClassName={fs.active ? 'top-6 max-h-[calc(100dvh-3rem)]' : undefined}
-              articleRef={setArticle}
-              header={header}
-            />
+            <LessonItemContext.Provider value={lessonItem}>
+              <LessonView
+                body_md={data.body_md}
+                toc={toc}
+                resolveAsset={assets.resolve}
+                assetsPending={assets.pending}
+                layout={data.layout}
+                sheets={sheets}
+                spread={prefs.spread}
+                fontSize={prefs.fontSize}
+                lineWidth={prefs.lineWidth}
+                activeSlug={active}
+                onNavigate={onNavigate}
+                showToc={wide}
+                tocClassName={fs.active ? 'top-6 max-h-[calc(100dvh-3rem)]' : undefined}
+                articleRef={setArticle}
+                header={header}
+              />
+            </LessonItemContext.Provider>
           )}
           {wide && (
             <div className={cx('sticky self-start print:hidden', fs.active ? 'top-6' : 'top-20')}>
@@ -616,17 +641,7 @@ export default function LessonReader({ itemId, title, summary, isDraft }: Lesson
               label={t('lessonReader.toc.open')}
               icon={<TableOfContents className="size-5" aria-hidden="true" />}
               onClick={() => setTocOpen(true)}
-              className={cx(
-                'fixed right-4 z-30 shadow-lg print:hidden',
-                // Thanh đọc to nằm ở đáy: nút nổi đứng trên nó.
-                speakFrom
-                  ? fs.active
-                    ? 'bottom-[calc(6rem+env(safe-area-inset-bottom))]'
-                    : 'bottom-[calc(10rem+env(safe-area-inset-bottom))] sm:bottom-28'
-                  : fs.active
-                    ? 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
-                    : 'bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:bottom-6',
-              )}
+              className={cx('fixed right-4 z-30 shadow-lg print:hidden', fabBottom)}
             />
             <TocSheet
               open={tocOpen}
@@ -636,6 +651,17 @@ export default function LessonReader({ itemId, title, summary, isDraft }: Lesson
               onNavigate={onNavigate}
             />
           </>
+        )}
+
+        {!empty && (
+          <LessonAnnotations
+            itemId={itemId}
+            article={article}
+            toc={toc}
+            panelOpen={notesOpen}
+            onPanelOpenChange={setNotesOpen}
+            fabClassName={fabBottom}
+          />
         )}
 
         {speakFrom && article && !empty && (

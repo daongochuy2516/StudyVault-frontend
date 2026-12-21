@@ -3,6 +3,7 @@ import type { Tables } from '../lib/database.types';
 import { db } from './client';
 import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
+import { restoreItem, trashItem } from './trash';
 
 export type ItemType = 'quiz' | 'lesson' | 'pdf' | 'html' | 'link';
 export const ITEM_TYPES: readonly ItemType[] = ['quiz', 'lesson', 'pdf', 'html', 'link'];
@@ -107,6 +108,11 @@ export async function updateItem(
   if (error) throw fromPostgrest(error);
 }
 
+/**
+ * Xoá cứng thẳng bảng (đường cũ, policy DELETE còn tới W16). Giao diện xoá = chuyển vào thùng rác
+ * (`useItemMutations().remove` → trash_item); xoá vĩnh viễn qua purge_item ở /admin/trash.
+ * @deprecated Dùng trashItem / purgeItem (src/api/trash.ts).
+ */
 export async function deleteItem(id: string) {
   const { error, count } = await db().from('items').delete({ count: 'exact' }).eq('id', id);
   if (error) throw fromPostgrest(error);
@@ -136,7 +142,22 @@ export function useItemMutations(spaceId: string) {
         updateItem(id, patch),
       onSuccess: invalidate,
     }),
-    remove: useMutation({ mutationFn: deleteItem, onSuccess: invalidate }),
+    /** Chuyển mục vào thùng rác (015_trash). Trả purge_at. */
+    remove: useMutation({
+      mutationFn: (id: string) => trashItem(id),
+      onSuccess: () => {
+        invalidate();
+        void qc.invalidateQueries({ queryKey: queryKeys.trash.all });
+      },
+    }),
+    /** Hoàn tác "chuyển vào thùng rác" (giữ slug cũ). */
+    restore: useMutation({
+      mutationFn: (id: string) => restoreItem(id),
+      onSuccess: () => {
+        invalidate();
+        void qc.invalidateQueries({ queryKey: queryKeys.trash.all });
+      },
+    }),
     reorder: useMutation({
       mutationFn: (ids: string[]) => reorderItems(spaceId, ids),
       // Cập nhật lạc quan để kéo thả không giật.

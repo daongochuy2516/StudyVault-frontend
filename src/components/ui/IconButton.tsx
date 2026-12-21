@@ -11,7 +11,9 @@ const sizes: Record<IconButtonSize, string> = {
 };
 
 const variants: Record<IconButtonVariant, string> = {
-  ghost: 'text-muted hover:bg-surface-2 hover:text-text',
+  // aria-pressed: nút bật / tắt (bút, cục tẩy, thanh bên PDF…) phải nhìn ra đang bật.
+  ghost:
+    'text-muted hover:bg-surface-2 hover:text-text aria-pressed:bg-accent-soft aria-pressed:text-accent',
   secondary: 'border border-border bg-surface text-text hover:bg-surface-2',
   primary: 'bg-accent text-accent-fg hover:bg-accent-hover',
   danger: 'text-danger hover:bg-surface-2',

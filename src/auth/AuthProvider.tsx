@@ -20,6 +20,9 @@ const IDENTITY_SCOPED_KEYS = [
   queryKeys.annotations.all,
   queryKeys.imports.all,
   queryKeys.prompts.all,
+  queryKeys.quizzes.all,
+  queryKeys.offline.all,
+  queryKeys.trash.all,
 ] as const;
 
 function invalidateIdentityData(queryClient: QueryClient) {

@@ -99,7 +99,13 @@ export interface AuthLanding {
   at: number;
 }
 
-const LANDING_TYPES = new Set<string>(['recovery', 'invite', 'magiclink', 'signup', 'email_change']);
+const LANDING_TYPES = new Set<string>([
+  'recovery',
+  'invite',
+  'magiclink',
+  'signup',
+  'email_change',
+]);
 export const AUTH_LANDING_KEY = 'sv:auth-landing:v1';
 /** Bằng hạn mặc định của link recovery (GOTRUE_MAILER_OTP_EXP = 1 giờ). */
 const LANDING_TTL_MS = 60 * 60_000;
@@ -185,6 +191,21 @@ export function getAuthLanding(now = Date.now()): AuthLanding | null {
     return null;
   }
   return parsed.data;
+}
+
+/** Ghi lại trang đích của link (sau khi chuyển người dùng từ trang GoTrue lùi về, vd. SITE_URL,
+ *  sang /welcome hay /reset-password), để chỉ chuyển một lần. */
+export function retargetAuthLanding(path: string) {
+  const current = getAuthLanding();
+  if (!current) return;
+  landing = { ...current, path };
+  if (!current.error) {
+    try {
+      sessionStore()?.setItem(AUTH_LANDING_KEY, JSON.stringify(landing));
+    } catch {
+      // bỏ qua: bản trong bộ nhớ đã đổi
+    }
+  }
 }
 
 export function clearAuthLanding() {

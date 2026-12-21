@@ -454,6 +454,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           deleted_at: string | null
+          deleted_by: string | null
           group_label: string | null
           id: string
           slug: string
@@ -470,6 +471,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
+          deleted_by?: string | null
           group_label?: string | null
           id?: string
           slug: string
@@ -485,6 +487,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
+          deleted_by?: string | null
           group_label?: string | null
           id?: string
           slug?: string
@@ -500,6 +503,12 @@ export type Database = {
           {
             foreignKeyName: "items_created_by_fkey"
             columns: ["created_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "items_deleted_by_fkey"
+            columns: ["deleted_by"]
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -1060,6 +1069,7 @@ export type Database = {
           cover_path: string | null
           created_at: string
           deleted_at: string | null
+          deleted_by: string | null
           description_md: string | null
           grant_ttl: string
           icon: string | null
@@ -1082,6 +1092,7 @@ export type Database = {
           cover_path?: string | null
           created_at?: string
           deleted_at?: string | null
+          deleted_by?: string | null
           description_md?: string | null
           grant_ttl: string
           icon?: string | null
@@ -1103,6 +1114,7 @@ export type Database = {
           cover_path?: string | null
           created_at?: string
           deleted_at?: string | null
+          deleted_by?: string | null
           description_md?: string | null
           grant_ttl?: string
           icon?: string | null
@@ -1121,12 +1133,49 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "spaces_deleted_by_fkey"
+            columns: ["deleted_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "spaces_owner_id_fkey"
             columns: ["owner_id"]
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
+      }
+      storage_gc_queue: {
+        Row: {
+          area: string
+          attempts: number
+          claimed_at: string | null
+          enqueued_at: string
+          id: number
+          path: string
+          space_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          area: string
+          attempts?: number
+          claimed_at?: string | null
+          enqueued_at?: string
+          id?: never
+          path: string
+          space_id?: string | null
+        }
+        Update: {
+          area?: string
+          attempts?: number
+          claimed_at?: string | null
+          enqueued_at?: string
+          id?: never
+          path?: string
+          space_id?: string | null
+        }
+        Relationships: []
       }
       unlock_attempts: {
         Row: {
@@ -1165,6 +1214,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ack_storage_gc: { Args: { p_ids: number[] }; Returns: number }
       add_space_member: {
         Args: { p_email: string; p_role?: string; p_space_id: string }
         Returns: Json
@@ -1186,8 +1236,18 @@ export type Database = {
       can_view_item: { Args: { p_item_id: string }; Returns: boolean }
       can_view_space: { Args: { p_space_id: string }; Returns: boolean }
       can_write_content_object: { Args: { p_path: string }; Returns: boolean }
+      can_write_item: { Args: { p_item_id: string }; Returns: boolean }
       can_write_public_media: { Args: { p_path: string }; Returns: boolean }
+      can_write_space: { Args: { p_space_id: string }; Returns: boolean }
       check_invite: { Args: { p_code: string }; Returns: Json }
+      claim_storage_gc: {
+        Args: { p_limit?: number }
+        Returns: {
+          area: string
+          id: number
+          path: string
+        }[]
+      }
       cleanup_access_data: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -1264,6 +1324,7 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_api_caller: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_editor: { Args: Record<PropertyKey, never>; Returns: boolean }
+      item_live: { Args: { p_item_id: string }; Returns: boolean }
       jwt_is_anonymous: { Args: Record<PropertyKey, never>; Returns: boolean }
       lesson_guard: {
         Args: { p_edit: boolean; p_item_id: string }
@@ -1276,6 +1337,7 @@ export type Database = {
           cover_path: string | null
           created_at: string
           deleted_at: string | null
+          deleted_by: string | null
           description_md: string | null
           grant_ttl: string
           icon: string | null
@@ -1301,6 +1363,7 @@ export type Database = {
       }
       list_import_runs: { Args: { p_item_id: string }; Returns: Json }
       list_space_members: { Args: { p_space_id: string }; Returns: Json }
+      list_trash: { Args: Record<PropertyKey, never>; Returns: Json }
       markdown_asset_refs: { Args: { p_md: string }; Returns: string[] }
       move_questions: {
         Args: { p_ids: string[]; p_section_id: string }
@@ -1346,6 +1409,9 @@ export type Database = {
         Args: { p_publish: boolean; p_space_id: string }
         Returns: string
       }
+      purge_expired_trash: { Args: Record<PropertyKey, never>; Returns: Json }
+      purge_item: { Args: { p_item_id: string }; Returns: string[] }
+      purge_space: { Args: { p_space_id: string }; Returns: string[] }
       quiz_guard: {
         Args: { p_edit: boolean; p_item_id: string }
         Returns: undefined
@@ -1391,6 +1457,14 @@ export type Database = {
       }
       reorder_spaces: { Args: { p_ids: string[] }; Returns: undefined }
       reset_my_wrong: { Args: { p_quiz_id?: string }; Returns: number }
+      restore_item: {
+        Args: { p_item_id: string; p_new_slug?: string }
+        Returns: Json
+      }
+      restore_space: {
+        Args: { p_new_slug?: string; p_space_id: string }
+        Returns: Json
+      }
       revoke_invite: { Args: { p_code: string }; Returns: undefined }
       save_lesson: {
         Args: { p_item_id: string; p_lesson: Json }
@@ -1435,13 +1509,26 @@ export type Database = {
       }
       space_access: { Args: { p_slug: string }; Returns: Json }
       space_has_password: { Args: { p_space_id: string }; Returns: boolean }
+      space_live: { Args: { p_space_id: string }; Returns: boolean }
       srs_quiz_visible: { Args: { p_quiz_id: string }; Returns: boolean }
+      storage_gc_max_attempts: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       submit_attempt: { Args: { p_payload: Json }; Returns: Json }
       toggle_flag: {
         Args: { p_flagged?: boolean; p_question_id: string }
         Returns: boolean
       }
       touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
+      trash_item: { Args: { p_item_id: string }; Returns: string }
+      trash_purge_item_core: { Args: { p_item_id: string }; Returns: string[] }
+      trash_purge_space_core: {
+        Args: { p_space_id: string }
+        Returns: string[]
+      }
+      trash_retention: { Args: Record<PropertyKey, never>; Returns: string }
+      trash_space: { Args: { p_space_id: string }; Returns: string }
       undo_import_run: {
         Args: { p_force?: boolean; p_run_id: string }
         Returns: Json

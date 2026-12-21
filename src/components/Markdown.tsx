@@ -1,5 +1,5 @@
 import { ImageOff, Link as LinkIcon } from 'lucide-react';
-import { createContext, use, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, use, useContext, useId, useMemo, type ReactNode } from 'react';
 import ReactMarkdown, {
   type Components,
   type ExtraProps,
@@ -39,9 +39,13 @@ import { rehypeClobberedLinks, rehypeEnhance, textOf } from './markdown/rehype';
     (trình đọc bài học); id có tiền tố `h-` (lib/slug.ts).
 
   Pipeline: remark-gfm, remark-math → remark-rehype (clobberPrefix '') → [đầy đủ, nguồn có thẻ
-  HTML: rehypeAllowlistRaw → rehype-raw, chunk riêng] → rehype-sanitize (tiền tố `user-content-`
-  cho id) → [đầy đủ: rehypeEnhance] → rehypeClobberedLinks (neo `#x` → `#user-content-x`)
+  HTML: rehypeAllowlistRaw → rehype-raw, chunk riêng] → rehype-sanitize (tiền tố chống clobbering
+  cho id, xem idPrefix) → [đầy đủ: rehypeEnhance] → rehypeClobberedLinks (neo `#x` → `#<tiền tố>x`)
   → rehype-katex (chunk riêng, chỉ khi có công thức).
+
+  Tiền tố id: trình đọc bài học (headingIds) dùng `user-content-` (một tài liệu mỗi trang; dạng
+  trang A4 tự đổi theo tờ bằng namespaceId). Mọi chỗ khác dùng `user-content-<useId>-`: một trang
+  quiz / không gian có nhiều khối Markdown, id chú thích `fn-1` trùng nhau thì neo nhảy sai khối.
   Shiki và Mermaid chạy ở tầng component, mỗi thứ một chunk riêng. URL lọc hai lớp (schema
   sanitize + urlTransform). Không bao giờ dangerouslySetInnerHTML với dữ liệu chưa lọc (SVG
   Mermaid đi qua DOMPurify trước).
@@ -53,8 +57,11 @@ import { rehypeClobberedLinks, rehypeEnhance, textOf } from './markdown/rehype';
 //   sanitize còn nhận ra công thức;
 // - <mark>, <details open> (07 §2.3) và data-pagebreak trên <hr> (chỉ rehypeAllowlistRaw tạo ra
 //   được: HTML thô <hr> không nằm trong danh sách cho phép).
+const DOC_ID_PREFIX = 'user-content-';
+
 const sanitizeSchema: SanitizeSchema = {
   ...defaultSchema,
+  clobberPrefix: DOC_ID_PREFIX,
   tagNames: [...(defaultSchema.tagNames ?? []), 'mark'],
   attributes: {
     ...defaultSchema.attributes,
@@ -94,8 +101,10 @@ function hasControlChar(value: string): boolean {
 
 // Kiểu chữ dùng chung, viết bằng selector con trên wrapper vì không được sửa index.css.
 // Selector [&_x] có độ ưu tiên (0,1,1) nên thắng khoảng cách chung [&>*+*] (0,1,0).
+// Đích neo chú thích (`[id^=user-content-]`: li chú thích, ref ↩) chừa chỗ cho header dính như
+// heading; trong bài học dưới 1024px thêm thanh công cụ đọc (cùng số với .sv-lesson ở index.css).
 const BASE =
-  'min-w-0 break-words text-text leading-relaxed [&_strong]:font-semibold [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-accent-hover [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li+li]:mt-1 [&_li>ul]:mt-1 [&_li>ol]:mt-1 [&_li>p+p]:mt-2 [&_.contains-task-list]:list-none [&_.contains-task-list]:pl-1 [&_input]:mr-2 [&_input]:align-middle [&_input]:accent-accent [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted [&_hr]:border-border [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-border [&_pre]:bg-surface-2 [&_pre]:p-3 [&_pre]:text-sm [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[1em] [&_table]:min-w-full [&_table]:border-collapse [&_table]:text-sm [&_th]:border [&_th]:border-border [&_th]:bg-surface-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_.footnotes]:mt-8 [&_.footnotes]:border-t [&_.footnotes]:border-border [&_.footnotes]:pt-4 [&_.footnotes]:text-sm [&_.footnotes]:text-muted';
+  'min-w-0 break-words text-text leading-relaxed [&_strong]:font-semibold [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-accent-hover [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li+li]:mt-1 [&_li>ul]:mt-1 [&_li>ol]:mt-1 [&_li>p+p]:mt-2 [&_.contains-task-list]:list-none [&_.contains-task-list]:pl-1 [&_input]:mr-2 [&_input]:align-middle [&_input]:accent-accent [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted [&_hr]:border-border [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-border [&_pre]:bg-surface-2 [&_pre]:p-3 [&_pre]:text-sm [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[1em] [&_table]:min-w-full [&_table]:border-collapse [&_table]:text-sm [&_th]:border [&_th]:border-border [&_th]:bg-surface-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_.footnotes]:mt-8 [&_.footnotes]:border-t [&_.footnotes]:border-border [&_.footnotes]:pt-4 [&_.footnotes]:text-sm [&_.footnotes]:text-muted [&_[id^=user-content-]]:scroll-mt-20 max-lg:[.sv-lesson_&_[id^=user-content-]]:scroll-mt-[calc(7.5rem+env(safe-area-inset-top))]';
 
 const FULL =
   '[&>*+*]:mt-4 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-8 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-6 [&_h4]:font-semibold [&_h4]:mt-6 [&>:first-child]:mt-0 [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-border [&_kbd]:bg-surface [&_kbd]:px-1.5 [&_kbd]:font-mono [&_kbd]:text-[0.85em] [&_mark]:rounded-sm [&_mark]:bg-warning/25 [&_mark]:text-text [&_details]:rounded-lg [&_details]:border [&_details]:border-border [&_details]:bg-surface [&_details]:px-4 [&_details]:py-2 [&_details>*+*]:mt-3 [&_summary]:-mx-4 [&_summary]:-my-2 [&_summary]:flex [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:items-center [&_summary]:px-4 [&_summary]:font-medium sm:[&_summary]:min-h-10 [&_details[open]>summary]:mb-2 [&_details[open]>summary]:border-b [&_details[open]>summary]:border-border';
@@ -336,12 +345,17 @@ export async function preloadMarkdownChunks(): Promise<void> {
 
 type Plugins = NonNullable<MarkdownOptions['rehypePlugins']>;
 
-const SANITIZE: Plugins = [[rehypeSanitize, sanitizeSchema]];
 const ENHANCE: Plugins = [[rehypeEnhance, {}]];
-// Sau sanitize + enhance: neo `#fn-1` → `#user-content-fn-1` khớp id sanitize đã đổi.
-const LINKS: Plugins = [
-  [rehypeClobberedLinks, { prefix: sanitizeSchema.clobberPrefix ?? 'user-content-' }],
-];
+
+/**
+ * Tiền tố id của một khối: luôn bắt đầu `user-content-` (namespaceId của dạng trang A4 và CSS
+ * dựa vào đó). Id React (`«r1»`, `_r_1_`…) đổi ký tự lạ thành '-' để neo `#…` không phải mã hoá.
+ */
+export function markdownIdPrefix(instanceId: string | null): string {
+  if (instanceId === null) return DOC_ID_PREFIX;
+  const safe = instanceId.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return `${DOC_ID_PREFIX}${safe || 'md'}-`;
+}
 
 export interface MarkdownProps {
   children: string;
@@ -368,6 +382,15 @@ export function Markdown({
   headingIds = false,
 }: MarkdownProps) {
   const classes = [BASE, compact ? COMPACT : FULL, className].filter(Boolean).join(' ');
+  const instanceId = useId();
+  const idPrefix = markdownIdPrefix(headingIds && !compact ? null : instanceId);
+  // Sanitize thêm idPrefix vào id / aria-describedby; sau sanitize + enhance, linkPlugins đổi neo
+  // `#fn-1` → `#<idPrefix>fn-1` cho khớp.
+  const [sanitizePlugins, linkPlugins] = useMemo((): [Plugins, Plugins] => {
+    const schema =
+      idPrefix === DOC_ID_PREFIX ? sanitizeSchema : { ...sanitizeSchema, clobberPrefix: idPrefix };
+    return [[[rehypeSanitize, schema]], [[rehypeClobberedLinks, { prefix: idPrefix }]]];
+  }, [idPrefix]);
   // Có công thức / HTML thô mà chunk chưa tải: suspend (MarkdownView hiện chữ thô trong lúc chờ).
   const math = mayContainMath(children) ? use(loadMath()) : null;
   const mathPlugins = math?.mathRehypePlugins ?? [];
@@ -375,12 +398,12 @@ export function Markdown({
   const svlf = headingIds && !compact ? use(loadSvlf()) : null;
   const headings = useMemo(() => svlf?.listHeadings(children), [svlf, children]);
   const rehypePlugins: Plugins = compact
-    ? [...SANITIZE, ...LINKS, ...mathPlugins]
+    ? [...sanitizePlugins, ...linkPlugins, ...mathPlugins]
     : [
         ...(raw?.rawRehypePlugins ?? []),
-        ...SANITIZE,
+        ...sanitizePlugins,
         ...(headings ? ([[rehypeEnhance, { headings }]] satisfies Plugins) : ENHANCE),
-        ...LINKS,
+        ...linkPlugins,
         ...mathPlugins,
       ];
 

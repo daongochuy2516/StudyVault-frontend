@@ -5,7 +5,6 @@ import type { Database, Json } from '../lib/database.types';
 import { db } from './client';
 import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
-import { callRpc } from './untyped';
 
 // Tiến độ học (P5): nơi duy nhất gọi các RPC của supabase/migrations/010_progress.sql.
 // Mọi jsonb trả về đi qua zod trước khi dùng (CLAUDE.md). Bảng attempts / question_stats /
@@ -165,7 +164,7 @@ export const deleteProgressResultSchema = z.object({
   lesson_progress: count,
 });
 
-// Ôn tập ngắt quãng (013_srs, P6-12). RPC chưa có trong database.types.ts: gọi qua callRpc, kết
+// Ôn tập ngắt quãng (013_srs, P6-12). RPC có kiểu sinh tự động (gọi qua rpc() bên dưới), kết
 // quả luôn qua zod.
 
 export const dueSummarySchema = z.array(
@@ -253,7 +252,10 @@ type ProgressFn =
   | 'my_progress'
   | 'user_progress'
   | 'my_space_progress'
-  | 'quiz_stats';
+  | 'quiz_stats'
+  | 'my_due_summary'
+  | 'my_due_questions'
+  | 'my_review_status';
 
 /** Gọi một RPC tiến độ; kết quả luôn qua zod ở nơi gọi nên trả `unknown`. */
 async function rpc<K extends ProgressFn>(fn: K, args: Functions[K]['Args']): Promise<unknown> {
@@ -390,7 +392,7 @@ export const DUE_SESSION_LIMIT = 200;
 
 /** Quiz còn câu đến hạn ôn của tôi (thẻ "Hôm nay cần ôn" ở /me), quá hạn lâu nhất trước, ≤ 50. */
 export async function getMyDueSummary(): Promise<DueQuiz[]> {
-  return parse(dueSummarySchema, await callRpc('my_due_summary', {}));
+  return parse(dueSummarySchema, await rpc('my_due_summary', {}));
 }
 
 /** Id câu đến hạn ôn của tôi trong một quiz, quá hạn lâu nhất trước. */
@@ -398,13 +400,13 @@ export async function getMyDueQuestions(
   itemId: string,
   limit: number = DUE_SESSION_LIMIT,
 ): Promise<string[]> {
-  const data = await callRpc('my_due_questions', { p_quiz_id: itemId, p_limit: limit });
+  const data = await rpc('my_due_questions', { p_quiz_id: itemId, p_limit: limit });
   return parse(dueQuestionsSchema, data);
 }
 
 /** Lịch ôn của tôi trong một quiz: số câu đến hạn, số câu có lịch, lần ôn tới. */
 export async function getMyReviewStatus(itemId: string): Promise<ReviewStatus> {
-  return parse(reviewStatusSchema, await callRpc('my_review_status', { p_quiz_id: itemId }));
+  return parse(reviewStatusSchema, await rpc('my_review_status', { p_quiz_id: itemId }));
 }
 
 // ---- Hook ----------------------------------------------------------------------------

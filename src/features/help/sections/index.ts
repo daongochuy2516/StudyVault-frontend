@@ -7,8 +7,12 @@ import { EditorsSection } from './editors';
 import { ErrorsSection } from './ErrorsSection';
 import type { HelpSectionProps } from './HelpSectionFrame';
 import { ImportSection } from './ImportSection';
+import { PwaSection } from './pwa';
 import { ReviewSection } from './review';
 import { ReaderSection } from './reader';
+import { AnnotationsSection } from './annotations';
+import { TrashSection } from './trash';
+import { EmailAuthHelpSection } from '../../auth/EmailAuthHelpSection';
 
 /** Ai thấy mục: không đặt = mọi người; 'editor' = biên tập viên và admin; 'admin' = chỉ admin. */
 export type HelpSectionNeed = 'admin' | 'editor';
@@ -32,6 +36,10 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
   { id: 'bien-tap-vien', titleKey: 'members.help.title', Component: EditorsSection },
   { id: 'on-tap-ngat-quang', titleKey: 'help.review.title', Component: ReviewSection },
   { id: 'doc-bai', titleKey: 'help.reader.title', Component: ReaderSection },
+  { id: 'ghi-chu', titleKey: 'annot.help.title', Component: AnnotationsSection },
+  { id: 'quen-mat-khau', titleKey: 'emailAuth.help.title', Component: EmailAuthHelpSection },
+  { id: 'cai-len-man-hinh-chinh', titleKey: 'help.pwa.title', Component: PwaSection },
+  { id: 'thung-rac', titleKey: 'trash.help.title', Component: TrashSection, need: 'editor' },
 ];
 
 /** Mục người xem được thấy (cùng luật với visibleNav của trang quản trị). */

@@ -20,3 +20,7 @@ export { members } from './members';
 export { review } from './review';
 export { readerExtras } from './readerExtras';
 export { importHistory } from './importHistory';
+export { emailAuth } from './emailAuth';
+export { annotations } from './annotations';
+export { pwa } from './pwa';
+export { trash } from './trash';

@@ -2,13 +2,14 @@ import {
   KeyRound,
   Lock,
   LockOpen,
+  Mail,
   Search,
   ShieldCheck,
   Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAdminUserMutations, useAdminUsers, type AdminUser } from '../../../api/adminUsers';
 import { signOut } from '../../../api/auth';
@@ -29,10 +30,16 @@ import {
 } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import { formatDate, formatRelative } from '../../../lib/format';
+import { isEmailAuthEnabled } from '../../auth/flag';
 import { filterUsers, groupCode, ROLE_LABEL, ROLE_TONE } from './format';
 import { PageHeader } from './PageHeader';
 import { useDialog } from './useDialog';
 import { CreateUserModal, ResetPasswordModal, RoleModal, Warning } from './UserDialogs';
+
+// Chỉ tải khi bật cờ email và admin mở hộp (P6-06): cờ tắt thì không nằm trong chunk trang này.
+const InviteByEmailModal = lazy(() =>
+  import('./InviteByEmailModal').then((m) => ({ default: m.InviteByEmailModal })),
+);
 
 export default function AdminUsersPage() {
   const usersQuery = useAdminUsers();
@@ -45,6 +52,7 @@ export default function AdminUsersPage() {
   const navigate = useNavigate();
 
   const create = useDialog<true>();
+  const inviteEmail = useDialog<true>();
   const role = useDialog<AdminUser>();
   const reset = useDialog<AdminUser>();
   const lock = useDialog<AdminUser>();
@@ -129,18 +137,36 @@ export default function AdminUsersPage() {
     }
   }
 
+  const addButton = (
+    <Button
+      icon={<UserPlus className="size-4" aria-hidden="true" />}
+      onClick={() => create.show(true)}
+      className="w-full sm:w-auto"
+    >
+      {t('people.users.add')}
+    </Button>
+  );
+
   const header = (
     <PageHeader
       title={t('people.users.title')}
       subtitle={t('people.users.subtitle')}
       action={
-        <Button
-          icon={<UserPlus className="size-4" aria-hidden="true" />}
-          onClick={() => create.show(true)}
-          className="w-full sm:w-auto"
-        >
-          {t('people.users.add')}
-        </Button>
+        isEmailAuthEnabled() ? (
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button
+              variant="secondary"
+              icon={<Mail className="size-4" aria-hidden="true" />}
+              onClick={() => inviteEmail.show(true)}
+              className="w-full sm:w-auto"
+            >
+              {t('emailAuth.invite.button')}
+            </Button>
+            {addButton}
+          </div>
+        ) : (
+          addButton
+        )
       }
     />
   );
@@ -215,6 +241,15 @@ export default function AdminUsersPage() {
       {body}
 
       <CreateUserModal key={`c${create.key}`} open={create.open} onClose={create.hide} />
+      {inviteEmail.value && (
+        <Suspense fallback={null}>
+          <InviteByEmailModal
+            key={`e${inviteEmail.key}`}
+            open={inviteEmail.open}
+            onClose={inviteEmail.hide}
+          />
+        </Suspense>
+      )}
       {role.value && (
         <RoleModal
           key={`r${role.key}`}

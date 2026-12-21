@@ -1,7 +1,10 @@
 import { ChevronLeft, Hammer } from 'lucide-react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { useSpaceItems } from '../../api/items';
+import { isUnreachable, useOfflineItem } from '../../api/offline';
+import { useSpaceItems, type Item } from '../../api/items';
+import type { OfflineQuizContext } from '../../api/quizzes';
+import type { CachedItemMeta } from '../../lib/offline/quizCache';
 import { Badge, EmptyState, LoadError, PageSkeleton, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { NotFoundPage } from '../errors/NotFoundPage';
@@ -16,6 +19,89 @@ const QuizPage = lazy(() => import('../quiz/QuizPage'));
 const LessonReader = lazy(() => import('../lesson/LessonReader'));
 const PdfItemView = lazy(() => import('../files/PdfItemView'));
 const HtmlItemView = lazy(() => import('../files/HtmlItemView'));
+
+function BackLink({ space }: { space: GateAccess['space'] }) {
+  return (
+    <nav aria-label={t('item.breadcrumb')} className="print:hidden">
+      <Link
+        to={`/s/${space.slug}`}
+        className="-ml-2 inline-flex h-11 max-w-full items-center gap-1 rounded-lg px-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-text sm:h-9"
+      >
+        <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">{space.title}</span>
+      </Link>
+    </nav>
+  );
+}
+
+/** Ngữ cảnh lưu quiz offline: slug không gian / mục và space_access lúc mở. */
+function offlineContext(
+  access: GateAccess,
+  item: { itemSlug: string; title: string; summary: string | null; isDraft: boolean },
+): OfflineQuizContext {
+  return { ...item, spaceSlug: access.space.slug, access };
+}
+
+interface QuizItemView {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  isDraft: boolean;
+}
+
+/**
+ * Trang quiz trong trang mục. Cùng một hàm cho mục online và quiz đã lưu offline: cây giống hệt
+ * nhau, nên có mạng lại (danh sách mục tải xong) React giữ nguyên trình làm quiz đang mở.
+ */
+function QuizItem({ access, quiz }: { access: GateAccess; quiz: QuizItemView }) {
+  const { space } = access;
+  return (
+    <div className="mx-auto max-w-6xl space-y-4">
+      <BackLink space={space} />
+      <Suspense fallback={<PageSkeleton variant="detail" />}>
+        <QuizPage
+          itemId={quiz.id}
+          title={quiz.title}
+          summary={quiz.summary}
+          isDraft={quiz.isDraft}
+          backHref={`/s/${space.slug}`}
+          offline={offlineContext(access, {
+            itemSlug: quiz.slug,
+            title: quiz.title,
+            summary: quiz.summary,
+            isDraft: quiz.isDraft,
+          })}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+interface Loaded<T> {
+  key: string;
+  value: T | null;
+}
+
+/** Đọc slug mục → quiz đã lưu (IndexedDB) rồi báo lên ItemPage; chỉ gắn khi mất mạng. */
+function OfflineItemLoader({
+  spaceSlug,
+  itemSlug,
+  onLoad,
+}: {
+  spaceSlug: string;
+  itemSlug: string;
+  onLoad: (loaded: Loaded<CachedItemMeta>) => void;
+}) {
+  const cached = useOfflineItem(spaceSlug, itemSlug);
+  const done = !cached.isPending;
+  const value = cached.data ?? null;
+  const key = `${spaceSlug}/${itemSlug}`;
+  useEffect(() => {
+    if (done) onLoad({ key, value });
+  }, [done, value, key, onLoad]);
+  return null;
+}
 
 /** Trình xem mục (/s/:spaceSlug/:itemSlug): link, quiz, bài học, PDF, HTML. */
 export function ItemPage({ access }: { access: GateAccess }) {
@@ -42,37 +128,78 @@ export function ItemPage({ access }: { access: GateAccess }) {
     });
   }, [recentScope, foundSlug, foundTitle, foundType, space.slug, space.title]);
 
-  if (query.isPending) return <PageSkeleton variant="detail" />;
-  if (query.isError) {
-    return <LoadError onRetry={() => void query.refetch()} retrying={query.isFetching} />;
-  }
-  if (!item) return <NotFoundPage />;
+  // Mất mạng: slug mục → quiz đã lưu offline của cùng danh tính (P6-20). Chỉ quiz có bản lưu.
+  // Bản lưu còn dùng trong lúc danh sách mục chạy lại sau khi có mạng (không nháy skeleton).
+  const unreachable = isUnreachable(query);
+  const [fallback, setFallback] = useState<Loaded<CachedItemMeta> | null>(null);
+  const saved = fallback?.key === `${space.slug}/${itemSlug}` ? fallback.value : undefined;
+  const savedQuiz =
+    query.data === undefined && (unreachable || query.isPending) ? saved : undefined;
 
+  let body: ReactNode;
+  if (item) body = renderItem(access, item);
+  else if (savedQuiz) {
+    body = (
+      <QuizItem
+        access={access}
+        quiz={{
+          id: savedQuiz.itemId,
+          slug: savedQuiz.itemSlug,
+          title: savedQuiz.title,
+          summary: savedQuiz.summary,
+          isDraft: savedQuiz.isDraft,
+        }}
+      />
+    );
+  } else if (unreachable) {
+    body =
+      saved === undefined ? (
+        <PageSkeleton variant="detail" />
+      ) : (
+        <LoadError
+          message={t('error.network')}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
+      );
+  } else if (query.isPending) body = <PageSkeleton variant="detail" />;
+  else if (query.isError) {
+    body = <LoadError onRetry={() => void query.refetch()} retrying={query.isFetching} />;
+  } else body = <NotFoundPage />;
+
+  return (
+    <>
+      {unreachable && (
+        <OfflineItemLoader spaceSlug={space.slug} itemSlug={itemSlug} onLoad={setFallback} />
+      )}
+      {body}
+    </>
+  );
+}
+
+function renderItem(access: GateAccess, item: Item): ReactNode {
+  const { space } = access;
+  if (item.type === 'quiz') {
+    return (
+      <QuizItem
+        access={access}
+        quiz={{
+          id: item.id,
+          slug: item.slug,
+          title: item.title,
+          summary: item.summary,
+          isDraft: item.status === 'draft',
+        }}
+      />
+    );
+  }
   return (
     // Quiz / bài học / PDF / HTML rộng hơn: cột lưới câu, mục lục + công cụ đọc, khung tài liệu.
     <div className={cx('mx-auto space-y-4', item.type === 'link' ? 'max-w-3xl' : 'max-w-6xl')}>
-      <nav aria-label={t('item.breadcrumb')} className="print:hidden">
-        <Link
-          to={`/s/${space.slug}`}
-          className="-ml-2 inline-flex h-11 max-w-full items-center gap-1 rounded-lg px-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-text sm:h-9"
-        >
-          <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">{space.title}</span>
-        </Link>
-      </nav>
+      <BackLink space={space} />
 
       {item.type === 'link' ? (
         <LinkCard item={item} />
-      ) : item.type === 'quiz' ? (
-        <Suspense fallback={<PageSkeleton variant="detail" />}>
-          <QuizPage
-            itemId={item.id}
-            title={item.title}
-            summary={item.summary}
-            isDraft={item.status === 'draft'}
-            backHref={`/s/${space.slug}`}
-          />
-        </Suspense>
       ) : item.type === 'lesson' ? (
         <Suspense fallback={<PageSkeleton variant="detail" />}>
           <LessonReader

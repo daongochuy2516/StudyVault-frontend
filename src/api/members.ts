@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ApiError } from './errors';
+import { db } from './client';
+import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
-import { callRpc } from './untyped';
 
-// Thành viên không gian (011_editor_members). RPC chưa có trong database.types.ts: gọi qua
-// callRpc, mọi kết quả jsonb đi qua zod.
+// Thành viên không gian (011_editor_members). RPC có kiểu sinh tự động (database.types.ts sau
+// 011); kết quả jsonb vẫn đi qua zod.
 
 export type MemberRole = 'viewer' | 'editor';
 
@@ -28,7 +28,8 @@ export type SpaceMember = z.infer<typeof memberSchema>;
 const membersSchema = z.array(memberSchema);
 
 export async function listSpaceMembers(spaceId: string): Promise<SpaceMember[]> {
-  const data = await callRpc('list_space_members', { p_space_id: spaceId });
+  const { data, error } = await db().rpc('list_space_members', { p_space_id: spaceId });
+  if (error) throw fromPostgrest(error);
   const parsed = membersSchema.safeParse(data);
   if (!parsed.success) throw new ApiError('invalid_input', undefined, { cause: parsed.error });
   return parsed.data;
@@ -57,11 +58,12 @@ export interface AddMemberInput {
 
 /** Thêm theo email (khớp đúng, không phân biệt hoa thường). Không tìm thấy… là kết quả, không ném. */
 export async function addSpaceMember(input: AddMemberInput): Promise<AddMemberResult> {
-  const data = await callRpc('add_space_member', {
+  const { data, error } = await db().rpc('add_space_member', {
     p_space_id: input.spaceId,
     p_email: input.email.trim(),
     p_role: input.role,
   });
+  if (error) throw fromPostgrest(error);
   const parsed = addResultSchema.safeParse(data);
   if (!parsed.success) throw new ApiError('invalid_input', undefined, { cause: parsed.error });
   return parsed.data;
@@ -72,15 +74,20 @@ export async function setSpaceMemberRole(input: {
   userId: string;
   role: MemberRole;
 }): Promise<void> {
-  await callRpc('set_space_member_role', {
+  const { error } = await db().rpc('set_space_member_role', {
     p_space_id: input.spaceId,
     p_user_id: input.userId,
     p_role: input.role,
   });
+  if (error) throw fromPostgrest(error);
 }
 
 export async function removeSpaceMember(input: { spaceId: string; userId: string }): Promise<void> {
-  await callRpc('remove_space_member', { p_space_id: input.spaceId, p_user_id: input.userId });
+  const { error } = await db().rpc('remove_space_member', {
+    p_space_id: input.spaceId,
+    p_user_id: input.userId,
+  });
+  if (error) throw fromPostgrest(error);
 }
 
 /** Mutation thành viên của một không gian: tự làm mới danh sách (và quyền, nếu người xem đổi). */

@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminUser } from '../../../api/adminUsers';
 import { ApiError } from '../../../api/errors';
 import { ToastProvider } from '../../../components/ui';
@@ -69,6 +69,10 @@ vi.mock('../../../api/adminUsers', () => ({
     resetPassword: mutation(),
     remove: mocks.remove,
   }),
+}));
+
+vi.mock('./InviteByEmailModal', () => ({
+  InviteByEmailModal: ({ open }: { open: boolean }) => (open ? <p>hộp mời qua email</p> : null),
 }));
 
 vi.mock('../../../auth/AuthContext', () => ({
@@ -234,5 +238,27 @@ describe('AdminUsersPage', () => {
     expect(mocks.remove.mutateAsync).toHaveBeenCalledWith('me');
     expect(await screen.findByText('trang chủ')).toBeInTheDocument();
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AdminUsersPage – nút "Mời qua email" theo cờ (D-48)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('cờ tắt: không có nút, nút "Thêm người dùng" không bị bọc thêm (DOM như trước P6-06)', () => {
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Mời qua email' })).not.toBeInTheDocument();
+    const add = screen.getByRole('button', { name: 'Thêm người dùng' });
+    expect(add.parentElement?.className ?? '').not.toContain('sm:flex-row');
+  });
+
+  it('cờ bật: có nút, bấm mở hộp mời (tải lười)', async () => {
+    vi.stubEnv('VITE_EMAIL_AUTH_ENABLED', 'true');
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.queryByText('hộp mời qua email')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mời qua email' }));
+    expect(await screen.findByText('hộp mời qua email')).toBeInTheDocument();
   });
 });

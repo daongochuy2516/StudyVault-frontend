@@ -90,6 +90,16 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
   not_undoable: 'importHistory.error.notUndoable',
   stale: 'importHistory.error.stale',
   undo_conflict: 'importHistory.error.undoConflict',
+  // admin-users invite / send-link, link email (W14, D-48)
+  smtp_not_configured: 'emailAuth.error.smtpNotConfigured',
+  user_not_found: 'emailAuth.error.userNotFound',
+  invalid_delivery: 'emailAuth.error.invalidDelivery',
+  otp_expired: 'emailAuth.error.otpExpired',
+  not_pending: 'emailAuth.error.notPending',
+  // 015_trash (W2, D-42)
+  in_trash: 'trash.error.inTrash',
+  space_in_trash: 'trash.error.spaceInTrash',
+  not_in_trash: 'trash.error.notInTrash',
 };
 
 /** Mã kèm detail (`mã:detail`) có thông báo riêng, chính xác hơn thông báo chung của mã. */
@@ -106,6 +116,8 @@ const CODE_DETAIL_TO_KEY: Record<string, TranslationKey> = {
   'invalid_input:title': 'error.invalidInput.title',
   'invalid_input:summary': 'error.invalidInput.summary',
   'item_type_mismatch:annotation': 'error.annotationItemType',
+  // 015_trash: slug đang bị một mục / không gian trong thùng rác giữ.
+  'slug_taken:in_trash': 'trash.error.slugInTrash',
 };
 
 export function errorKey(error: unknown): TranslationKey {

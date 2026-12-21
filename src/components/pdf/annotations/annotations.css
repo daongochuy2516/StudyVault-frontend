@@ -1,0 +1,91 @@
+/*
+  Màu tô của trình đọc (P6-14). Màu tô là dữ liệu của người học (5 màu cố định), không phải token
+  giao diện; vẫn theo theme: theme tối dùng màu nhạt hơn, ít đậm hơn để chữ sáng còn đọc được.
+  Trên trang PDF (nền giấy luôn sáng) dùng bộ màu "paper" + mix-blend-mode multiply như bút dạ
+  quang. Tệp CSS tĩnh (nạp cùng chunk trình đọc qua styles.ts), không chèn <style> lúc chạy: không
+  phụ thuộc style-src 'unsafe-inline' của CSP.
+*/
+:root {
+  --annot-yellow: rgb(250 204 21 / 0.42);
+  --annot-green: rgb(74 222 128 / 0.38);
+  --annot-blue: rgb(96 165 250 / 0.36);
+  --annot-pink: rgb(244 114 182 / 0.34);
+  --annot-purple: rgb(192 132 252 / 0.36);
+  --annot-solid-yellow: #eab308;
+  --annot-solid-green: #22c55e;
+  --annot-solid-blue: #3b82f6;
+  --annot-solid-pink: #ec4899;
+  --annot-solid-purple: #a855f7;
+  --annot-paper-yellow: rgb(253 224 71 / 0.55);
+  --annot-paper-green: rgb(134 239 172 / 0.55);
+  --annot-paper-blue: rgb(147 197 253 / 0.55);
+  --annot-paper-pink: rgb(249 168 212 / 0.55);
+  --annot-paper-purple: rgb(216 180 254 / 0.55);
+  --annot-ink-yellow: #ca8a04;
+  --annot-ink-green: #16a34a;
+  --annot-ink-blue: #2563eb;
+  --annot-ink-pink: #db2777;
+  --annot-ink-purple: #9333ea;
+}
+[data-theme='dark'] {
+  --annot-yellow: rgb(250 204 21 / 0.3);
+  --annot-green: rgb(74 222 128 / 0.26);
+  --annot-blue: rgb(96 165 250 / 0.3);
+  --annot-pink: rgb(244 114 182 / 0.28);
+  --annot-purple: rgb(192 132 252 / 0.3);
+}
+::highlight(sv-annot-yellow) {
+  background-color: var(--annot-yellow);
+}
+::highlight(sv-annot-green) {
+  background-color: var(--annot-green);
+}
+::highlight(sv-annot-blue) {
+  background-color: var(--annot-blue);
+}
+::highlight(sv-annot-pink) {
+  background-color: var(--annot-pink);
+}
+::highlight(sv-annot-purple) {
+  background-color: var(--annot-purple);
+}
+::highlight(sv-annot-note) {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+::highlight(sv-annot-flash) {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+}
+/* Dự phòng không có Highlight API: khung màu trong lớp phủ (dom.ts paintOverlay), nằm trên chữ. */
+[data-annot-overlay] > [data-annot] {
+  border-radius: 2px;
+}
+[data-annot-overlay] > [data-color='yellow'] {
+  background-color: var(--annot-yellow);
+}
+[data-annot-overlay] > [data-color='green'] {
+  background-color: var(--annot-green);
+}
+[data-annot-overlay] > [data-color='blue'] {
+  background-color: var(--annot-blue);
+}
+[data-annot-overlay] > [data-color='pink'] {
+  background-color: var(--annot-pink);
+}
+[data-annot-overlay] > [data-color='purple'] {
+  background-color: var(--annot-purple);
+}
+[data-annot-overlay] > [data-note] {
+  border-bottom: 2px dotted currentColor;
+}
+.sv-pdf-text {
+  color: transparent;
+}
+.sv-pdf-text ::selection {
+  background-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.sv-annot-rect {
+  mix-blend-mode: multiply;
+}

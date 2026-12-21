@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   },
 }));
 
+// Dấu trang / ghi chú (W9) có test riêng (MyAnnotations.test.tsx); ở đây chỉ kiểm phần tiến độ.
+vi.mock('../lesson/annotations/MyAnnotations', () => ({ MyAnnotationsSections: () => null }));
 vi.mock('../../api/progress', () => ({
   DUE_SESSION_LIMIT: 200,
   useMyProgress: () => h.query,

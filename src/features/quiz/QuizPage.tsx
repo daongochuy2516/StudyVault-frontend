@@ -1,11 +1,13 @@
-import { FileQuestion, Inbox } from 'lucide-react';
+import { CloudOff, FileQuestion, Inbox } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, errorKey } from '../../api/errors';
 import { useMyDueQuestions, useMyReviewStatus, type ReviewStatus } from '../../api/progress';
-import { useQuiz } from '../../api/quizzes';
+import { useQuiz, type OfflineQuizContext } from '../../api/quizzes';
 import { useAccountIdentity } from '../../auth/AuthContext';
 import { EmptyState, LoadError, PageSkeleton, useNotify } from '../../components/ui';
 import { t } from '../../i18n/t';
+import { formatDate, formatTime } from '../../lib/format';
+import { offlineCopyCachedAt } from '../../lib/offline/copies';
 import { AnswerBank } from './AnswerBank';
 import {
   buildSession,
@@ -467,10 +469,32 @@ function QuizPlayerCore({
   );
 }
 
+/** Dải báo đang làm bằng bản lưu offline (P6-20): mất mạng, quiz lấy từ IndexedDB. */
+function OfflineCopyBanner({ cachedAt }: { cachedAt: number }) {
+  const at = new Date(cachedAt);
+  return (
+    <p
+      role="status"
+      className="mx-auto mb-4 flex max-w-3xl items-start gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-muted print:hidden"
+    >
+      <CloudOff className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+      <span>
+        {t('pwa.offline.banner', { time: formatTime(at), date: formatDate(at.toISOString()) })}
+      </span>
+    </p>
+  );
+}
+
+export interface QuizPageEntryProps extends QuizPageProps {
+  /** Lưu quiz để làm lại khi mất mạng (trang mục của người học, P6-20). */
+  offline?: OfflineQuizContext;
+}
+
 /** Trình làm quiz của người học (/s/:space/:item, mục loại quiz). Tải lười từ ItemPage. */
-export default function QuizPage(props: QuizPageProps) {
-  const query = useQuiz(props.itemId);
+export default function QuizPage({ offline, ...props }: QuizPageEntryProps) {
+  const query = useQuiz(props.itemId, offline);
   const account = useAccountIdentity();
+  const cachedAt = offlineCopyCachedAt(query.data);
 
   if (query.isPending) return <PageSkeleton variant="detail" />;
   // Tải lại nền lỗi (mất mạng) mà đã có dữ liệu: giữ bài đang làm, không thay bằng màn lỗi.
@@ -505,11 +529,14 @@ export default function QuizPage(props: QuizPageProps) {
     );
   }
   return (
-    <QuizPlayer
-      key={`${props.itemId}:${account?.userId ?? 'guest'}`}
-      quiz={query.data}
-      account={account}
-      {...props}
-    />
+    <>
+      {cachedAt !== null && <OfflineCopyBanner cachedAt={cachedAt} />}
+      <QuizPlayer
+        key={`${props.itemId}:${account?.userId ?? 'guest'}`}
+        quiz={query.data}
+        account={account}
+        {...props}
+      />
+    </>
   );
 }

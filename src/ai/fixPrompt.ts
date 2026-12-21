@@ -255,6 +255,10 @@ function describeIssue(item: Located, ctx: FixPromptContext): string {
     case 'E_ANSWER_TYPE':
       return answerTypeText(loc, p);
     case 'E_EMPTY':
+      if (p.reason === 'normalized') {
+        const where = loc.index !== null ? elementName(loc.field, loc.index) : field;
+        return `${where} chỉ có dấu kết hợp hoặc ký tự vô hình; khi chấm các ký tự đó bị bỏ nên đáp án thành rỗng, không ai gõ khớp được`;
+      }
       if (loc.index !== null) return `${elementName(loc.field, loc.index)} rỗng`;
       return loc.field === 'stem' ? '"stem" (đề bài) rỗng' : `${field} rỗng`;
     case 'E_LIMIT':

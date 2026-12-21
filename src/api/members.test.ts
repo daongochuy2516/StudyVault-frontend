@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInvite } from './invites';
-import { addSpaceMember, listSpaceMembers, removeSpaceMember } from './members';
+import { addSpaceMember, listSpaceMembers, removeSpaceMember, setSpaceMemberRole } from './members';
 import { getSpaceRights, listEditableSpaces } from './spaces';
 
 type RpcResult = { data: unknown; error: { code?: string; message?: string } | null };
@@ -189,6 +189,35 @@ describe('members api', () => {
   });
 });
 
+describe('members api: đổi vai trò / gỡ', () => {
+  it('setSpaceMemberRole gửi đủ tham số, lỗi thành ApiError', async () => {
+    h.results.set_space_member_role = { data: null, error: null };
+    await expect(
+      setSpaceMemberRole({ spaceId: 's1', userId: 'u2', role: 'viewer' }),
+    ).resolves.toBeUndefined();
+    expect(h.calls.at(-1)).toMatchObject({
+      fn: 'set_space_member_role',
+      args: { p_space_id: 's1', p_user_id: 'u2', p_role: 'viewer' },
+    });
+    h.results.set_space_member_role = {
+      data: null,
+      error: { code: 'P0001', message: 'not_editor_account' },
+    };
+    await expect(
+      setSpaceMemberRole({ spaceId: 's1', userId: 'u2', role: 'editor' }),
+    ).rejects.toMatchObject({ code: 'not_editor_account' });
+  });
+
+  it('removeSpaceMember gửi đúng tham số', async () => {
+    h.results.remove_space_member = { data: null, error: null };
+    await expect(removeSpaceMember({ spaceId: 's1', userId: 'u3' })).resolves.toBeUndefined();
+    expect(h.calls.at(-1)).toMatchObject({
+      fn: 'remove_space_member',
+      args: { p_space_id: 's1', p_user_id: 'u3' },
+    });
+  });
+});
+
 describe('createInvite', () => {
   const base = { note: null, maxUses: 3, expiresAt: null, role: 'member' as const };
 
@@ -197,6 +226,17 @@ describe('createInvite', () => {
     await expect(createInvite(base)).resolves.toBe('AAAABBBBCCCC');
     expect(h.calls[0]?.args).not.toHaveProperty('p_space_id');
     expect(h.calls[0]?.args.p_note).toBeUndefined();
+  });
+
+  it('gắn không gian: lỗi RPC thành ApiError, kết quả sai dạng là invalid_input', async () => {
+    h.results.create_invite = { data: null, error: { code: '42501', message: 'denied' } };
+    await expect(createInvite({ ...base, spaceId: 's1' })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    h.results.create_invite = { data: 42, error: null };
+    await expect(createInvite({ ...base, spaceId: 's1' })).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
   });
 
   it('gắn không gian: bản 5 tham số, gửi đủ mọi tham số', async () => {

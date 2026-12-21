@@ -1,19 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ATTEMPT_CHUNK_MAX_ANSWERS,
+  DUE_SESSION_LIMIT,
   chunkAttemptPayload,
+  getMyDueQuestions,
+  getMyDueSummary,
+  getMyReviewStatus,
   submitAttempt,
   type AttemptPayload,
 } from './progress';
 
+type RpcResult = { data: unknown; error: { code?: string; message?: string } | null };
+
 const h = vi.hoisted(() => ({
   calls: [] as { fn: string; args: Record<string, unknown> }[],
+  /** Kết quả cố định theo tên RPC (không phải submit_attempt). */
+  results: {} as Record<string, RpcResult>,
 }));
 
 vi.mock('./client', () => ({
   db: () => ({
     rpc: (fn: string, args: Record<string, unknown>) => {
       h.calls.push({ fn, args });
+      const fixed = h.results[fn];
+      if (fixed) return Promise.resolve({ ...fixed, status: fixed.error ? 400 : 200 });
       const p = args.p_payload as AttemptPayload;
       const n = h.calls.length;
       return Promise.resolve({
@@ -102,5 +112,35 @@ describe('submitAttempt', () => {
     expect(r.final).toBe(true);
     expect(r.total).toBe(3);
     expect(r.results).toHaveLength(1200);
+  });
+});
+
+describe('ôn tập ngắt quãng (013): RPC có kiểu, kết quả qua zod', () => {
+  beforeEach(() => {
+    h.calls = [];
+    h.results = {};
+  });
+
+  it('getMyDueSummary gọi my_due_summary không tham số', async () => {
+    h.results.my_due_summary = { data: [], error: null };
+    await expect(getMyDueSummary()).resolves.toEqual([]);
+    expect(h.calls).toEqual([{ fn: 'my_due_summary', args: {} }]);
+  });
+
+  it('getMyDueQuestions gửi quiz + giới hạn mặc định, trả mảng id', async () => {
+    h.results.my_due_questions = { data: ['q1', 'q2'], error: null };
+    await expect(getMyDueQuestions('item1')).resolves.toEqual(['q1', 'q2']);
+    expect(h.calls[0]).toEqual({
+      fn: 'my_due_questions',
+      args: { p_quiz_id: 'item1', p_limit: DUE_SESSION_LIMIT },
+    });
+    h.results.my_due_questions = { data: [1], error: null };
+    await expect(getMyDueQuestions('item1', 5)).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
+  it('getMyReviewStatus: lỗi RPC thành ApiError có mã', async () => {
+    h.results.my_review_status = { data: null, error: { code: 'P0001', message: 'not_found' } };
+    await expect(getMyReviewStatus('item1')).rejects.toMatchObject({ code: 'not_found' });
+    expect(h.calls[0]).toEqual({ fn: 'my_review_status', args: { p_quiz_id: 'item1' } });
   });
 });

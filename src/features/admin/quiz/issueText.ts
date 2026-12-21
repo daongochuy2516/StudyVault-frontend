@@ -107,7 +107,9 @@ export function issueMessage(issue: FormatIssue): string {
       return t('quizAdmin.issue.E_ANSWER_TYPE', { expected });
     }
     case 'E_EMPTY':
-      return t('quizAdmin.issue.E_EMPTY');
+      return p.reason === 'normalized'
+        ? t('quizAdmin.issue.E_EMPTY_NORMALIZED')
+        : t('quizAdmin.issue.E_EMPTY');
     case 'E_LIMIT':
       return p.max !== undefined
         ? t('quizAdmin.issue.E_LIMIT_MAX', { max: num(p.max) })

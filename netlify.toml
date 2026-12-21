@@ -68,3 +68,22 @@
 # VITE_SUPABASE_PUBLISHABLE_KEY có scope "Functions" (ngoài "Builds") trong UI Netlify.
 # Đường dẫn /s/* và onError = "bypass" khai báo ngay trong og.ts (export config). Đừng thêm khối
 # [[edge_functions]] cho "og" ở đây: giữ một chỗ khai báo duy nhất (toml không có onError).
+
+# PWA (P6-20, D-40): service worker, file đăng ký và manifest luôn lấy bản mới, để bản deploy mới
+# tới được người dùng (SW cũ tự kiểm tra lại /sw.js). CSP không đổi: SW cùng origin (worker-src
+# 'self'), manifest cùng origin (default-src 'self'), không có script inline.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/registerSW.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Content-Type = "application/manifest+json"

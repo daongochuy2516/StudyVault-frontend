@@ -16,10 +16,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { errorMessage } from '../../../api/errors';
-import { deleteFilesQuietly } from '../../../api/files';
-import { listItemContentPaths } from '../../../api/itemFiles';
 import {
   ITEM_TYPES,
   useItemMutations,
@@ -31,7 +29,6 @@ import {
   Badge,
   Button,
   ButtonLink,
-  ConfirmDialog,
   DESKTOP_QUERY,
   EmptyState,
   IconButton,
@@ -47,6 +44,7 @@ import { FileItemForm } from '../files/FileItemForm';
 import { CreateLessonItemForm } from '../lesson/CreateLessonItemForm';
 import { CreateQuizItemForm } from '../quiz/CreateQuizItemForm';
 import { QuizQuestionCount } from '../quiz/QuizQuestionCount';
+import { UndoBar } from '../trash/UndoBar';
 import { LinkItemForm } from './LinkItemForm';
 import {
   existingGroupLabels,
@@ -60,8 +58,6 @@ import {
 
 /** Loại mục đã soạn được (Phase 2: link, quiz; Phase 4: lesson, pdf, html); loại khác hiện "Sắp có". */
 const ENABLED_TYPES: ReadonlySet<ItemType> = new Set(['link', 'quiz', 'lesson', 'pdf', 'html']);
-/** Loại mục có file trên R2 (ảnh của bài, file PDF / HTML): xoá mục thì dọn luôn file. */
-const HAS_FILES: ReadonlySet<ItemType> = new Set(['lesson', 'pdf', 'html']);
 /** Loại mục có trang soạn riêng (nút "Soạn" thay cho form sửa). */
 const EDITOR_PATH: Partial<Record<ItemType, string>> = { quiz: 'quiz', lesson: 'lesson' };
 
@@ -84,7 +80,7 @@ function TypeIcon({ type, className }: { type: ItemType; className?: string }) {
 export function ItemsTab({ spaceId }: { spaceId: string }) {
   const notify = useNotify();
   const items = useSpaceItems(spaceId);
-  const { reorder, update, remove } = useItemMutations(spaceId);
+  const { reorder, update, remove, restore } = useItemMutations(spaceId);
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -104,9 +100,9 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
     kind: 'pdf',
     item: null,
   });
-  // Giữ mục cần xoá sau khi đóng hộp thoại để chữ không biến mất giữa hiệu ứng đóng.
-  const [toDelete, setToDelete] = useState<Item | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  // Xoá = chuyển vào thùng rác (015_trash), không hỏi lại: thanh "Hoàn tác" hiện ngay sau đó.
+  const [trashing, setTrashing] = useState<ReadonlySet<string>>(() => new Set());
+  const [undo, setUndo] = useState<{ key: number; id: string; title: string } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
@@ -182,20 +178,35 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
     }
   };
 
-  const confirmDelete = async () => {
-    if (!toDelete) return;
-    // Gom đường dẫn file trên R2 TRƯỚC khi xoá (sau khi xoá, dòng item_files / assets đã cascade).
-    let paths: string[] = [];
+  // File trên R2 giữ nguyên tới khi xoá vĩnh viễn (purge đưa đường dẫn vào hàng đợi dọn).
+  const moveToTrash = async (item: Item) => {
+    if (trashing.has(item.id)) return;
+    setTrashing((prev) => new Set(prev).add(item.id));
     try {
-      if (HAS_FILES.has(toItemType(toDelete.type))) paths = await listItemContentPaths(toDelete.id);
-      await remove.mutateAsync(toDelete.id);
+      await remove.mutateAsync(item.id);
+      setUndo((prev) => ({ key: (prev?.key ?? 0) + 1, id: item.id, title: item.title }));
     } catch (err) {
       notify.error(errorMessage(err));
-      throw err;
+    } finally {
+      setTrashing((prev) => {
+        const rest = new Set(prev);
+        rest.delete(item.id);
+        return rest;
+      });
     }
-    // Dọn file lỗi thì chỉ còn file mồ côi, không ảnh hưởng người dùng: không báo lỗi.
-    if (paths.length > 0) void deleteFilesQuietly('content', paths);
-    notify.success(t('admin.items.deleted', { title: toDelete.title }));
+  };
+
+  const dismissUndo = useCallback(() => setUndo(null), []);
+
+  const undoTrash = async () => {
+    if (!undo || restore.isPending) return;
+    try {
+      await restore.mutateAsync(undo.id);
+      notify.success(t('trash.undo.restored', { title: undo.title }));
+      setUndo(null);
+    } catch (err) {
+      notify.error(errorMessage(err));
+    }
   };
 
   // ---- Kéo thả (desktop): HTML5 DnD gốc, đủ cho danh sách ngắn, không cần thư viện. ----
@@ -372,12 +383,10 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
                   <IconButton
                     size="sm"
                     variant="danger"
-                    label={t('admin.items.delete')}
+                    label={t('trash.item.moveLabel', { title: item.title })}
                     icon={<Trash2 className="size-4" aria-hidden="true" />}
-                    onClick={() => {
-                      setToDelete(item);
-                      setDeleteOpen(true);
-                    }}
+                    loading={trashing.has(item.id)}
+                    onClick={() => void moveToTrash(item)}
                   />
                 </div>
               </li>
@@ -498,17 +507,15 @@ export function ItemsTab({ spaceId }: { spaceId: string }) {
         />
       )}
 
-      <ConfirmDialog
-        open={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        title={t('admin.items.deleteTitle')}
-        message={t('admin.items.deleteMessage', { title: toDelete?.title ?? '' })}
-        confirmLabel={t('admin.items.delete')}
-        danger
-        // Xoá cứng, không hoàn tác: gõ lại slug như khi xoá không gian (09-ui-ux §4).
-        requireText={toDelete?.slug ?? ''}
-        onConfirm={confirmDelete}
-      />
+      {undo && (
+        <UndoBar
+          key={undo.key}
+          message={t('trash.undo.moved', { title: undo.title })}
+          onUndo={() => void undoTrash()}
+          onDismiss={dismissUndo}
+          undoing={restore.isPending}
+        />
+      )}
     </div>
   );
 }

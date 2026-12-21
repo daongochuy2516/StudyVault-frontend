@@ -1,5 +1,5 @@
 // Trang xác thực: quay lại đó sau khi đăng nhập sẽ thành vòng lặp (login → login).
-const AUTH_PATHS = ['/login', '/signup', '/reset-password'];
+const AUTH_PATHS = ['/login', '/signup', '/reset-password', '/forgot-password', '/welcome'];
 
 // Gốc giả chỉ để URL parser chuẩn hoá đường dẫn; kết quả mang gốc khác nghĩa là đã thoát ra host khác.
 const PROBE_ORIGIN = 'https://studyvault.invalid';
