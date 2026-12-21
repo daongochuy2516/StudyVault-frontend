@@ -111,6 +111,11 @@ describe('local: giữ đúng hành vi Phase 2', () => {
 describe('account: đồng bộ lên server', () => {
   const ATTEMPT = '11111111-2222-4333-8444-555555555555';
 
+  /**
+   * Lượt thi chấm trên máy khách (không có `session.exam`): từ 026 (P6-33) server chỉ nhận qua
+   * submit_attempt khi người gọi sửa được quiz, nên các ca hợp đồng đồng bộ dưới đây bật
+   * `examAttemptAllowed` (đóng vai người sửa được); người học bị từ chối, xem ca exam_server_only.
+   */
   function exam() {
     let s: Session = {
       ...buildSession(CONTRACT_QUIZ, config({ mode: 'exam' }), 1),
@@ -131,6 +136,7 @@ describe('account: đồng bộ lên server', () => {
 
   it('nộp bài: saving → saved, server chấm lại, gửi lại không tính trùng', async () => {
     const server = (fake.server = createFakeProgressServer(CONTRACT_QUIZ));
+    server.examAttemptAllowed = true;
     const { result } = renderAccount();
     await waitFor(() => expect(result.current.ready).toBe(true));
     const done = exam();
@@ -152,6 +158,7 @@ describe('account: đồng bộ lên server', () => {
 
   it('mất mạng: báo lỗi, giữ trong hàng chờ, có mạng lại thì gửi và báo đã lưu', async () => {
     const server = (fake.server = createFakeProgressServer(CONTRACT_QUIZ));
+    server.examAttemptAllowed = true;
     const { result } = renderAccount();
     await waitFor(() => expect(result.current.ready).toBe(true));
     server.offline = true;
@@ -174,6 +181,7 @@ describe('account: đồng bộ lên server', () => {
 
   it('mở trang quiz thì gửi hàng chờ còn lại', async () => {
     const server = (fake.server = createFakeProgressServer(CONTRACT_QUIZ));
+    server.examAttemptAllowed = true;
     server.offline = true;
     const first = renderAccount();
     const done = exam();
@@ -186,6 +194,23 @@ describe('account: đồng bộ lên server', () => {
     await waitFor(() => expect(readOutbox(localStorage, USER.userId)).toEqual([]));
     expect(server.attempts.get(ATTEMPT)?.finished).toBe(true);
     await waitFor(() => expect(second.result.current.wrongIds).toEqual(['s1-1']));
+  });
+
+  it('người học: lượt thi cũ trong hàng chờ bị từ chối exam_server_only (026) thì bỏ, không kẹt', async () => {
+    const server = (fake.server = createFakeProgressServer(CONTRACT_QUIZ));
+    server.offline = true;
+    const first = renderAccount();
+    const done = exam();
+    act(() => first.result.current.recordFinished(done, summarize(done, CONTRACT_QUIZ)));
+    await waitFor(() => expect(first.result.current.syncState).toBe('error'));
+    expect(readOutbox(localStorage, USER.userId)).toHaveLength(1);
+    first.unmount();
+
+    server.offline = false;
+    renderAccount();
+    await waitFor(() => expect(readOutbox(localStorage, USER.userId)).toEqual([]));
+    expect(server.attempts.size).toBe(0);
+    expect(server.calls.some((c) => c.fn === 'submit_attempt')).toBe(true);
   });
 
   it('luyện tập: mỗi câu vừa chấm gửi một lần ghi dần (final=false) cùng client_id', async () => {

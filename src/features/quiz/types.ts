@@ -1,4 +1,4 @@
-// Hợp đồng dữ liệu quiz dùng chung giữa RPC (get_quiz / import_quiz), định dạng SVQF và engine.
+// Hợp đồng dữ liệu quiz dùng chung giữa RPC (get_quiz_content / import_quiz), định dạng SVQF và engine.
 // Tên trường giữ nguyên snake_case như cột Postgres để khỏi phải đổi tên qua lại.
 // Đặc tả: docs/project/baseline/06-data-model.md §4, 07-content-formats.md §1.
 
@@ -156,7 +156,7 @@ export interface QuizShape<Q extends QuestionBase = QuizQuestion> {
   paper?: QuizPaper | null;
 }
 
-/** Kết quả RPC get_quiz(p_item_id) (bản cũ, có đáp án), và quiz có đáp án nói chung. */
+/** Quiz có đáp án (get_quiz_content `edit` / `practice`). RPC cũ get_quiz không còn trả đáp án cho người học (026). */
 export type QuizData = QuizShape<QuizQuestion>;
 
 /** Kết quả get_quiz_content: luôn có `answers_included`, `assets`, `paper`. */

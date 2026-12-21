@@ -10,8 +10,9 @@ import { callRpc } from './untyped';
 
 // Câu hỏi `:::quiz item=… ref=…` của bài học (P6-16, 020_embeds, D-46) và chấm trên máy chủ
 // (023_exam_grading, D-51). get_embedded_questions trả đề + phương án + ảnh đề / phương án; đáp án
-// và lời giải có thể thiếu (quiz kín: câu thành `missing` với người không sửa được; bước 2 bỏ đáp án
-// cho mọi câu) nên trong zod là tuỳ chọn. Chấm bằng check_embedded_answers: không ghi lượt làm, không lưu gì.
+// và lời giải luôn null từ 026 (bước 2, kể cả người sửa được; quiz kín: câu thành `missing` với
+// người không sửa được) nên trong zod là tuỳ chọn và không bao giờ được dùng để chấm. Chấm bằng
+// check_embedded_answers: không ghi lượt làm, không lưu gì.
 // Câu inline (`:::quiz` + JSON trong bài) vẫn chấm trên máy: nội dung nằm sẵn trong bài.
 
 const optionSchema = z.object({ id: z.string(), md: z.string() });

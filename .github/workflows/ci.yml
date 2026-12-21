@@ -65,6 +65,8 @@ jobs:
           echo "E2E_SUPABASE=1" >> "$GITHUB_ENV"
           # Bật nhóm tính năng email (D-48) trong bản build e2e: mailpit hứng thư, email.spec chạy đủ.
           echo "VITE_EMAIL_AUTH_ENABLED=true" >> "$GITHUB_ENV"
+          # Batch E bước 2 (026, P6-33): backend main đã có migration thì chạy legacy-retire.spec.
+          if [ -f supabase/migrations/026_legacy_answer_retire.sql ]; then echo "E2E_STEP2=1" >> "$GITHUB_ENV"; fi
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7

@@ -28,7 +28,10 @@ interface FakeStat {
   flagged: boolean;
 }
 
-type RpcResult = { data: unknown; error: { code?: string; message: string } | null };
+type RpcResult = {
+  data: unknown;
+  error: { code?: string; message: string; details?: string | null } | null;
+};
 
 export interface FakeProgressServer {
   /** Thay cho db() của src/api/client. */
@@ -39,6 +42,13 @@ export interface FakeProgressServer {
   offline: boolean;
   /** Khác null: submit_attempt bị server từ chối hẳn với lỗi này (vd. too_large). */
   rejectSubmit: { code: string; message: string } | null;
+  /**
+   * 026 (P6-33): submit_attempt mode `exam` chỉ còn cho người sửa được quiz; người học nhận
+   * `forbidden` detail `exam_server_only` (mọi bài thi qua start_exam / submit_exam). Mặc định false
+   * (người học) để test nào lỡ nộp bài thi qua submit_attempt đều hỏng; test hợp đồng đóng vai người
+   * sửa được thì bật true.
+   */
+  examAttemptAllowed: boolean;
   /** Độ trễ (ms) theo lời gọi; server xử lý lúc hết trễ (thứ tự xử lý = thứ tự hết trễ). */
   latency: ((fn: string, args: Record<string, unknown>) => number) | null;
   calls: { fn: string; args: Record<string, unknown> }[];
@@ -60,6 +70,7 @@ export function createFakeProgressServer(quiz: QuizData): FakeProgressServer {
     stats: new Map(),
     offline: false,
     rejectSubmit: null,
+    examAttemptAllowed: false,
     latency: null,
     calls: [],
     due: [],
@@ -108,6 +119,11 @@ export function createFakeProgressServer(quiz: QuizData): FakeProgressServer {
     const clientId = p.client_id as string;
     const mode = p.mode as string;
     const final = p.final !== false;
+    if (mode === 'exam' && !server.examAttemptAllowed)
+      return {
+        data: null,
+        error: { code: '42501', message: 'forbidden', details: 'exam_server_only' },
+      };
     if (quizId !== quiz.item_id)
       return { data: null, error: { code: 'P0001', message: 'not_found' } };
     let a = server.attempts.get(clientId);

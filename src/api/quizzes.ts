@@ -195,13 +195,6 @@ function parse<T>(schema: z.ZodType<T>, data: unknown): T {
   return parsed.data;
 }
 
-/** Cả quiz. Không xem được (nháp, không gian khoá…) → ApiError('not_found'). */
-export async function getQuiz(itemId: string): Promise<QuizData> {
-  const { data, error } = await db().rpc('get_quiz', { p_item_id: itemId });
-  if (error) throw fromPostgrest(error);
-  return parse(quizSchema, data);
-}
-
 /**
  * Ngữ cảnh để lưu quiz cho lúc mất mạng (P6-20, D-40): trang mục của người học truyền vào, trang
  * soạn / wizard thì không (không lưu, không đọc bản lưu).
