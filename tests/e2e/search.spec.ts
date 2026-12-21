@@ -122,7 +122,7 @@ test.afterAll(async () => {
 
 test('phím / mở trang tìm; tìm không dấu thấy không gian có dấu', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Tìm kiếm' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tìm kiếm', exact: true })).toBeVisible();
   await page.keyboard.press('/');
   await expect(page).toHaveURL(/\/search$/);
   const box = page.getByRole('searchbox', { name: 'Tìm trong nội dung' });
