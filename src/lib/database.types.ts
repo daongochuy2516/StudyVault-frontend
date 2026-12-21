@@ -709,6 +709,25 @@ export type Database = {
           },
         ]
       }
+      ops_status: {
+        Row: {
+          key: string
+          updated_at: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -1138,6 +1157,38 @@ export type Database = {
           },
         ]
       }
+      space_view_daily: {
+        Row: {
+          day: string
+          item_key: string
+          space_id: string
+          views: number
+          visitors: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          item_key?: string
+          space_id: string
+          views?: number
+          visitors?: number
+        }
+        Update: {
+          day?: string
+          item_key?: string
+          space_id?: string
+          views?: number
+          visitors?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_view_daily_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spaces: {
         Row: {
           accent: string | null
@@ -1284,6 +1335,63 @@ export type Database = {
           },
         ]
       }
+      view_ip_day: {
+        Row: {
+          day: string
+          ip_hash: string
+          n: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          ip_hash: string
+          n?: number
+        }
+        Update: {
+          day?: string
+          ip_hash?: string
+          n?: number
+        }
+        Relationships: []
+      }
+      view_salts: {
+        Row: {
+          day: string
+          salt: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          salt: string
+        }
+        Update: {
+          day?: string
+          salt?: string
+        }
+        Relationships: []
+      }
+      view_seen: {
+        Row: {
+          day: string
+          hash: string
+          item_key: string
+          space_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          hash: string
+          item_key: string
+          space_id: string
+        }
+        Update: {
+          day?: string
+          hash?: string
+          item_key?: string
+          space_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1294,9 +1402,18 @@ export type Database = {
         Args: { p_email: string; p_role?: string; p_space_id: string }
         Returns: Json
       }
+      admin_status: { Args: Record<PropertyKey, never>; Returns: Json }
       annotation_anchor_reason: {
         Args: { p_anchor: Json; p_type: string }
         Returns: string
+      }
+      annotation_user_ink_cap: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      annotation_user_row_cap: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       audit_actor: {
         Args: Record<PropertyKey, never>
@@ -1513,6 +1630,7 @@ export type Database = {
       my_review_status: { Args: { p_quiz_id: string }; Returns: Json }
       my_space_progress: { Args: { p_space_id: string }; Returns: Json }
       my_wrong_questions: { Args: { p_quiz_id: string }; Returns: Json }
+      ops_touch: { Args: { p_key: string }; Returns: undefined }
       path_uuid: { Args: { p_segment: string }; Returns: string }
       progress_grade: {
         Args: { p_answer: Json; p_choice: Json; p_type: string }
@@ -1534,6 +1652,7 @@ export type Database = {
       }
       prune_audit_logs: { Args: Record<PropertyKey, never>; Returns: number }
       prune_import_runs: { Args: Record<PropertyKey, never>; Returns: Json }
+      prune_view_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       publish_space: {
         Args: { p_publish: boolean; p_space_id: string }
         Returns: string
@@ -1560,6 +1679,10 @@ export type Database = {
       readable_content_objects: {
         Args: { p_paths: string[] }
         Returns: string[]
+      }
+      record_view: {
+        Args: { p_item_id?: string; p_space_id: string }
+        Returns: undefined
       }
       register_asset: {
         Args: { p_asset: Json; p_space_id: string }
@@ -1661,9 +1784,17 @@ export type Database = {
         Args: { p_password: string; p_space_id: string }
         Returns: number
       }
+      site_view_top: {
+        Args: { p_days?: number; p_limit?: number }
+        Returns: Json
+      }
       space_access: { Args: { p_slug: string }; Returns: Json }
       space_has_password: { Args: { p_space_id: string }; Returns: boolean }
       space_live: { Args: { p_space_id: string }; Returns: boolean }
+      space_view_stats: {
+        Args: { p_days?: number; p_space_id: string }
+        Returns: Json
+      }
       srs_quiz_visible: { Args: { p_quiz_id: string }; Returns: boolean }
       storage_gc_max_attempts: {
         Args: Record<PropertyKey, never>
@@ -1693,6 +1824,25 @@ export type Database = {
       }
       user_progress: { Args: { p_user_id: string }; Returns: Json }
       valid_file_path: { Args: { p_path: string }; Returns: boolean }
+      view_bump: {
+        Args: {
+          p_day: string
+          p_item_key: string
+          p_space_id: string
+          p_views: number
+          p_visitors: number
+        }
+        Returns: undefined
+      }
+      view_client_ip: { Args: { p_headers: Json }; Returns: string }
+      view_ip_cap: { Args: Record<PropertyKey, never>; Returns: number }
+      view_ip_internal: { Args: { p: unknown }; Returns: boolean }
+      view_is_bot: { Args: { p_ua: string }; Returns: boolean }
+      view_no_ip_cap: { Args: Record<PropertyKey, never>; Returns: number }
+      view_parse_ip: { Args: { p: string }; Returns: unknown }
+      view_space_day_cap: { Args: Record<PropertyKey, never>; Returns: number }
+      view_space_key: { Args: Record<PropertyKey, never>; Returns: string }
+      view_visitor_key: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       [_ in never]: never
