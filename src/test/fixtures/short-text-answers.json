@@ -1,0 +1,18 @@
+[
+  {
+    "answer": ["\u0301"],
+    "expect": "invalid_question:answer"
+  },
+  {
+    "answer": ["Hà Nội", "\u0301\u0302 "],
+    "expect": "invalid_question:answer"
+  },
+  {
+    "answer": ["Hà Nội", "Ha Noi"],
+    "expect": "ok"
+  },
+  {
+    "answer": ["\u0301"],
+    "expect": "invalid_question:answer"
+  }
+]

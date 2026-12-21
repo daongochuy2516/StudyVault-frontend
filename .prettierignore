@@ -6,8 +6,7 @@ node_modules
 package-lock.json
 docs
 *.md
-supabase/.temp
 src/lib/database.types.ts
-workers/*/.cloudflare
-workers/*/dist
+backend
+src/test/fixtures/grade-parity.json
 tests/fixtures

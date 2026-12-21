@@ -17,7 +17,8 @@ function asList(value: Choice | null | undefined): string[] {
 
 // Chấm short_text phải ra cùng kết quả với progress_grade / progress_normalize_text ở server
 // (supabase/migrations/013_srs.sql), vì server chấm lại và ghi thống kê. Hai phía dùng đúng các
-// tập ký tự dưới đây; bộ mẫu chung nằm trong supabase/tests/013_srs.test.sql (gradeParity.test.ts).
+// tập ký tự dưới đây; bộ mẫu chung: src/test/fixtures/grade-parity.json (gradeParity.test.ts), bản
+// sao của supabase/tests/013_srs.test.sql trong repo backend.
 
 /** Khoảng trắng = \s của Postgres (ICU): \t–\r, U+001C–U+0020, NEL, NBSP, U+1680, U+2000–U+200A,
  * U+2028, U+2029, U+202F, U+205F, U+3000. Không gồm U+FEFF (khác \s của JavaScript). */

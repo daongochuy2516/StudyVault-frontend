@@ -1,6 +1,7 @@
 # Biến môi trường (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_TURNSTILE_SITE_KEY)
 # đặt trong UI Netlify, không ghi giá trị vào repo. Production và Deploy Preview cùng trỏ một
-# bản Supabase self-host (D-19, D-24). Xem supabase/README.md mục 5.
+# bản Supabase self-host (D-19, D-24). Xem supabase/README.md mục 5 trong repo backend
+# (https://github.com/daongochuy2516/StudyVault-backend).
 # Đổi tên miền API thì sửa img-src và connect-src trong CSP bên dưới.
 # VITE_SANDBOX_ORIGIN (mục HTML, D-31) = https://stvsandbox.daongochuy.qzz.io, phải nằm trong frame-src.
 
@@ -17,7 +18,7 @@
   to = "/index.html"
   status = 200
 
-# Header bảo mật: docs/project/baseline/10-security-and-privacy.md §2.
+# Header bảo mật: docs/project/baseline/10-security-and-privacy.md §2 (repo StudyVault).
 # Sửa CSP thì chạy lại smoke e2e (KaTeX, Mermaid, pdf.js worker, Turnstile, iframe HTML).
 [[headers]]
   for = "/*"

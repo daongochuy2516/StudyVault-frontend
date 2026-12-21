@@ -3,8 +3,6 @@ dist/
 .env
 .env.*
 !.env.example
-supabase/.temp/
-supabase/.branches/
 playwright-report/
 test-results/
 coverage/
@@ -15,9 +13,8 @@ Thumbs.db
 
 # Ngữ cảnh bàn giao giữa các phiên Claude, chỉ ở máy này
 HANDOFF.md
-
-# Worker Cloudflare (workers/files)
-.cloudflare/
-.wrangler/
 secrets*.json
 HANDOFF-*.json
+
+# CI e2e checkout repo backend vào đây
+/backend/

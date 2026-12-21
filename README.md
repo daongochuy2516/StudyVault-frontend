@@ -1,10 +1,10 @@
-# StudyVault
+# StudyVault frontend
 
-Web học tập cá nhân: tạo quiz, bài học, đăng PDF / trang HTML, phân quyền theo từng bộ tài liệu (công khai · mật khẩu · tài khoản · riêng tư), và **nhập nội dung bằng AI** qua prompt mẫu dán vào Claude.
+SPA React của StudyVault: không gian chứa quiz, bài học, PDF, trang HTML, link; phân quyền theo không gian; nhập nội dung bằng prompt mẫu dán vào AI.
 
-Stack: React 19 + Vite + TypeScript + Tailwind 4 · TanStack Query · Supabase (Postgres + RLS, Auth, Storage, Edge Functions) · deploy Netlify.
+Stack: React 19 + Vite + TypeScript + Tailwind 4 · TanStack Query · Supabase (client) · deploy Netlify.
 
-> **Trạng thái:** Phase 0 (khởi tạo). Thiết kế nằm trong [`docs/`](docs/README.md).
+Repo này là submodule `frontend/` của [StudyVault](https://github.com/daongochuy2516/StudyVault) (tài liệu thiết kế, luật dự án). Database, Edge Functions, Worker nằm ở [StudyVault-backend](https://github.com/daongochuy2516/StudyVault-backend).
 
 ## Chạy local
 
@@ -18,23 +18,22 @@ npm run dev                  # http://localhost:5173
 
 Chưa có `.env.local` thì app vẫn chạy, trang chủ hiện thông báo "Chưa nối Supabase".
 
-Kiểm tra trước khi gửi PR:
+## Lệnh
 
 ```bash
-npm run lint && npm run build && npm test && npm run test:e2e
+npm run build        # tsc -b && vite build
+npm run lint         # oxlint
+npm run format       # prettier --write (format:check trong CI)
+npm test             # vitest
+npm run test:e2e     # playwright trên bản build (vite preview :4173), cần Supabase local
+npm run gen:types    # sinh src/lib/database.types.ts từ prod qua SSH (SUPABASE_SSH trong .env.local)
+npm run check:secrets
 ```
 
-Lần đầu chạy e2e cần `npx playwright install chromium`. Test database (pgTAP) chạy trong CI; muốn chạy tại máy thì cần Docker: `npx supabase db start` rồi `npm run test:db`.
+Lần đầu chạy e2e cần `npx playwright install chromium`. E2e cần Supabase local dựng từ repo backend: clone StudyVault-backend vào `./backend`, `cd backend && npm ci && npx supabase start`, rồi build với URL và publishable key của bản local (CI làm đúng như vậy, xem `.github/workflows/ci.yml`).
 
-## Cài database
-
-Làm theo [`supabase/README.md`](supabase/README.md): dựng Supabase self-host, chạy các file `supabase/migrations/NNN_*.sql` bằng `npm run db -- migrate`, cấu hình Auth.
+Bộ mẫu chấm chung client/server `src/test/fixtures/grade-parity.json` và `short-text-answers.json` là bản sao từ `supabase/tests/013_srs.test.sql` của repo backend; CI backend so hai bản, sửa thì sửa cả hai.
 
 ## Deploy
 
-Netlify đọc [`netlify.toml`](netlify.toml): build `npm run build`, publish `dist`, header bảo mật, redirect SPA. Đặt ba biến `VITE_*` trong Netlify (xem `supabase/README.md` mục 5). Push lên `main` là deploy production; mỗi PR có Deploy Preview, dùng chung project Supabase với production.
-
-## Tài liệu
-
-- [Baseline](docs/project/baseline/00-index.md): sản phẩm, phân quyền, kiến trúc, dữ liệu, định dạng nội dung, trợ lý AI, giao diện, bảo mật, quy ước.
-- [Kế hoạch](docs/project/plan/00-roadmap.md): roadmap, Phase 0 → 7, test, triển khai, chuyển nội dung cũ, rủi ro, backlog.
+Netlify đọc [`netlify.toml`](netlify.toml): build `npm run build`, publish `dist`, header bảo mật, redirect SPA, edge function OG. Đặt các biến `VITE_*` trong Netlify (xem `supabase/README.md` mục 5 ở repo backend). Push lên `main` là deploy production; mỗi PR có Deploy Preview, dùng chung Supabase với production.

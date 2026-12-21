@@ -29,5 +29,5 @@
     ],
     "jsx-a11y/prefer-tag-over-role": "off"
   },
-  "ignorePatterns": ["dist", "node_modules", "src/lib/database.types.ts", "supabase/functions"]
+  "ignorePatterns": ["dist", "node_modules", "src/lib/database.types.ts", "backend"]
 }

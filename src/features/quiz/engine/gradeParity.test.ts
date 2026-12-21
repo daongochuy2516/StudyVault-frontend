@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import srsTest from '../../../../supabase/tests/013_srs.test.sql?raw';
+import gradeParityJson from '../../../test/fixtures/grade-parity.json?raw';
 import { QUESTION_TYPES, type QuizQuestion } from '../types';
 import { grade, isBlank, normalizeShortText, type Choice } from './grade';
 import { q } from './testing';
 
 // P6-11: chấm ở client (grade.ts) và ở server (progress_grade, 013_srs) phải ra cùng kết quả,
-// vì server chấm lại và ghi thống kê / lịch ôn. Bộ mẫu là khối JSON giữa hai dấu $fixture$ trong
-// supabase/tests/013_srs.test.sql; pgTAP chạy progress_grade với đúng các mẫu đó.
+// vì server chấm lại và ghi thống kê / lịch ôn. Bộ mẫu src/test/fixtures/grade-parity.json là bản
+// sao nguyên văn khối JSON giữa hai dấu $fixture$ trong supabase/tests/013_srs.test.sql của repo
+// backend (https://github.com/daongochuy2516/StudyVault-backend); pgTAP chạy progress_grade với
+// đúng các mẫu đó và CI backend so hai bản. Sửa bộ mẫu thì sửa cả hai repo.
 
 const caseSchema = z.object({
   type: z.enum(QUESTION_TYPES as [QuizQuestion['type'], ...QuizQuestion['type'][]]),
@@ -18,9 +20,7 @@ const caseSchema = z.object({
 });
 
 function fixture() {
-  const match = /\$fixture\$(\[[\s\S]*?\])\$fixture\$/.exec(srsTest);
-  if (!match?.[1]) throw new Error('Không thấy khối $fixture$ trong 013_srs.test.sql');
-  return z.array(caseSchema).parse(JSON.parse(match[1]));
+  return z.array(caseSchema).parse(JSON.parse(gradeParityJson));
 }
 
 function question(c: z.infer<typeof caseSchema>): QuizQuestion {

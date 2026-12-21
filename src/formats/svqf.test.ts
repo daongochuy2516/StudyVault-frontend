@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import srsTest from '../../supabase/tests/013_srs.test.sql?raw';
+import { z } from 'zod';
+import shortTextAnswersJson from '../test/fixtures/short-text-answers.json?raw';
 import { describeIssuePath, parsePath, pathToString } from './issues';
 import {
   SVQF_LIMITS,
@@ -404,12 +405,13 @@ describe('parseSvqf: lỗi', () => {
   });
 
   it('khớp trigger questions_short_text_check: cùng các ca trong 013_srs.test.sql', () => {
-    // Mỗi `tests.reason(tests.stq('<mảng đáp án JSON>' …)), '<kết quả>'` của pgTAP: 'ok' thì
-    // server ghi được, 'invalid_question:answer' thì bị từ chối. Client phải ra đúng như vậy.
-    const cases = Array.from(
-      srsTest.matchAll(/tests\.reason\(tests\.stq\('(\[[^']*\])'[^)]*\)[^,]*,\s*'([^' @]+)/g),
-      (m) => ({ answer: JSON.parse(m[1] ?? '') as string[], expect: m[2] }),
-    );
+    // src/test/fixtures/short-text-answers.json chép các ca `tests.reason(tests.stq('<mảng đáp án
+    // JSON>' …)), '<kết quả>'` của supabase/tests/013_srs.test.sql (repo backend; CI backend so hai
+    // bản): 'ok' thì server ghi được, 'invalid_question:answer' thì bị từ chối. Client phải ra
+    // đúng như vậy.
+    const cases = z
+      .array(z.object({ answer: z.array(z.string()), expect: z.string() }))
+      .parse(JSON.parse(shortTextAnswersJson));
     expect(cases.length).toBeGreaterThanOrEqual(4);
     expect(new Set(cases.map((c) => c.expect))).toEqual(new Set(['ok', 'invalid_question:answer']));
     const issues = (answer: string[]) =>

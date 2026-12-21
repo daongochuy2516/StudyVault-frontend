@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -30,34 +31,32 @@ jobs:
       # Không được có khoá bí mật trong bundle gửi xuống trình duyệt.
       - run: npm run check:secrets
 
-  db:
-    name: pgTAP (Supabase local)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      # Dựng Postgres của Supabase rồi áp supabase/migrations/NNN_*.sql theo thứ tự,
-      # đúng thứ tự npm run db -- migrate chạy ở prod.
-      - run: npx supabase db start
-      - run: npm run test:db
-
   e2e:
     name: Playwright smoke
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Supabase local dựng từ repo backend công khai (migrations/ + seed.sql + Edge Functions).
+      - uses: actions/checkout@v7
+        with:
+          repository: daongochuy2516/StudyVault-backend
+          path: backend
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
       - run: npm ci
-      # Supabase local (Auth + REST + Edge Functions) dựng từ migrations/ + seed.sql: tài khoản, không gian, mã mời mẫu.
+      # Supabase CLI là devDependency của repo backend.
+      - run: npm ci
+        working-directory: backend
+      # Auth + REST + Edge Functions + mailpit: tài khoản, không gian, mã mời mẫu từ seed.sql.
       - run: npx supabase start -x studio,imgproxy,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+        working-directory: backend
       - name: Đưa URL và publishable key của Supabase local vào bản build
+        working-directory: backend
         run: |
           npx supabase status -o env > /tmp/sb.env
           . /tmp/sb.env

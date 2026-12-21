@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 /*
   Giao thức postMessage giữa app (cha) và trang loader trên origin sandbox (D-31, P4-17).
-  Bản sao phía loader: workers/sandbox/src/loader.ts — đổi một bên thì đổi cả hai.
+  Bản sao phía loader: workers/sandbox/src/loader.ts trong repo backend
+  (https://github.com/daongochuy2516/StudyVault-backend) — đổi một bên thì đổi cả hai.
 
     cha ──init{nonce}──▶ loader        (sau sự kiện load của iframe)
     cha ◀─ready{nonce}── loader        (loader ghi nhớ origin của cha, chỉ chấp nhận origin trong
