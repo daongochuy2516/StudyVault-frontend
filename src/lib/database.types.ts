@@ -221,6 +221,52 @@ export type Database = {
           },
         ]
       }
+      audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string | null
+          actor_role: string
+          created_at: string
+          diff: NonNullable<Json>
+          entity: string
+          entity_id: string | null
+          entity_label: string | null
+          id: number
+          item_id: string | null
+          space_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string | null
+          actor_role?: string
+          created_at?: string
+          diff?: NonNullable<Json>
+          entity: string
+          entity_id?: string | null
+          entity_label?: string | null
+          id?: never
+          item_id?: string | null
+          space_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          actor_role?: string
+          created_at?: string
+          diff?: NonNullable<Json>
+          entity?: string
+          entity_id?: string | null
+          entity_label?: string | null
+          id?: never
+          item_id?: string | null
+          space_id?: string | null
+        }
+        Relationships: []
+      }
       import_runs: {
         Row: {
           actor_id: string | null
@@ -555,6 +601,35 @@ export type Database = {
             columns: ["user_id"]
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_search: {
+        Row: {
+          body_text: string
+          item_id: string
+          tsv: unknown
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body_text?: string
+          item_id: string
+          tsv?: unknown
+          updated_at?: string
+        }
+        Update: {
+          body_text?: string
+          item_id?: string
+          tsv?: unknown
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_search_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "lessons"
+            referencedColumns: ["item_id"]
           },
         ]
       }
@@ -1223,6 +1298,21 @@ export type Database = {
         Args: { p_anchor: Json; p_type: string }
         Returns: string
       }
+      audit_actor: {
+        Args: Record<PropertyKey, never>
+        Returns: Record<string, unknown>
+      }
+      audit_attribute_account_delete: {
+        Args: { p_actor: string; p_user: string }
+        Returns: number
+      }
+      audit_cap: { Args: { p_diff: Json; p_keys: string[] }; Returns: Json }
+      audit_clean: {
+        Args: { p_drop: string[]; p_row: Json; p_strip: boolean }
+        Returns: Json
+      }
+      audit_pick: { Args: { p_keys: string[]; p_row: Json }; Returns: Json }
+      audit_retention: { Args: Record<PropertyKey, never>; Returns: string }
       can_create_space: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_delete_content_object: { Args: { p_path: string }; Returns: boolean }
       can_edit_item: { Args: { p_item_id: string }; Returns: boolean }
@@ -1290,7 +1380,45 @@ export type Database = {
       delete_my_progress: { Args: { p_item_id?: string }; Returns: Json }
       delete_questions: { Args: { p_ids: string[] }; Returns: number }
       delete_section: { Args: { p_section_id: string }; Returns: undefined }
+      duplicate_asset_name: {
+        Args: { p_avoid: string[]; p_name: string; p_space_id: string }
+        Returns: string
+      }
+      duplicate_file_segment: { Args: { p_path: string }; Returns: string }
+      duplicate_item: {
+        Args: {
+          p_item_id: string
+          p_slug: string
+          p_target_space_id: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      duplicate_item_core: {
+        Args: {
+          p_copy_shared: boolean
+          p_slug: string
+          p_sort_order: number
+          p_src_id: string
+          p_status: string
+          p_target_space_id: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      duplicate_rename_asset_refs: {
+        Args: { p_map: Json; p_md: string }
+        Returns: string
+      }
+      duplicate_space: {
+        Args: { p_slug: string; p_space_id: string; p_title: string }
+        Returns: Json
+      }
       export_quiz: { Args: { p_item_id: string }; Returns: Json }
+      get_embedded_questions: {
+        Args: { p_lesson_item_id: string; p_refs: Json }
+        Returns: Json
+      }
       get_lesson: { Args: { p_item_id: string }; Returns: Json }
       get_quiz: { Args: { p_item_id: string }; Returns: Json }
       has_other_active_admin: { Args: { p_user_id: string }; Returns: boolean }
@@ -1404,6 +1532,7 @@ export type Database = {
         Args: { p_quiz_id: string; p_user_id: string }
         Returns: Json
       }
+      prune_audit_logs: { Args: Record<PropertyKey, never>; Returns: number }
       prune_import_runs: { Args: Record<PropertyKey, never>; Returns: Json }
       publish_space: {
         Args: { p_publish: boolean; p_space_id: string }
@@ -1412,6 +1541,7 @@ export type Database = {
       purge_expired_trash: { Args: Record<PropertyKey, never>; Returns: Json }
       purge_item: { Args: { p_item_id: string }; Returns: string[] }
       purge_space: { Args: { p_space_id: string }; Returns: string[] }
+      question_options_text: { Args: { p_options: Json }; Returns: string }
       quiz_guard: {
         Args: { p_edit: boolean; p_item_id: string }
         Returns: undefined
@@ -1491,6 +1621,30 @@ export type Database = {
         Args: { p_item_id: string; p_section: Json }
         Returns: string
       }
+      search_content: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_q: string
+          p_space_id?: string
+          p_types?: string[]
+        }
+        Returns: Json
+      }
+      search_excerpt: {
+        Args: {
+          p_heading: boolean
+          p_terms: string[]
+          p_text: string
+          p_width: number
+        }
+        Returns: Json
+      }
+      search_lesson_text: { Args: { p_body: string }; Returns: string }
+      search_lesson_tsv: { Args: { p_text: string }; Returns: unknown }
+      search_normalize: { Args: { p: string }; Returns: string }
+      search_space_visible: { Args: { p_space_id: string }; Returns: boolean }
+      search_strip_md: { Args: { p: string }; Returns: string }
       set_item_file: {
         Args: { p_file: Json; p_item_id: string }
         Returns: Json
