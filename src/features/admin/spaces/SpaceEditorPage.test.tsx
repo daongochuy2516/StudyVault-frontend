@@ -17,6 +17,7 @@ const space: Space = {
   icon: null,
   visibility: 'password',
   members_skip_password: true,
+  allow_duplicate: false,
   listed: true,
   status: 'draft',
   published_at: null,

@@ -16,6 +16,7 @@ function makeSpace(id: string, title: string, slug: string): Space {
     icon: null,
     visibility: 'public',
     members_skip_password: true,
+    allow_duplicate: false,
     listed: true,
     status: 'published',
     published_at: null,

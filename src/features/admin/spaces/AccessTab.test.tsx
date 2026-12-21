@@ -15,6 +15,7 @@ const space: Space = {
   icon: null,
   visibility: 'password',
   members_skip_password: true,
+  allow_duplicate: false,
   listed: true,
   status: 'draft',
   published_at: null,
@@ -80,7 +81,7 @@ function renderTab(value: Space = space) {
   );
 }
 
-/** Dòng không gian sau 025 (cột allow_duplicate chỉ có trong database.types.ts sau gen:types). */
+/** Dòng không gian sau 025 với giá trị công tắc cho trước. */
 const withToggle = (allow: boolean) => ({ ...space, allow_duplicate: allow }) as Space;
 
 beforeEach(() => {
@@ -209,7 +210,8 @@ describe('AccessTab – cho phép nhân bản (025, D-55)', () => {
 
   it('Postgres chưa có 025 (dòng không có cột): không hiện công tắc', () => {
     hasPassword = { data: true, isPending: false, isError: false, isFetching: false };
-    renderTab();
+    const { allow_duplicate: _omit, ...pre025 } = space;
+    renderTab(pre025 as Space);
     expect(screen.queryByRole('switch', { name: 'Cho phép nhân bản' })).toBeNull();
   });
 });

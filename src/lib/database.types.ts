@@ -267,6 +267,129 @@ export type Database = {
         }
         Relationships: []
       }
+      exam_rate: {
+        Row: {
+          key: string
+          n: number
+          scope: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          n?: number
+          scope: string
+          window_start: string
+        }
+        Update: {
+          key?: string
+          n?: number
+          scope?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      exam_sessions: {
+        Row: {
+          attempt_id: string | null
+          blank: number
+          choices: NonNullable<Json>
+          client_id: string | null
+          config: NonNullable<Json>
+          correct: number
+          created_at: string
+          deadline_at: string | null
+          duration_s: number | null
+          id: string
+          late: boolean
+          question_ids: string[]
+          quiz_id: string
+          results: Json | null
+          saves: number
+          secret_hash: string | null
+          started_at: string
+          submitted_at: string | null
+          time_limit_s: number | null
+          time_unverified: boolean
+          total: number
+          updated_at: string
+          user_id: string | null
+          wrong: number
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_id?: string | null
+          blank?: number
+          choices?: NonNullable<Json>
+          client_id?: string | null
+          config?: NonNullable<Json>
+          correct?: number
+          created_at?: string
+          deadline_at?: string | null
+          duration_s?: number | null
+          id?: string
+          late?: boolean
+          question_ids: string[]
+          quiz_id: string
+          results?: Json | null
+          saves?: number
+          secret_hash?: string | null
+          started_at?: string
+          submitted_at?: string | null
+          time_limit_s?: number | null
+          time_unverified?: boolean
+          total?: number
+          updated_at?: string
+          user_id?: string | null
+          wrong?: number
+        }
+        Update: {
+          attempt_id?: string | null
+          blank?: number
+          choices?: NonNullable<Json>
+          client_id?: string | null
+          config?: NonNullable<Json>
+          correct?: number
+          created_at?: string
+          deadline_at?: string | null
+          duration_s?: number | null
+          id?: string
+          late?: boolean
+          question_ids?: string[]
+          quiz_id?: string
+          results?: Json | null
+          saves?: number
+          secret_hash?: string | null
+          started_at?: string
+          submitted_at?: string | null
+          time_limit_s?: number | null
+          time_unverified?: boolean
+          total?: number
+          updated_at?: string
+          user_id?: string | null
+          wrong?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_sessions_attempt_id_fkey"
+            columns: ["attempt_id"]
+            referencedRelation: "attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_sessions_quiz_id_fkey"
+            columns: ["quiz_id"]
+            referencedRelation: "quizzes"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "exam_sessions_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       import_runs: {
         Row: {
           actor_id: string | null
@@ -794,6 +917,35 @@ export type Database = {
           },
         ]
       }
+      question_asset_refs: {
+        Row: {
+          name: string
+          part: string
+          question_id: string
+          quiz_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          name: string
+          part: string
+          question_id: string
+          quiz_id: string
+        }
+        Update: {
+          name?: string
+          part?: string
+          question_id?: string
+          quiz_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_asset_refs_question_id_fkey"
+            columns: ["question_id"]
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       question_stats: {
         Row: {
           correct: number
@@ -1192,6 +1344,7 @@ export type Database = {
       spaces: {
         Row: {
           accent: string | null
+          allow_duplicate: boolean
           cover_path: string | null
           created_at: string
           deleted_at: string | null
@@ -1215,6 +1368,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           accent?: string | null
+          allow_duplicate?: boolean
           cover_path?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -1237,6 +1391,7 @@ export type Database = {
         }
         Update: {
           accent?: string | null
+          allow_duplicate?: boolean
           cover_path?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -1432,6 +1587,8 @@ export type Database = {
       audit_retention: { Args: Record<PropertyKey, never>; Returns: string }
       can_create_space: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_delete_content_object: { Args: { p_path: string }; Returns: boolean }
+      can_duplicate_from: { Args: { p_space: string }; Returns: boolean }
+      can_duplicate_space: { Args: { p_space_id: string }; Returns: boolean }
       can_edit_item: { Args: { p_item_id: string }; Returns: boolean }
       can_edit_space: { Args: { p_space_id: string }; Returns: boolean }
       can_manage_space: { Args: { p_space_id: string }; Returns: boolean }
@@ -1440,12 +1597,20 @@ export type Database = {
         Args: { p_item_id: string; p_space_id: string }
         Returns: boolean
       }
+      can_view_asset_row: {
+        Args: { p_item_id: string; p_name: string; p_space_id: string }
+        Returns: boolean
+      }
       can_view_item: { Args: { p_item_id: string }; Returns: boolean }
       can_view_space: { Args: { p_space_id: string }; Returns: boolean }
       can_write_content_object: { Args: { p_path: string }; Returns: boolean }
       can_write_item: { Args: { p_item_id: string }; Returns: boolean }
       can_write_public_media: { Args: { p_path: string }; Returns: boolean }
       can_write_space: { Args: { p_space_id: string }; Returns: boolean }
+      check_embedded_answers: {
+        Args: { p_answers: Json; p_lesson_item_id: string }
+        Returns: Json
+      }
       check_invite: { Args: { p_code: string }; Returns: Json }
       claim_storage_gc: {
         Args: { p_limit?: number }
@@ -1531,13 +1696,121 @@ export type Database = {
         Args: { p_slug: string; p_space_id: string; p_title: string }
         Returns: Json
       }
+      exam_client_net: { Args: { p_headers: Json }; Returns: string }
+      exam_compact_choice: {
+        Args: { p_c: Json; p_type: string }
+        Returns: Json
+      }
+      exam_create: {
+        Args: { p_lazy: boolean; p_payload: Json }
+        Returns: {
+          attempt_id: string | null
+          blank: number
+          choices: NonNullable<Json>
+          client_id: string | null
+          config: NonNullable<Json>
+          correct: number
+          created_at: string
+          deadline_at: string | null
+          duration_s: number | null
+          id: string
+          late: boolean
+          question_ids: string[]
+          quiz_id: string
+          results: Json | null
+          saves: number
+          secret_hash: string | null
+          started_at: string
+          submitted_at: string | null
+          time_limit_s: number | null
+          time_unverified: boolean
+          total: number
+          updated_at: string
+          user_id: string | null
+          wrong: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "exam_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      exam_headers: { Args: Record<PropertyKey, never>; Returns: Json }
+      exam_limits: { Args: Record<PropertyKey, never>; Returns: Json }
+      exam_rate_hit: {
+        Args: { p_key: string; p_scope: string }
+        Returns: undefined
+      }
+      exam_rate_hit_rolling: {
+        Args: { p_ident: string; p_scope: string }
+        Returns: undefined
+      }
+      exam_rate_key: {
+        Args: { p_extra: string; p_ident: string }
+        Returns: string
+      }
+      exam_rate_key_day: {
+        Args: { p_day: string; p_extra: string; p_ident: string }
+        Returns: string
+      }
+      exam_result: {
+        Args: { p_replayed: boolean; p_session_id: string }
+        Returns: Json
+      }
+      exam_revealed_ids: { Args: { p_session_id: string }; Returns: string[] }
+      exam_secret_hash: { Args: { p_secret: string }; Returns: string }
+      exam_session_for: {
+        Args: { p_id: string; p_lock: boolean; p_secret: string }
+        Returns: {
+          attempt_id: string | null
+          blank: number
+          choices: NonNullable<Json>
+          client_id: string | null
+          config: NonNullable<Json>
+          correct: number
+          created_at: string
+          deadline_at: string | null
+          duration_s: number | null
+          id: string
+          late: boolean
+          question_ids: string[]
+          quiz_id: string
+          results: Json | null
+          saves: number
+          secret_hash: string | null
+          started_at: string
+          submitted_at: string | null
+          time_limit_s: number | null
+          time_unverified: boolean
+          total: number
+          updated_at: string
+          user_id: string | null
+          wrong: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "exam_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      exam_valid_choice: { Args: { p_c: Json }; Returns: boolean }
       export_quiz: { Args: { p_item_id: string }; Returns: Json }
       get_embedded_questions: {
         Args: { p_lesson_item_id: string; p_refs: Json }
         Returns: Json
       }
+      get_exam_review: {
+        Args: { p_secret?: string; p_session_id: string }
+        Returns: Json
+      }
       get_lesson: { Args: { p_item_id: string }; Returns: Json }
       get_quiz: { Args: { p_item_id: string }; Returns: Json }
+      get_quiz_content: {
+        Args: { p_item_id: string; p_mode: string }
+        Returns: Json
+      }
       has_other_active_admin: { Args: { p_user_id: string }; Returns: boolean }
       import_guest_progress: { Args: { p_payload: Json }; Returns: Json }
       import_quiz: {
@@ -1579,6 +1852,7 @@ export type Database = {
         Args: { p_include_trashed?: boolean }
         Returns: {
           accent: string | null
+          allow_duplicate: boolean
           cover_path: string | null
           created_at: string
           deleted_at: string | null
@@ -1627,6 +1901,7 @@ export type Database = {
       my_lesson_progress: { Args: { p_item_id: string }; Returns: Json }
       my_progress: { Args: Record<PropertyKey, never>; Returns: Json }
       my_quiz_summary: { Args: { p_quiz_id: string }; Returns: Json }
+      my_revealed_answers: { Args: { p_quiz_id: string }; Returns: Json }
       my_review_status: { Args: { p_quiz_id: string }; Returns: Json }
       my_space_progress: { Args: { p_space_id: string }; Returns: Json }
       my_wrong_questions: { Args: { p_quiz_id: string }; Returns: Json }
@@ -1651,6 +1926,7 @@ export type Database = {
         Returns: Json
       }
       prune_audit_logs: { Args: Record<PropertyKey, never>; Returns: number }
+      prune_exam_data: { Args: Record<PropertyKey, never>; Returns: Json }
       prune_import_runs: { Args: Record<PropertyKey, never>; Returns: Json }
       prune_view_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       publish_space: {
@@ -1661,14 +1937,47 @@ export type Database = {
       purge_item: { Args: { p_item_id: string }; Returns: string[] }
       purge_space: { Args: { p_space_id: string }; Returns: string[] }
       question_options_text: { Args: { p_options: Json }; Returns: string }
+      quiz_allows: {
+        Args: { p_mode: string; p_quiz_id: string }
+        Returns: boolean
+      }
+      quiz_asset_allowed: {
+        Args: { p_item_id: string; p_name: string }
+        Returns: boolean
+      }
+      quiz_asset_names: {
+        Args: {
+          p_parts: string[]
+          p_question_ids?: string[]
+          p_quiz_id: string
+        }
+        Returns: string[]
+      }
+      quiz_assets_json: {
+        Args: { p_names: string[]; p_quiz_id: string }
+        Returns: Json
+      }
       quiz_guard: {
         Args: { p_edit: boolean; p_item_id: string }
         Returns: undefined
+      }
+      quiz_guest_allowed: { Args: { p_quiz_id: string }; Returns: boolean }
+      quiz_is_secret: { Args: { p_quiz_id: string }; Returns: boolean }
+      quiz_modes: { Args: { p_settings: Json }; Returns: string[] }
+      quiz_object_allowed: {
+        Args: { p_item_id: string; p_path: string }
+        Returns: boolean
       }
       quiz_of_questions: {
         Args: { p_ids: string[]; p_strict: boolean }
         Returns: string
       }
+      quiz_paper_json: { Args: { p_quiz_id: string }; Returns: Json }
+      quiz_payload: {
+        Args: { p_item_id: string; p_mode: string }
+        Returns: Json
+      }
+      quiz_reveal: { Args: { p_quiz_id: string }; Returns: boolean }
       quiz_section_key: {
         Args: { p_quiz_id: string; p_title: string }
         Returns: string
@@ -1680,6 +1989,10 @@ export type Database = {
         Args: { p_paths: string[] }
         Returns: string[]
       }
+      readable_exam_assets: {
+        Args: { p_paths: string[]; p_secret: string; p_session_id: string }
+        Returns: string[]
+      }
       record_view: {
         Args: { p_item_id?: string; p_space_id: string }
         Returns: undefined
@@ -1688,6 +2001,7 @@ export type Database = {
         Args: { p_asset: Json; p_space_id: string }
         Returns: Json
       }
+      remove_quiz_paper: { Args: { p_item_id: string }; Returns: Json }
       remove_space_member: {
         Args: { p_space_id: string; p_user_id: string }
         Returns: undefined
@@ -1796,11 +2110,13 @@ export type Database = {
         Returns: Json
       }
       srs_quiz_visible: { Args: { p_quiz_id: string }; Returns: boolean }
+      start_exam: { Args: { p_payload: Json }; Returns: Json }
       storage_gc_max_attempts: {
         Args: Record<PropertyKey, never>
         Returns: number
       }
       submit_attempt: { Args: { p_payload: Json }; Returns: Json }
+      submit_exam: { Args: { p_payload: Json }; Returns: Json }
       toggle_flag: {
         Args: { p_flagged?: boolean; p_question_id: string }
         Returns: boolean
