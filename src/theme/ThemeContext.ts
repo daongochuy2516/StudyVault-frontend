@@ -4,8 +4,8 @@ import type { ResolvedTheme, ThemePref } from './theme';
 export interface ThemeContextValue {
   pref: ThemePref;
   theme: ResolvedTheme;
-  setPref: (pref: ThemePref) => void;
-  toggle: () => void;
+  /** Đổi lựa chọn; `origin` là nút vừa bấm (tâm hiệu ứng lan theme mới). */
+  setPref: (pref: ThemePref, origin?: Element | null) => void;
 }
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);

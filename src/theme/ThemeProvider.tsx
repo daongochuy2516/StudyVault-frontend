@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { ThemeContext, type ThemeContextValue } from './ThemeContext';
 import { applyTheme, readThemePref, resolveTheme, writeThemePref, type ThemePref } from './theme';
+import { canAnimateTheme, withThemeTransition } from './transition';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
@@ -26,18 +28,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyTheme(theme);
   }, [theme]);
 
-  const setPref = useCallback((next: ThemePref) => {
-    writeThemePref(next);
-    setPrefState(next);
-  }, []);
-
-  const toggle = useCallback(() => {
-    setPref(theme === 'dark' ? 'light' : 'dark');
-  }, [setPref, theme]);
+  const setPref = useCallback(
+    (next: ThemePref, origin?: Element | null) => {
+      writeThemePref(next);
+      const nextTheme = resolveTheme(next, systemDark);
+      // Màu không đổi (vd. Tối → Theo hệ thống khi hệ thống đang tối) hoặc không chạy hiệu ứng:
+      // đổi state bình thường, effect phía trên cập nhật data-theme.
+      if (nextTheme === theme || !canAnimateTheme()) {
+        setPrefState(next);
+        return;
+      }
+      // Trong view transition, DOM phải đổi xong ngay trong callback để trình duyệt chụp bản mới.
+      withThemeTransition(() => {
+        flushSync(() => setPrefState(next));
+        applyTheme(nextTheme);
+      }, origin);
+    },
+    [systemDark, theme],
+  );
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ pref, theme, setPref, toggle }),
-    [pref, theme, setPref, toggle],
+    () => ({ pref, theme, setPref }),
+    [pref, theme, setPref],
   );
 
   return <ThemeContext value={value}>{children}</ThemeContext>;

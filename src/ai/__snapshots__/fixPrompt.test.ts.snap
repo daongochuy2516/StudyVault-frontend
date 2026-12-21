@@ -1,0 +1,21 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildFixPrompt > ví dụ 08 §4.7: nhóm theo phần, gọi bằng key + n 1`] = `
+"Kết quả SVQF bạn gửi có lỗi. Hãy gửi lại CHỈ những câu bị lỗi đã sửa, giữ nguyên "key" của phần và "n" của câu, theo đúng định dạng SVQF v1 (khối \`\`\`json đầy đủ có "format", "version", "sections"; mỗi phần ghi lại "key" và "title" như cũ).
+
+LỖI CẦN SỬA:
+Phần "p1":
+- Câu 13: "answer" là "E" nhưng chỉ có 4 phương án.
+- Câu 27: thiếu "answer".
+Phần "p2":
+- Câu 4: "type" là "multiple" nhưng "answer" không phải mảng chữ cái (ví dụ ["A", "C"]).
+
+Nhắc lại quy tắc:
+- Mỗi lô là một khối \`\`\`json: {"format": "studyvault.quiz", "version": 1, "sections": [{"key", "title", "questions": [...]}]}.
+- Mỗi câu có "n", "stem", "answer". "type" mặc định "single": "answer" là MỘT chữ cái. "multiple": mảng chữ cái, không trùng.
+  "true_false": không có "options", "answer" là true/false. "short_text": không có "options", "answer" là mảng đáp án chấp nhận.
+- "single" / "multiple" có 2–10 phương án; chữ cái A–J ứng với phương án thứ 1–10. Không ghi tiền tố "A.", "B)" trong phương án.
+- "lockOptions": true khi có phương án kiểu "Cả A và B", "Tất cả đều đúng". "difficulty" là 1, 2 hoặc 3.
+- Chỉ ghi "confidence": "low" (kèm "note") khi không chắc chắn. Không thêm trường lạ.
+- JSON hợp lệ: nháy kép, escape \\" trong chuỗi, không có dấu phẩy thừa. Ngoài khối \`\`\`json, không viết gì thêm."
+`;

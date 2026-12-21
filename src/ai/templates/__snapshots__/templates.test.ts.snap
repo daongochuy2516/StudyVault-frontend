@@ -1,0 +1,233 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`mẫu prompt > quiz-extract > nội dung prompt mặc định (snapshot: prompt đổi thì phải tăng version mẫu) 1`] = `
+{
+  "prompt": "Bạn là trợ lý nhập liệu cho web học tập StudyVault. Tôi đính kèm tài liệu chứa câu hỏi trắc nghiệm.
+
+NHIỆM VỤ: Chép lại TOÀN BỘ câu hỏi trong tài liệu sang định dạng SVQF bên dưới.
+- Chép trung thành: giữ nguyên đề, phương án, thứ tự phương án và số câu như tài liệu (trừ khi cách chia phần
+  bên dưới yêu cầu đánh lại số).
+  Chỉ sửa lỗi hiển thị rõ ràng do chuyển đổi PDF (vỡ dòng, khoảng trắng thừa, dấu tiếng Việt bị tách).
+  Không sửa chính tả, dấu câu hay kiểu dấu ngoặc kép của tài liệu (giữ " hay “ ” như bản gốc).
+- Không bỏ sót câu nào, không thêm câu mới, không gộp câu.
+- Chia phần: giữ nguyên các phần như tài liệu (mỗi phần / bài tập lớn là một "section"). "key" theo THỨ TỰ phần trong cả tài liệu: phần thứ nhất "p1", phần thứ hai "p2"…, kể cả khi tôi chỉ nhờ chép một vài phần (chỉ chép phần thứ ba thì "key" vẫn là "p3"). "title" chép nguyên văn tiêu đề phần trong tài liệu; tiêu đề nằm trên hai dòng (ví dụ "PHẦN 1" rồi "Bài tập hỏi đáp Phần 1") thì nối bằng " – ".
+- Đáp án: lấy đúng đáp án ghi trong tài liệu (in đậm, gạch chân, bảng đáp án cuối tài liệu…), kể cả khi bạn nghĩ đáp án đó sai (khi đó ghi "confidence": "low" và "note" nêu lý do). Câu tài liệu không ghi đáp án: điền phương án bạn cho là đúng nhất, ghi "confidence": "low" và "note": "Tài liệu không ghi đáp án".
+- Giải thích: không cần; chỉ ghi "explanation" khi tài liệu có sẵn lời giải.
+- Ghi "source" là trang chứa câu hỏi nếu tài liệu có số trang.
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Quiz Format (SVQF) v1, là JSON, đặt trong một khối \`\`\`json.
+
+{
+  "format": "studyvault.quiz",
+  "version": 1,
+  "title": "<tên bộ câu hỏi>",
+  "language": "vi",
+  "sections": [
+    {
+      "key": "<mã phần, chữ thường không dấu, ví dụ p1>",
+      "title": "<tên phần>",
+      "description": "<mô tả phần>",
+      "questions": [
+        {
+          "n": <số câu, số nguyên từ 1, không trùng trong phần>,
+          "type": "single" | "multiple" | "true_false" | "short_text",
+          "stem": "<đề bài, Markdown>",
+          "options": ["<phương án 1>", "<phương án 2>", ...],
+          "answer": "B" | ["A", "C"] | true | ["đáp án chấp nhận"],
+          "explanation": "<giải thích ngắn, Markdown>",
+          "lockOptions": true,
+          "tags": ["..."],
+          "difficulty": 1 | 2 | 3,
+          "source": "<vị trí trong tài liệu, ví dụ: tr. 12>",
+          "confidence": "low",
+          "note": "<ghi chú cho người soạn>"
+        }
+      ]
+    }
+  ]
+}
+
+QUY TẮC:
+- Bắt buộc: "format", "version", "sections"; mỗi phần có "title" và ít nhất một câu; mỗi câu có "stem" và "answer".
+- "key" của phần: chỉ gồm a-z, 0-9, "-", "_", tối đa 32 ký tự.
+- "n": số nguyên từ 1, không trùng trong một phần.
+- "type" mặc định là "single", có thể bỏ. "single": answer là MỘT chữ cái. "multiple": mảng chữ cái, không trùng.
+  "true_false": không có options, answer là true/false. "short_text": không có options, answer là mảng đáp án chấp nhận.
+- "single" và "multiple" có từ 2 đến 10 phương án. Chữ cái A, B, C… J ứng với phương án thứ 1, 2, 3… 10 trong "options".
+- KHÔNG ghi tiền tố "A.", "B)", "a/" trong nội dung phương án.
+- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Công thức viết LaTeX trong $...$; ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$ trong chuỗi JSON;
+  code dùng \`\`\`ngôn-ngữ.
+- Đặt "lockOptions": true nếu có phương án phụ thuộc vị trí như "Cả A và B", "Tất cả đều đúng",
+  "Không có phương án nào đúng".
+- "difficulty": 1 là dễ, 2 là vừa, 3 là khó.
+- Chỉ ghi "confidence": "low" cho câu bạn KHÔNG chắc (đáp án phải đoán, chữ mờ hoặc mất chữ, đề có thể sai,
+  đáp án ghi trong tài liệu có vẻ sai), kèm "note" giải thích. Câu chắc chắn thì bỏ trường này.
+- Độ dài tối đa: "stem" 5000 ký tự, mỗi phương án 2000, "explanation" 10000, "note" 2000,
+  "source" 200; tối đa 20 thẻ, mỗi thẻ 50 ký tự. "title" của bộ câu hỏi 200 ký tự,
+  "title" của phần 200, "description" của phần 2000.
+  "short_text": tối đa 20 đáp án chấp nhận, mỗi đáp án 200 ký tự.
+- Cả lần nhập (mọi lô cộng lại): tối đa 50 phần và 2000 câu.
+- Bỏ các trường tuỳ chọn không có thông tin. Không thêm trường lạ.
+- JSON phải hợp lệ: dùng nháy kép, escape dấu " bên trong chuỗi thành \\", không có dấu phẩy thừa.
+- Nếu nội dung dài hơn 80 câu: chia nhiều lô, mỗi lô tối đa 80 câu. Mỗi lô là một khối
+  \`\`\`json đầy đủ (có "format", "version", "sections"), chép y nguyên "title" của bộ câu hỏi và "key",
+  "title" của phần như ở lô đầu tiên (giống từng ký tự, không viết lại cho gọn), "n" của lô sau đánh tiếp lô trước. Hết một lô thì dừng và ghi: "Còn tiếp — trả lời 'tiếp' để lấy lô sau". Lô cuối ghi: "HẾT".
+- Ngoài khối \`\`\`json và dòng trạng thái lô, không viết gì thêm.
+
+Trước khi trả lời, tự kiểm tra: số câu đã chép bằng số câu trong tài liệu; mỗi câu đúng số phương án;
+mọi đáp án nằm trong phạm vi phương án.",
+  "version": 3,
+}
+`;
+
+exports[`mẫu prompt > quiz-generate > nội dung prompt mặc định (snapshot: prompt đổi thì phải tăng version mẫu) 1`] = `
+{
+  "prompt": "Bạn là giảng viên ra đề cho web học tập StudyVault. Tôi đính kèm tài liệu học.
+
+NHIỆM VỤ: Soạn 40 câu hỏi trắc nghiệm kiểm tra hiểu biết về tài liệu.
+- Viết đề, phương án và giải thích bằng tiếng Việt (kể cả khi tài liệu viết bằng ngôn ngữ khác).
+- Chỉ hỏi những gì CÓ trong tài liệu. Ghi "source" là vị trí (trang/mục) chứa kiến thức đó.
+- Phân bố độ khó: 30% dễ, 50% vừa, 20% khó; ghi "difficulty" cho mọi câu. Loại câu: chỉ "single" (một đáp án đúng). Tập trung: toàn bộ nội dung tài liệu, số câu mỗi phần tương xứng độ dài phần đó.
+- Mỗi câu một ý; câu "single" / "multiple" có 4 phương án; phương án nhiễu hợp lý, cùng độ dài và văn phong
+  với đáp án đúng; tránh "Tất cả đều đúng" trừ khi thật cần (nếu dùng thì bật lockOptions).
+- Phân bố đáp án đúng đều giữa A/B/C/D, không dồn vào một chữ cái.
+- Giải thích: mỗi câu có "explanation" ngắn (1–3 câu) nêu vì sao đáp án đúng, dựa trên tài liệu.
+- Chia phần theo chương/mục lớn của tài liệu, mỗi phần là một "section" ("key" lần lượt "p1", "p2"…).
+  Trong mỗi phần, "n" đánh số liên tục từ 1.
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Quiz Format (SVQF) v1, là JSON, đặt trong một khối \`\`\`json.
+
+{
+  "format": "studyvault.quiz",
+  "version": 1,
+  "title": "<tên bộ câu hỏi>",
+  "language": "vi",
+  "sections": [
+    {
+      "key": "<mã phần, chữ thường không dấu, ví dụ p1>",
+      "title": "<tên phần>",
+      "description": "<mô tả phần>",
+      "questions": [
+        {
+          "n": <số câu, số nguyên từ 1, không trùng trong phần>,
+          "type": "single" | "multiple" | "true_false" | "short_text",
+          "stem": "<đề bài, Markdown>",
+          "options": ["<phương án 1>", "<phương án 2>", ...],
+          "answer": "B" | ["A", "C"] | true | ["đáp án chấp nhận"],
+          "explanation": "<giải thích ngắn, Markdown>",
+          "lockOptions": true,
+          "tags": ["..."],
+          "difficulty": 1 | 2 | 3,
+          "source": "<vị trí trong tài liệu, ví dụ: tr. 12>",
+          "confidence": "low",
+          "note": "<ghi chú cho người soạn>"
+        }
+      ]
+    }
+  ]
+}
+
+QUY TẮC:
+- Bắt buộc: "format", "version", "sections"; mỗi phần có "title" và ít nhất một câu; mỗi câu có "stem" và "answer".
+- "key" của phần: chỉ gồm a-z, 0-9, "-", "_", tối đa 32 ký tự.
+- "n": số nguyên từ 1, không trùng trong một phần.
+- "type" mặc định là "single", có thể bỏ. "single": answer là MỘT chữ cái. "multiple": mảng chữ cái, không trùng.
+  "true_false": không có options, answer là true/false. "short_text": không có options, answer là mảng đáp án chấp nhận.
+- "single" và "multiple" có từ 2 đến 10 phương án. Chữ cái A, B, C… J ứng với phương án thứ 1, 2, 3… 10 trong "options".
+- KHÔNG ghi tiền tố "A.", "B)", "a/" trong nội dung phương án.
+- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Công thức viết LaTeX trong $...$; ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$ trong chuỗi JSON;
+  code dùng \`\`\`ngôn-ngữ.
+- Đặt "lockOptions": true nếu có phương án phụ thuộc vị trí như "Cả A và B", "Tất cả đều đúng",
+  "Không có phương án nào đúng".
+- "difficulty": 1 là dễ, 2 là vừa, 3 là khó.
+- Chỉ ghi "confidence": "low" cho câu bạn KHÔNG chắc (đáp án phải đoán, chữ mờ hoặc mất chữ, đề có thể sai,
+  đáp án ghi trong tài liệu có vẻ sai), kèm "note" giải thích. Câu chắc chắn thì bỏ trường này.
+- Độ dài tối đa: "stem" 5000 ký tự, mỗi phương án 2000, "explanation" 10000, "note" 2000,
+  "source" 200; tối đa 20 thẻ, mỗi thẻ 50 ký tự. "title" của bộ câu hỏi 200 ký tự,
+  "title" của phần 200, "description" của phần 2000.
+  "short_text": tối đa 20 đáp án chấp nhận, mỗi đáp án 200 ký tự.
+- Cả lần nhập (mọi lô cộng lại): tối đa 50 phần và 2000 câu.
+- Bỏ các trường tuỳ chọn không có thông tin. Không thêm trường lạ.
+- JSON phải hợp lệ: dùng nháy kép, escape dấu " bên trong chuỗi thành \\", không có dấu phẩy thừa.
+- Nếu nội dung dài hơn 80 câu: chia nhiều lô, mỗi lô tối đa 80 câu. Mỗi lô là một khối
+  \`\`\`json đầy đủ (có "format", "version", "sections"), chép y nguyên "title" của bộ câu hỏi và "key",
+  "title" của phần như ở lô đầu tiên (giống từng ký tự, không viết lại cho gọn), "n" của lô sau đánh tiếp lô trước. Hết một lô thì dừng và ghi: "Còn tiếp — trả lời 'tiếp' để lấy lô sau". Lô cuối ghi: "HẾT".
+- Ngoài khối \`\`\`json và dòng trạng thái lô, không viết gì thêm.",
+  "version": 4,
+}
+`;
+
+exports[`mẫu prompt > quiz-solve > nội dung prompt mặc định (snapshot: prompt đổi thì phải tăng version mẫu) 1`] = `
+{
+  "prompt": "Bạn là trợ lý giải đề cho web học tập StudyVault. Tài liệu đính kèm là đề trắc nghiệm KHÔNG có đáp án.
+
+NHIỆM VỤ: Chép từng câu sang SVQF và chọn đáp án đúng.
+- Chép đề và phương án trung thành: giữ nguyên câu chữ, thứ tự phương án và số câu như tài liệu.
+  Chỉ sửa lỗi hiển thị rõ ràng do chuyển đổi PDF (vỡ dòng, khoảng trắng thừa, dấu tiếng Việt bị tách).
+  Không sửa chính tả, dấu câu hay kiểu dấu ngoặc kép của tài liệu (giữ " hay “ ” như bản gốc).
+- Không bỏ sót câu nào, không thêm câu mới, không gộp câu. Đề chia phần thì giữ các phần như đề.
+- Với mỗi câu, suy luận cẩn thận rồi điền "answer" và "explanation" ngắn gọn nêu lý do.
+- Câu nào không chắc chắn (kiến thức mơ hồ, đề có vẻ sai, nhiều đáp án hợp lý) thì ghi
+  "confidence": "low" và "note" nói rõ vì sao. Người soạn sẽ duyệt lại các câu này.
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Quiz Format (SVQF) v1, là JSON, đặt trong một khối \`\`\`json.
+
+{
+  "format": "studyvault.quiz",
+  "version": 1,
+  "title": "<tên bộ câu hỏi>",
+  "language": "vi",
+  "sections": [
+    {
+      "key": "<mã phần, chữ thường không dấu, ví dụ p1>",
+      "title": "<tên phần>",
+      "description": "<mô tả phần>",
+      "questions": [
+        {
+          "n": <số câu, số nguyên từ 1, không trùng trong phần>,
+          "type": "single" | "multiple" | "true_false" | "short_text",
+          "stem": "<đề bài, Markdown>",
+          "options": ["<phương án 1>", "<phương án 2>", ...],
+          "answer": "B" | ["A", "C"] | true | ["đáp án chấp nhận"],
+          "explanation": "<giải thích ngắn, Markdown>",
+          "lockOptions": true,
+          "tags": ["..."],
+          "difficulty": 1 | 2 | 3,
+          "source": "<vị trí trong tài liệu, ví dụ: tr. 12>",
+          "confidence": "low",
+          "note": "<ghi chú cho người soạn>"
+        }
+      ]
+    }
+  ]
+}
+
+QUY TẮC:
+- Bắt buộc: "format", "version", "sections"; mỗi phần có "title" và ít nhất một câu; mỗi câu có "stem" và "answer".
+- "key" của phần: chỉ gồm a-z, 0-9, "-", "_", tối đa 32 ký tự.
+- "n": số nguyên từ 1, không trùng trong một phần.
+- "type" mặc định là "single", có thể bỏ. "single": answer là MỘT chữ cái. "multiple": mảng chữ cái, không trùng.
+  "true_false": không có options, answer là true/false. "short_text": không có options, answer là mảng đáp án chấp nhận.
+- "single" và "multiple" có từ 2 đến 10 phương án. Chữ cái A, B, C… J ứng với phương án thứ 1, 2, 3… 10 trong "options".
+- KHÔNG ghi tiền tố "A.", "B)", "a/" trong nội dung phương án.
+- Giữ đúng dấu tiếng Việt (nếu nội dung là tiếng Việt). Công thức viết LaTeX trong $...$; ký hiệu $ không phải công thức (tiền tệ…) viết \\\\$ trong chuỗi JSON;
+  code dùng \`\`\`ngôn-ngữ.
+- Đặt "lockOptions": true nếu có phương án phụ thuộc vị trí như "Cả A và B", "Tất cả đều đúng",
+  "Không có phương án nào đúng".
+- "difficulty": 1 là dễ, 2 là vừa, 3 là khó.
+- Chỉ ghi "confidence": "low" cho câu bạn KHÔNG chắc (đáp án phải đoán, chữ mờ hoặc mất chữ, đề có thể sai,
+  đáp án ghi trong tài liệu có vẻ sai), kèm "note" giải thích. Câu chắc chắn thì bỏ trường này.
+- Độ dài tối đa: "stem" 5000 ký tự, mỗi phương án 2000, "explanation" 10000, "note" 2000,
+  "source" 200; tối đa 20 thẻ, mỗi thẻ 50 ký tự. "title" của bộ câu hỏi 200 ký tự,
+  "title" của phần 200, "description" của phần 2000.
+  "short_text": tối đa 20 đáp án chấp nhận, mỗi đáp án 200 ký tự.
+- Cả lần nhập (mọi lô cộng lại): tối đa 50 phần và 2000 câu.
+- Bỏ các trường tuỳ chọn không có thông tin. Không thêm trường lạ.
+- JSON phải hợp lệ: dùng nháy kép, escape dấu " bên trong chuỗi thành \\", không có dấu phẩy thừa.
+- Nếu nội dung dài hơn 80 câu: chia nhiều lô, mỗi lô tối đa 80 câu. Mỗi lô là một khối
+  \`\`\`json đầy đủ (có "format", "version", "sections"), chép y nguyên "title" của bộ câu hỏi và "key",
+  "title" của phần như ở lô đầu tiên (giống từng ký tự, không viết lại cho gọn), "n" của lô sau đánh tiếp lô trước. Hết một lô thì dừng và ghi: "Còn tiếp — trả lời 'tiếp' để lấy lô sau". Lô cuối ghi: "HẾT".
+- Ngoài khối \`\`\`json và dòng trạng thái lô, không viết gì thêm.",
+  "version": 3,
+}
+`;

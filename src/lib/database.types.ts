@@ -10,6 +10,62 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      annotations: {
+        Row: {
+          anchor: NonNullable<Json>
+          color: string | null
+          created_at: string
+          id: string
+          ink: Json | null
+          item_id: string
+          kind: string
+          label: string | null
+          note_md: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          anchor?: NonNullable<Json>
+          color?: string | null
+          created_at?: string
+          id?: string
+          ink?: Json | null
+          item_id: string
+          kind: string
+          label?: string | null
+          note_md?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          anchor?: NonNullable<Json>
+          color?: string | null
+          created_at?: string
+          id?: string
+          ink?: Json | null
+          item_id?: string
+          kind?: string
+          label?: string | null
+          note_md?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "annotations_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "annotations_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_migrations: {
         Row: {
           applied_at: string
@@ -26,12 +82,1376 @@ export type Database = {
         }
         Relationships: []
       }
+      assets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          height: number | null
+          id: string
+          item_id: string | null
+          mime: string
+          name: string
+          sha256: string | null
+          size_bytes: number
+          space_id: string
+          storage_path: string
+          updated_at: string
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          height?: number | null
+          id?: string
+          item_id?: string | null
+          mime: string
+          name: string
+          sha256?: string | null
+          size_bytes: number
+          space_id: string
+          storage_path: string
+          updated_at?: string
+          width?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          height?: number | null
+          id?: string
+          item_id?: string | null
+          mime?: string
+          name?: string
+          sha256?: string | null
+          size_bytes?: number
+          space_id?: string
+          storage_path?: string
+          updated_at?: string
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assets_created_by_fkey"
+            columns: ["created_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assets_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assets_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attempts: {
+        Row: {
+          answers: NonNullable<Json>
+          blank: number
+          client_id: string
+          config: NonNullable<Json>
+          correct: number
+          created_at: string
+          duration_s: number
+          finished_at: string | null
+          id: string
+          mode: string
+          quiz_id: string
+          started_at: string
+          total: number
+          updated_at: string
+          user_id: string
+          wrong: number
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: NonNullable<Json>
+          blank?: number
+          client_id: string
+          config?: NonNullable<Json>
+          correct?: number
+          created_at?: string
+          duration_s?: number
+          finished_at?: string | null
+          id?: string
+          mode: string
+          quiz_id: string
+          started_at?: string
+          total?: number
+          updated_at?: string
+          user_id: string
+          wrong?: number
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          blank?: number
+          client_id?: string
+          config?: NonNullable<Json>
+          correct?: number
+          created_at?: string
+          duration_s?: number
+          finished_at?: string | null
+          id?: string
+          mode?: string
+          quiz_id?: string
+          started_at?: string
+          total?: number
+          updated_at?: string
+          user_id?: string
+          wrong?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attempts_quiz_id_fkey"
+            columns: ["quiz_id"]
+            referencedRelation: "quizzes"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "attempts_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      import_runs: {
+        Row: {
+          actor_id: string | null
+          base_updated_at: string | null
+          created_at: string
+          created_section_ids: string[]
+          deleted_question_ids: string[]
+          id: string
+          inserted_question_ids: string[]
+          item_id: string
+          kind: string
+          mode: string
+          snapshot: Json | null
+          snapshot_bytes: number
+          source: NonNullable<Json>
+          space_id: string
+          stats: NonNullable<Json>
+          target_meta: Json | null
+          target_updated_at: string | null
+          undoable: boolean
+          undone_at: string | null
+          undone_by: string | null
+          import_run_stale: boolean | null
+        }
+        ComputedFields: "import_run_stale"
+        Insert: {
+          actor_id?: string | null
+          base_updated_at?: string | null
+          created_at?: string
+          created_section_ids?: string[]
+          deleted_question_ids?: string[]
+          id?: string
+          inserted_question_ids?: string[]
+          item_id: string
+          kind: string
+          mode: string
+          snapshot?: Json | null
+          snapshot_bytes?: number
+          source?: NonNullable<Json>
+          space_id: string
+          stats?: NonNullable<Json>
+          target_meta?: Json | null
+          target_updated_at?: string | null
+          undoable?: boolean
+          undone_at?: string | null
+          undone_by?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          base_updated_at?: string | null
+          created_at?: string
+          created_section_ids?: string[]
+          deleted_question_ids?: string[]
+          id?: string
+          inserted_question_ids?: string[]
+          item_id?: string
+          kind?: string
+          mode?: string
+          snapshot?: Json | null
+          snapshot_bytes?: number
+          source?: NonNullable<Json>
+          space_id?: string
+          stats?: NonNullable<Json>
+          target_meta?: Json | null
+          target_updated_at?: string | null
+          undoable?: boolean
+          undone_at?: string | null
+          undone_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_runs_actor_id_fkey"
+            columns: ["actor_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "import_runs_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "import_runs_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "import_runs_undone_by_fkey"
+            columns: ["undone_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invite_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          max_uses: number
+          note: string | null
+          revoked_at: string | null
+          role: string
+          space_id: string | null
+          used_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          max_uses?: number
+          note?: string | null
+          revoked_at?: string | null
+          role?: string
+          space_id?: string | null
+          used_count?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          max_uses?: number
+          note?: string | null
+          revoked_at?: string | null
+          role?: string
+          space_id?: string | null
+          used_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invite_codes_created_by_fkey"
+            columns: ["created_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invite_codes_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invite_redemptions: {
+        Row: {
+          code: string
+          redeemed_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          redeemed_at?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          redeemed_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invite_redemptions_code_fkey"
+            columns: ["code"]
+            referencedRelation: "invite_codes"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "invite_redemptions_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      item_files: {
+        Row: {
+          allow_download: boolean
+          created_at: string
+          item_id: string
+          mime: string
+          original_name: string | null
+          page_count: number | null
+          sha256: string | null
+          size_bytes: number
+          storage_path: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_download?: boolean
+          created_at?: string
+          item_id: string
+          mime: string
+          original_name?: string | null
+          page_count?: number | null
+          sha256?: string | null
+          size_bytes: number
+          storage_path: string
+          updated_at?: string
+        }
+        Update: {
+          allow_download?: boolean
+          created_at?: string
+          item_id?: string
+          mime?: string
+          original_name?: string | null
+          page_count?: number | null
+          sha256?: string | null
+          size_bytes?: number
+          storage_path?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "item_files_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      items: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          group_label: string | null
+          id: string
+          slug: string
+          sort_order: number
+          space_id: string
+          status: string
+          summary: string | null
+          title: string
+          type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          group_label?: string | null
+          id?: string
+          slug: string
+          sort_order?: number
+          space_id: string
+          status?: string
+          summary?: string | null
+          title: string
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          group_label?: string | null
+          id?: string
+          slug?: string
+          sort_order?: number
+          space_id?: string
+          status?: string
+          summary?: string | null
+          title?: string
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "items_created_by_fkey"
+            columns: ["created_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "items_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_progress: {
+        Row: {
+          completed_at: string | null
+          item_id: string
+          position: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          item_id: string
+          position?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          item_id?: string
+          position?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_progress_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_progress_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lessons: {
+        Row: {
+          body_md: string
+          created_at: string
+          item_id: string
+          layout: string
+          reading_minutes: number
+          source: Json | null
+          tags: string[]
+          toc: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body_md?: string
+          created_at?: string
+          item_id: string
+          layout?: string
+          reading_minutes?: number
+          source?: Json | null
+          tags?: string[]
+          toc?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          body_md?: string
+          created_at?: string
+          item_id?: string
+          layout?: string
+          reading_minutes?: number
+          source?: Json | null
+          tags?: string[]
+          toc?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lessons_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      links: {
+        Row: {
+          created_at: string
+          item_id: string
+          note_md: string | null
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          note_md?: string | null
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          note_md?: string | null
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "links_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          disabled: boolean
+          display_name: string
+          email: string | null
+          id: string
+          last_seen_at: string | null
+          role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          disabled?: boolean
+          display_name: string
+          email?: string | null
+          id: string
+          last_seen_at?: string | null
+          role?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          disabled?: boolean
+          display_name?: string
+          email?: string | null
+          id?: string
+          last_seen_at?: string | null
+          role?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      prompt_overrides: {
+        Row: {
+          based_on_version: number
+          body: string
+          template_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          based_on_version: number
+          body: string
+          template_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          based_on_version?: number
+          body?: string
+          template_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_overrides_updated_by_fkey"
+            columns: ["updated_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      question_stats: {
+        Row: {
+          correct: number
+          created_at: string
+          due_at: string | null
+          flagged: boolean
+          last_answered_at: string | null
+          last_ok: boolean | null
+          last_wrong_at: string | null
+          question_id: string
+          quiz_id: string
+          seen: number
+          srs_ease: number
+          srs_interval_days: number
+          srs_reps: number
+          updated_at: string
+          user_id: string
+          wrong: number
+        }
+        ComputedFields: never
+        Insert: {
+          correct?: number
+          created_at?: string
+          due_at?: string | null
+          flagged?: boolean
+          last_answered_at?: string | null
+          last_ok?: boolean | null
+          last_wrong_at?: string | null
+          question_id: string
+          quiz_id: string
+          seen?: number
+          srs_ease?: number
+          srs_interval_days?: number
+          srs_reps?: number
+          updated_at?: string
+          user_id: string
+          wrong?: number
+        }
+        Update: {
+          correct?: number
+          created_at?: string
+          due_at?: string | null
+          flagged?: boolean
+          last_answered_at?: string | null
+          last_ok?: boolean | null
+          last_wrong_at?: string | null
+          question_id?: string
+          quiz_id?: string
+          seen?: number
+          srs_ease?: number
+          srs_interval_days?: number
+          srs_reps?: number
+          updated_at?: string
+          user_id?: string
+          wrong?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_stats_question_id_fkey"
+            columns: ["question_id"]
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_stats_quiz_id_fkey"
+            columns: ["quiz_id"]
+            referencedRelation: "quizzes"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "question_stats_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      questions: {
+        Row: {
+          answer: NonNullable<Json>
+          created_at: string
+          difficulty: number | null
+          explanation_md: string | null
+          flags: string[]
+          id: string
+          lock_options: boolean
+          number: number
+          options: NonNullable<Json>
+          quiz_id: string
+          section_id: string
+          sort_order: number
+          source_ref: string | null
+          stem_md: string
+          tags: string[]
+          type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: NonNullable<Json>
+          created_at?: string
+          difficulty?: number | null
+          explanation_md?: string | null
+          flags?: string[]
+          id?: string
+          lock_options?: boolean
+          number: number
+          options?: NonNullable<Json>
+          quiz_id: string
+          section_id: string
+          sort_order?: number
+          source_ref?: string | null
+          stem_md: string
+          tags?: string[]
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          answer?: NonNullable<Json>
+          created_at?: string
+          difficulty?: number | null
+          explanation_md?: string | null
+          flags?: string[]
+          id?: string
+          lock_options?: boolean
+          number?: number
+          options?: NonNullable<Json>
+          quiz_id?: string
+          section_id?: string
+          sort_order?: number
+          source_ref?: string | null
+          stem_md?: string
+          tags?: string[]
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questions_quiz_id_fkey"
+            columns: ["quiz_id"]
+            referencedRelation: "quizzes"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "questions_section_id_fkey"
+            columns: ["section_id"]
+            referencedRelation: "quiz_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_sections: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          key: string
+          quiz_id: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          key: string
+          quiz_id: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          key?: string
+          quiz_id?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_sections_quiz_id_fkey"
+            columns: ["quiz_id"]
+            referencedRelation: "quizzes"
+            referencedColumns: ["item_id"]
+          },
+        ]
+      }
+      quizzes: {
+        Row: {
+          created_at: string
+          item_id: string
+          language: string
+          question_count: number
+          settings: NonNullable<Json>
+          source: Json | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          language?: string
+          question_count?: number
+          settings?: NonNullable<Json>
+          source?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          language?: string
+          question_count?: number
+          settings?: NonNullable<Json>
+          source?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quizzes_item_id_fkey"
+            columns: ["item_id"]
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_settings: {
+        Row: {
+          created_at: string
+          default_grant_ttl: string
+          id: boolean
+          og_image_path: string | null
+          signup_enabled: boolean
+          site_name: string
+          tagline: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          default_grant_ttl?: string
+          id?: boolean
+          og_image_path?: string | null
+          signup_enabled?: boolean
+          site_name?: string
+          tagline?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          default_grant_ttl?: string
+          id?: boolean
+          og_image_path?: string | null
+          signup_enabled?: boolean
+          site_name?: string
+          tagline?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      space_grants: {
+        Row: {
+          created_at: string
+          expires_at: string
+          granted_at: string
+          password_version: number
+          space_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          granted_at?: string
+          password_version: number
+          space_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          granted_at?: string
+          password_version?: number
+          space_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_grants_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      space_members: {
+        Row: {
+          created_at: string
+          role: string
+          space_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          role?: string
+          space_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          role?: string
+          space_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_members_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "space_members_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      space_secrets: {
+        Row: {
+          created_at: string
+          password_hash: string
+          space_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          password_hash: string
+          space_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          password_hash?: string
+          space_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_secrets_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      spaces: {
+        Row: {
+          accent: string | null
+          cover_path: string | null
+          created_at: string
+          deleted_at: string | null
+          description_md: string | null
+          grant_ttl: string
+          icon: string | null
+          id: string
+          listed: boolean
+          members_skip_password: boolean
+          owner_id: string | null
+          password_version: number
+          published_at: string | null
+          slug: string
+          sort_order: number
+          status: string
+          title: string
+          updated_at: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          accent?: string | null
+          cover_path?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          description_md?: string | null
+          grant_ttl: string
+          icon?: string | null
+          id?: string
+          listed?: boolean
+          members_skip_password?: boolean
+          owner_id?: string | null
+          password_version?: number
+          published_at?: string | null
+          slug: string
+          sort_order?: number
+          status?: string
+          title: string
+          updated_at?: string
+          visibility?: string
+        }
+        Update: {
+          accent?: string | null
+          cover_path?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          description_md?: string | null
+          grant_ttl?: string
+          icon?: string | null
+          id?: string
+          listed?: boolean
+          members_skip_password?: boolean
+          owner_id?: string | null
+          password_version?: number
+          published_at?: string | null
+          slug?: string
+          sort_order?: number
+          status?: string
+          title?: string
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spaces_owner_id_fkey"
+            columns: ["owner_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      unlock_attempts: {
+        Row: {
+          created_at: string
+          id: number
+          space_id: string
+          success: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          space_id: string
+          success: boolean
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          space_id?: string
+          success?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unlock_attempts_space_id_fkey"
+            columns: ["space_id"]
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      add_space_member: {
+        Args: { p_email: string; p_role?: string; p_space_id: string }
+        Returns: Json
+      }
+      annotation_anchor_reason: {
+        Args: { p_anchor: Json; p_type: string }
+        Returns: string
+      }
+      can_create_space: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_delete_content_object: { Args: { p_path: string }; Returns: boolean }
+      can_edit_item: { Args: { p_item_id: string }; Returns: boolean }
+      can_edit_space: { Args: { p_space_id: string }; Returns: boolean }
+      can_manage_space: { Args: { p_space_id: string }; Returns: boolean }
+      can_read_content_object: { Args: { p_path: string }; Returns: boolean }
+      can_view_asset: {
+        Args: { p_item_id: string; p_space_id: string }
+        Returns: boolean
+      }
+      can_view_item: { Args: { p_item_id: string }; Returns: boolean }
+      can_view_space: { Args: { p_space_id: string }; Returns: boolean }
+      can_write_content_object: { Args: { p_path: string }; Returns: boolean }
+      can_write_public_media: { Args: { p_path: string }; Returns: boolean }
+      check_invite: { Args: { p_code: string }; Returns: Json }
+      cleanup_access_data: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_progress_data: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      clear_question_flags: { Args: { p_ids: string[] }; Returns: number }
+      content_path_matches: {
+        Args: { p_item_id: string; p_path: string; p_space_id: string }
+        Returns: boolean
+      }
+      create_invite:
+        | {
+            Args: {
+              p_expires_at?: string
+              p_max_uses?: number
+              p_note?: string
+              p_role?: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_expires_at: string
+              p_max_uses: number
+              p_note: string
+              p_role: string
+              p_space_id: string
+            }
+            Returns: string
+          }
+      current_role_name: { Args: Record<PropertyKey, never>; Returns: string }
+      delete_assets: { Args: { p_ids: string[] }; Returns: string[] }
+      delete_my_annotations: {
+        Args: { p_item_id?: string; p_kinds?: string[] }
+        Returns: number
+      }
+      delete_my_progress: { Args: { p_item_id?: string }; Returns: Json }
+      delete_questions: { Args: { p_ids: string[] }; Returns: number }
+      delete_section: { Args: { p_section_id: string }; Returns: undefined }
+      export_quiz: { Args: { p_item_id: string }; Returns: Json }
+      get_lesson: { Args: { p_item_id: string }; Returns: Json }
+      get_quiz: { Args: { p_item_id: string }; Returns: Json }
+      has_other_active_admin: { Args: { p_user_id: string }; Returns: boolean }
+      import_guest_progress: { Args: { p_payload: Json }; Returns: Json }
+      import_quiz: {
+        Args: { p_item_id: string; p_mode: string; p_payload: Json }
+        Returns: Json
+      }
+      import_quiz_core: {
+        Args: { p_item_id: string; p_mode: string; p_payload: Json }
+        Returns: Json
+      }
+      import_run_stale: {
+        Args: {
+          p_run: Omit<
+            Database["public"]["Tables"]["import_runs"]["Row"],
+            Database["public"]["Tables"]["import_runs"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      import_snapshot_max_bytes: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      import_source_clean: {
+        Args: { p_src: Json; p_vias: string[] }
+        Returns: Json
+      }
+      is_account: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_api_caller: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_editor: { Args: Record<PropertyKey, never>; Returns: boolean }
+      jwt_is_anonymous: { Args: Record<PropertyKey, never>; Returns: boolean }
+      lesson_guard: {
+        Args: { p_edit: boolean; p_item_id: string }
+        Returns: undefined
+      }
+      list_editable_spaces: {
+        Args: { p_include_trashed?: boolean }
+        Returns: {
+          accent: string | null
+          cover_path: string | null
+          created_at: string
+          deleted_at: string | null
+          description_md: string | null
+          grant_ttl: string
+          icon: string | null
+          id: string
+          listed: boolean
+          members_skip_password: boolean
+          owner_id: string | null
+          password_version: number
+          published_at: string | null
+          slug: string
+          sort_order: number
+          status: string
+          title: string
+          updated_at: string
+          visibility: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "spaces"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      list_import_runs: { Args: { p_item_id: string }; Returns: Json }
+      list_space_members: { Args: { p_space_id: string }; Returns: Json }
+      markdown_asset_refs: { Args: { p_md: string }; Returns: string[] }
+      move_questions: {
+        Args: { p_ids: string[]; p_section_id: string }
+        Returns: number
+      }
+      my_annotations: {
+        Args: { p_item_id?: string; p_kinds?: string[] }
+        Returns: Json
+      }
+      my_bookmarks: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_due_questions: {
+        Args: { p_limit?: number; p_quiz_id: string }
+        Returns: string[]
+      }
+      my_due_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_lesson_progress: { Args: { p_item_id: string }; Returns: Json }
+      my_progress: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_quiz_summary: { Args: { p_quiz_id: string }; Returns: Json }
+      my_review_status: { Args: { p_quiz_id: string }; Returns: Json }
+      my_space_progress: { Args: { p_space_id: string }; Returns: Json }
+      my_wrong_questions: { Args: { p_quiz_id: string }; Returns: Json }
+      path_uuid: { Args: { p_segment: string }; Returns: string }
+      progress_grade: {
+        Args: { p_answer: Json; p_choice: Json; p_type: string }
+        Returns: boolean
+      }
+      progress_normalize_text: { Args: { p: string }; Returns: string }
+      progress_overview: { Args: { p_user_id: string }; Returns: Json }
+      progress_require_account: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      progress_score_pct: {
+        Args: { p_correct: number; p_total: number }
+        Returns: number
+      }
+      progress_wrong_ids: {
+        Args: { p_quiz_id: string; p_user_id: string }
+        Returns: Json
+      }
+      prune_import_runs: { Args: Record<PropertyKey, never>; Returns: Json }
+      publish_space: {
+        Args: { p_publish: boolean; p_space_id: string }
+        Returns: string
+      }
+      quiz_guard: {
+        Args: { p_edit: boolean; p_item_id: string }
+        Returns: undefined
+      }
+      quiz_of_questions: {
+        Args: { p_ids: string[]; p_strict: boolean }
+        Returns: string
+      }
+      quiz_section_key: {
+        Args: { p_quiz_id: string; p_title: string }
+        Returns: string
+      }
+      quiz_settings_clean: { Args: { p_settings: Json }; Returns: Json }
+      quiz_stats: { Args: { p_quiz_id: string }; Returns: Json }
+      quiz_text_array: { Args: { p_value: Json }; Returns: string[] }
+      readable_content_objects: {
+        Args: { p_paths: string[] }
+        Returns: string[]
+      }
+      register_asset: {
+        Args: { p_asset: Json; p_space_id: string }
+        Returns: Json
+      }
+      remove_space_member: {
+        Args: { p_space_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      rename_asset: {
+        Args: { p_asset_id: string; p_name: string }
+        Returns: Json
+      }
+      reorder_items: {
+        Args: { p_ids: string[]; p_space_id: string }
+        Returns: undefined
+      }
+      reorder_questions: {
+        Args: { p_ids: string[]; p_section_id: string }
+        Returns: undefined
+      }
+      reorder_sections: {
+        Args: { p_ids: string[]; p_item_id: string }
+        Returns: undefined
+      }
+      reorder_spaces: { Args: { p_ids: string[] }; Returns: undefined }
+      reset_my_wrong: { Args: { p_quiz_id?: string }; Returns: number }
+      revoke_invite: { Args: { p_code: string }; Returns: undefined }
+      save_lesson: {
+        Args: { p_item_id: string; p_lesson: Json }
+        Returns: Json
+      }
+      save_lesson_core: {
+        Args: { p_item_id: string; p_lesson: Json }
+        Returns: Json
+      }
+      save_lesson_progress: {
+        Args: { p_completed?: boolean; p_item_id: string; p_position: Json }
+        Returns: Json
+      }
+      save_link_item: {
+        Args: { p_data: Json; p_item_id: string; p_space_id: string }
+        Returns: string
+      }
+      save_question: { Args: { p_question: Json }; Returns: string }
+      save_quiz_settings: {
+        Args: { p_item_id: string; p_settings: Json }
+        Returns: Json
+      }
+      save_section: {
+        Args: { p_item_id: string; p_section: Json }
+        Returns: string
+      }
+      set_item_file: {
+        Args: { p_file: Json; p_item_id: string }
+        Returns: Json
+      }
+      set_question_tags: {
+        Args: { p_add: string[]; p_ids: string[]; p_remove: string[] }
+        Returns: number
+      }
+      set_space_member_role: {
+        Args: { p_role: string; p_space_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      set_space_password: {
+        Args: { p_password: string; p_space_id: string }
+        Returns: number
+      }
+      space_access: { Args: { p_slug: string }; Returns: Json }
+      space_has_password: { Args: { p_space_id: string }; Returns: boolean }
+      srs_quiz_visible: { Args: { p_quiz_id: string }; Returns: boolean }
+      submit_attempt: { Args: { p_payload: Json }; Returns: Json }
+      toggle_flag: {
+        Args: { p_flagged?: boolean; p_question_id: string }
+        Returns: boolean
+      }
+      touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
+      undo_import_run: {
+        Args: { p_force?: boolean; p_run_id: string }
+        Returns: Json
+      }
+      unlock_space: {
+        Args: { p_password: string; p_space_id: string }
+        Returns: Json
+      }
+      user_progress: { Args: { p_user_id: string }; Returns: Json }
+      valid_file_path: { Args: { p_path: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

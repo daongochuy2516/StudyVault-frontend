@@ -1,0 +1,409 @@
+import { ImageOff, Link as LinkIcon } from 'lucide-react';
+import { createContext, use, useContext, useMemo, type ReactNode } from 'react';
+import ReactMarkdown, {
+  type Components,
+  type ExtraProps,
+  type Options as MarkdownOptions,
+  type UrlTransform,
+} from 'react-markdown';
+import rehypeSanitize, { defaultSchema, type Options as SanitizeSchema } from 'rehype-sanitize';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import { t } from '../i18n/t';
+import {
+  assetName,
+  isAssetUrl,
+  safeResolvedUrl,
+  useMarkdownAssets,
+  type AssetResolver,
+} from './markdown/assets';
+import { Callout, isCalloutType } from './markdown/Callout';
+import { CodeBlock } from './markdown/CodeBlock';
+import { CopyButton } from './markdown/CopyButton';
+import { mayContainMath } from './markdown/detectMath';
+import { remarkDisplayMath } from './markdown/displayMath';
+import { MermaidBlock } from './markdown/MermaidBlock';
+import { HEADING_ID_PREFIX } from '../lib/slug';
+import { lazyChunk } from './markdown/lazyChunk';
+import { rehypeClobberedLinks, rehypeEnhance, textOf } from './markdown/rehype';
+
+/*
+  Nơi DUY NHẤT render Markdown của người dùng (P1-32, P4-03, 09-ui-ux §4). Nội dung đến từ admin
+  hoặc từ Claude qua prompt mẫu nên coi là không tin cậy.
+
+  Hai chế độ:
+  - compact (quiz, mô tả thẻ): như Phase 2, HTML thô bị bỏ hẳn, không thêm gì.
+  - đầy đủ (bài học, mô tả không gian): thêm HTML thô trong danh sách cho phép (details, summary,
+    kbd, sub, sup, mark, br), callout GFM, nút copy code, Mermaid (lười), khung giữ chỗ cho asset
+    chưa có URL, ngắt trang in `<!-- pagebreak -->`. Id + neo heading chỉ khi `headingIds`
+    (trình đọc bài học); id có tiền tố `h-` (lib/slug.ts).
+
+  Pipeline: remark-gfm, remark-math → remark-rehype (clobberPrefix '') → [đầy đủ, nguồn có thẻ
+  HTML: rehypeAllowlistRaw → rehype-raw, chunk riêng] → rehype-sanitize (tiền tố `user-content-`
+  cho id) → [đầy đủ: rehypeEnhance] → rehypeClobberedLinks (neo `#x` → `#user-content-x`)
+  → rehype-katex (chunk riêng, chỉ khi có công thức).
+  Shiki và Mermaid chạy ở tầng component, mỗi thứ một chunk riêng. URL lọc hai lớp (schema
+  sanitize + urlTransform). Không bao giờ dangerouslySetInnerHTML với dữ liệu chưa lọc (SVG
+  Mermaid đi qua DOMPurify trước).
+*/
+
+// Schema gốc của GitHub, nới:
+// - giao thức `asset:` sống sót qua sanitize (sanitize chạy TRƯỚC urlTransform);
+// - class math-inline / math-display mà remark-math gắn lên <code>, để rehype-katex chạy sau
+//   sanitize còn nhận ra công thức;
+// - <mark>, <details open> (07 §2.3) và data-pagebreak trên <hr> (chỉ rehypeAllowlistRaw tạo ra
+//   được: HTML thô <hr> không nằm trong danh sách cho phép).
+const sanitizeSchema: SanitizeSchema = {
+  ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), 'mark'],
+  attributes: {
+    ...defaultSchema.attributes,
+    code: [['className', /^language-./, 'math-inline', 'math-display']],
+    details: ['open'],
+    hr: ['dataPagebreak'],
+  },
+  protocols: {
+    ...defaultSchema.protocols,
+    href: ['http', 'https', 'mailto', 'asset'],
+    src: ['http', 'https', 'asset'],
+  },
+};
+
+const ABSOLUTE_OK = /^(?:https?:\/\/|mailto:|asset:)/i;
+
+// Lớp lọc thứ hai, chặt hơn sanitize: chỉ cho http(s), mailto, asset: và đường dẫn tương đối
+// bắt đầu bằng '#' hoặc một '/'. '//host' và '/\host' bị trình duyệt hiểu là host khác nên chặn.
+const urlTransform: UrlTransform = (url) => {
+  const value = url.trim();
+  if (hasControlChar(value)) return null;
+  if (value.startsWith('#')) return value;
+  if (value.startsWith('/')) {
+    return value.startsWith('//') || value.includes('\\') ? null : value;
+  }
+  return ABSOLUTE_OK.test(value) ? value : null;
+};
+
+// Tab/xuống dòng giữa URL bị trình duyệt bỏ đi lặng lẽ ("java\tscript:" thành "javascript:").
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+// Kiểu chữ dùng chung, viết bằng selector con trên wrapper vì không được sửa index.css.
+// Selector [&_x] có độ ưu tiên (0,1,1) nên thắng khoảng cách chung [&>*+*] (0,1,0).
+const BASE =
+  'min-w-0 break-words text-text leading-relaxed [&_strong]:font-semibold [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-accent-hover [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li+li]:mt-1 [&_li>ul]:mt-1 [&_li>ol]:mt-1 [&_li>p+p]:mt-2 [&_.contains-task-list]:list-none [&_.contains-task-list]:pl-1 [&_input]:mr-2 [&_input]:align-middle [&_input]:accent-accent [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted [&_hr]:border-border [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-border [&_pre]:bg-surface-2 [&_pre]:p-3 [&_pre]:text-sm [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[1em] [&_table]:min-w-full [&_table]:border-collapse [&_table]:text-sm [&_th]:border [&_th]:border-border [&_th]:bg-surface-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_.footnotes]:mt-8 [&_.footnotes]:border-t [&_.footnotes]:border-border [&_.footnotes]:pt-4 [&_.footnotes]:text-sm [&_.footnotes]:text-muted';
+
+const FULL =
+  '[&>*+*]:mt-4 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-8 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-6 [&_h4]:font-semibold [&_h4]:mt-6 [&>:first-child]:mt-0 [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-border [&_kbd]:bg-surface [&_kbd]:px-1.5 [&_kbd]:font-mono [&_kbd]:text-[0.85em] [&_mark]:rounded-sm [&_mark]:bg-warning/25 [&_mark]:text-text [&_details]:rounded-lg [&_details]:border [&_details]:border-border [&_details]:bg-surface [&_details]:px-4 [&_details]:py-2 [&_details>*+*]:mt-3 [&_summary]:-mx-4 [&_summary]:-my-2 [&_summary]:flex [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:items-center [&_summary]:px-4 [&_summary]:font-medium sm:[&_summary]:min-h-10 [&_details[open]>summary]:mb-2 [&_details[open]>summary]:border-b [&_details[open]>summary]:border-border';
+
+// Dùng cho chỗ hẹp (phương án quiz, mô tả thẻ): khoảng cách và tiêu đề nhỏ lại.
+const COMPACT =
+  '[&>*+*]:mt-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_h4]:font-semibold';
+
+interface RenderOptions {
+  full: boolean;
+  /** Prop resolveAsset (cũ) thắng MarkdownAssetsProvider nếu cả hai cùng có. */
+  resolveAsset?: AssetResolver;
+}
+
+// Truyền tuỳ chọn qua context để bộ components là hằng ở cấp module: nếu tạo components trong
+// lúc render, React coi mỗi lần là kiểu component mới và gắn lại mọi ảnh (nháy, tải lại).
+const RenderContext = createContext<RenderOptions>({ full: false });
+
+type ResolvedUrl =
+  | { kind: 'url'; url: string }
+  | { kind: 'asset-missing'; name: string; pending: boolean }
+  | { kind: 'none' };
+
+function useResolveUrl(): (url: string | undefined) => ResolvedUrl {
+  const { resolveAsset } = useContext(RenderContext);
+  const assets = useMarkdownAssets();
+  const resolve = resolveAsset ?? assets.resolve;
+  return (url) => {
+    if (!url) return { kind: 'none' };
+    if (isAssetUrl(url)) {
+      const name = assetName(url);
+      const resolved = safeResolvedUrl(resolve?.(name));
+      if (resolved) return { kind: 'url', url: resolved };
+      return { kind: 'asset-missing', name, pending: assets.pending === true };
+    }
+    return { kind: 'url', url };
+  };
+}
+
+const MarkdownLink: NonNullable<Components['a']> = ({ node, href, title, children, ...rest }) => {
+  void node;
+  const resolved = useResolveUrl()(href);
+  // Link bị lọc (javascript:, data:…) hoặc asset chưa có: giữ chữ, bỏ khả năng bấm.
+  if (resolved.kind !== 'url') return <span>{children}</span>;
+  const url = resolved.url;
+  const external = /^https?:\/\//i.test(url);
+  return (
+    <a
+      {...rest}
+      href={url}
+      data-tooltip={title || undefined}
+      {...(external ? { target: '_blank', rel: 'noopener noreferrer nofollow' } : {})}
+    >
+      {children}
+      {external && <span className="sr-only"> {t('content.opensInNewTab')}</span>}
+    </a>
+  );
+};
+
+const MarkdownImage: NonNullable<Components['img']> = ({ node, src, alt, title }) => {
+  void node;
+  const { full } = useContext(RenderContext);
+  const resolved = useResolveUrl()(typeof src === 'string' ? src : undefined);
+  if (resolved.kind === 'asset-missing' && full) {
+    const label = resolved.pending
+      ? t('reader.asset.loading', { name: resolved.name })
+      : t('reader.asset.missing', { name: resolved.name });
+    return (
+      <span
+        role="img"
+        aria-label={label}
+        data-asset-missing=""
+        className="inline-flex min-h-24 max-w-full items-center gap-2 rounded-lg border border-dashed border-border bg-surface-2 px-4 py-3 align-middle text-sm text-muted"
+      >
+        <ImageOff className="size-5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-all" aria-hidden="true">
+          {alt || resolved.name}
+        </span>
+      </span>
+    );
+  }
+  if (resolved.kind !== 'url') return null;
+  return (
+    <img
+      src={resolved.url}
+      alt={alt ?? ''}
+      data-tooltip={title || undefined}
+      loading="lazy"
+      decoding="async"
+      // Ảnh ngoài: không lộ địa chỉ trang đang học cho máy chủ ảnh.
+      referrerPolicy="no-referrer"
+      className="inline-block h-auto max-w-full rounded-lg"
+    />
+  );
+};
+
+// Bảng rộng cuộn ngang trong khung riêng thay vì đẩy cả trang tràn ra trên điện thoại.
+const MarkdownTable: NonNullable<Components['table']> = ({ node, ...rest }) => {
+  void node;
+  return (
+    <div className="max-w-full overflow-x-auto">
+      <table {...rest} />
+    </div>
+  );
+};
+
+type HastElement = NonNullable<ExtraProps['node']>;
+
+function fenceLanguage(code: HastElement): string | undefined {
+  const classes = code.properties.className;
+  if (!Array.isArray(classes)) return undefined;
+  for (const value of classes) {
+    if (typeof value === 'string' && value.startsWith('language-')) {
+      const lang = value.slice('language-'.length);
+      // language-math còn sót lại khi KaTeX không tải được: để nguyên chữ, không tô.
+      return lang === 'math' ? undefined : lang;
+    }
+  }
+  return undefined;
+}
+
+function withCopy(block: ReactNode, text: string): ReactNode {
+  return (
+    <div className="group/code relative" data-code-block="">
+      {block}
+      <CopyButton
+        text={text}
+        className="absolute top-1.5 right-1.5 bg-surface/90 sm:opacity-0 sm:group-hover/code:opacity-100 sm:focus-visible:opacity-100"
+      />
+    </div>
+  );
+}
+
+// Khối code có ngôn ngữ thì giao cho CodeBlock (Shiki lười); ```mermaid thì vẽ sơ đồ (chế độ đầy
+// đủ). Inline code không đi qua đây (chỉ <pre> mới bị thay).
+const MarkdownPre: NonNullable<Components['pre']> = ({ node, ...rest }) => {
+  const { full } = useContext(RenderContext);
+  const plain = <pre {...rest} />;
+  const code = node?.children.find(
+    (child): child is HastElement => child.type === 'element' && child.tagName === 'code',
+  );
+  const language = code ? fenceLanguage(code) : undefined;
+  const source = code ? textOf(code) : '';
+  const trimmed = source.endsWith('\n') ? source.slice(0, -1) : source;
+
+  if (full && language?.toLowerCase() === 'mermaid') {
+    return <MermaidBlock code={trimmed} fallback={plain} />;
+  }
+  const block =
+    code && language ? (
+      <CodeBlock
+        language={language}
+        code={source}
+        codeClassName={
+          Array.isArray(code.properties.className) ? code.properties.className.join(' ') : undefined
+        }
+        fallback={plain}
+      />
+    ) : (
+      plain
+    );
+  return full && code ? withCopy(block, trimmed) : block;
+};
+
+const MarkdownBlockquote: NonNullable<Components['blockquote']> = ({ node, children, ...rest }) => {
+  const type = node?.properties.dataCallout;
+  if (isCalloutType(type)) return <Callout type={type}>{children}</Callout>;
+  return <blockquote {...rest}>{children}</blockquote>;
+};
+
+const MarkdownHr: NonNullable<Components['hr']> = ({ node, ...rest }) => {
+  if (node?.properties.dataPagebreak !== undefined) {
+    // Ngắt trang khi in (P4-09); trên màn hình chỉ là khoảng trống.
+    return <div data-pagebreak="" aria-hidden="true" className="h-0 break-after-page" />;
+  }
+  return <hr {...rest} />;
+};
+
+function makeHeading(Tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6') {
+  const Heading: NonNullable<Components[typeof Tag]> = ({ node, id, children, ...rest }) => {
+    // Chỉ id do rehypeEnhance gắn mới có neo (id "user-content-…" của nhãn chú thích thì không).
+    if (!id || !node || !id.startsWith(HEADING_ID_PREFIX)) {
+      return (
+        <Tag id={id} {...rest}>
+          {children}
+        </Tag>
+      );
+    }
+    const title = textOf(node);
+    return (
+      <Tag id={id} {...rest} className="group/heading scroll-mt-20">
+        {children}
+        {/* Neo chỉ hiện khi rê chuột / focus; dưới 640px ẩn (không có hover, vùng chạm nhỏ). */}
+        <a
+          href={`#${id}`}
+          aria-label={t('reader.heading.anchor', { title })}
+          data-heading-anchor=""
+          className="ml-2 hidden size-7 items-center justify-center rounded align-middle text-muted no-underline opacity-0 group-hover/heading:opacity-100 hover:text-accent focus-visible:opacity-100 sm:inline-flex"
+        >
+          <LinkIcon className="size-4" aria-hidden="true" />
+        </a>
+      </Tag>
+    );
+  };
+  return Heading;
+}
+
+const components: Components = {
+  a: MarkdownLink,
+  img: MarkdownImage,
+  table: MarkdownTable,
+  pre: MarkdownPre,
+  blockquote: MarkdownBlockquote,
+  hr: MarkdownHr,
+  h1: makeHeading('h1'),
+  h2: makeHeading('h2'),
+  h3: makeHeading('h3'),
+  h4: makeHeading('h4'),
+  h5: makeHeading('h5'),
+  h6: makeHeading('h6'),
+};
+
+// KaTeX, rehype-raw, svlf: mỗi thứ một chunk, chỉ tải khi nguồn cần (xem ./markdown/lazyChunk).
+// Tải hỏng: công thức hiện dạng chữ code / HTML thô bị bỏ như bản gọn / không gắn id heading.
+const loadMath = lazyChunk(() => import('./markdown/math'));
+const loadRaw = lazyChunk(() => import('./markdown/raw'));
+// Slug heading lấy từ svlf (cùng nguồn với mục lục `toc`); chỉ trình đọc bài học cần.
+const loadSvlf = lazyChunk(() => import('../formats/svlf'));
+
+// Có thể có HTML thô / chú thích HTML (`<details>`, `<!-- pagebreak -->`…). Autolink `<https://…>`
+// cũng khớp: tải thừa, vô hại.
+const MAY_HAVE_HTML = /<[A-Za-z!/]/;
+
+/** Tải trước các chunk phụ (test, hoặc trang biết chắc sẽ cần) để lần render đầu không suspend. */
+export async function preloadMarkdownChunks(): Promise<void> {
+  await Promise.all([loadRaw(), loadMath(), loadSvlf()]);
+}
+
+type Plugins = NonNullable<MarkdownOptions['rehypePlugins']>;
+
+const SANITIZE: Plugins = [[rehypeSanitize, sanitizeSchema]];
+const ENHANCE: Plugins = [[rehypeEnhance, {}]];
+// Sau sanitize + enhance: neo `#fn-1` → `#user-content-fn-1` khớp id sanitize đã đổi.
+const LINKS: Plugins = [
+  [rehypeClobberedLinks, { prefix: sanitizeSchema.clobberPrefix ?? 'user-content-' }],
+];
+
+export interface MarkdownProps {
+  children: string;
+  className?: string;
+  /**
+   * Đổi `asset:<tên>` sang URL thật (signed URL). Trả undefined khi chưa có. Cách mới: bọc
+   * <MarkdownAssetsProvider> (lấy URL theo lô); prop này vẫn dùng được và thắng provider.
+   */
+  resolveAsset?: AssetResolver;
+  /** Bản gọn cho quiz / mô tả thẻ: không HTML thô, callout, neo, copy, Mermaid. */
+  compact?: boolean;
+  /**
+   * Gắn id `h-<slug>` + neo cho heading (chỉ trình đọc bài học, cần cho mục lục `toc`). Mô tả
+   * không gian, ghi chú link không bật. Bỏ qua khi compact.
+   */
+  headingIds?: boolean;
+}
+
+export function Markdown({
+  children,
+  className,
+  resolveAsset,
+  compact = false,
+  headingIds = false,
+}: MarkdownProps) {
+  const classes = [BASE, compact ? COMPACT : FULL, className].filter(Boolean).join(' ');
+  // Có công thức / HTML thô mà chunk chưa tải: suspend (MarkdownView hiện chữ thô trong lúc chờ).
+  const math = mayContainMath(children) ? use(loadMath()) : null;
+  const mathPlugins = math?.mathRehypePlugins ?? [];
+  const raw = !compact && MAY_HAVE_HTML.test(children) ? use(loadRaw()) : null;
+  const svlf = headingIds && !compact ? use(loadSvlf()) : null;
+  const headings = useMemo(() => svlf?.listHeadings(children), [svlf, children]);
+  const rehypePlugins: Plugins = compact
+    ? [...SANITIZE, ...LINKS, ...mathPlugins]
+    : [
+        ...(raw?.rawRehypePlugins ?? []),
+        ...SANITIZE,
+        ...(headings ? ([[rehypeEnhance, { headings }]] satisfies Plugins) : ENHANCE),
+        ...LINKS,
+        ...mathPlugins,
+      ];
+
+  return (
+    <div className={classes}>
+      <RenderContext value={{ full: !compact, resolveAsset }}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkMath, remarkDisplayMath]}
+          remarkRehypeOptions={{
+            allowDangerousHtml: raw !== null,
+            // Tiền tố chống clobbering do sanitize thêm (một lần); remark-rehype mà cũng thêm thì
+            // id thành `user-content-user-content-fn-1` còn neo vẫn `#user-content-fn-1`.
+            clobberPrefix: '',
+            footnoteLabel: t('content.footnotes'),
+            footnoteBackLabel: t('content.footnoteBack'),
+          }}
+          rehypePlugins={rehypePlugins}
+          urlTransform={urlTransform}
+          components={components}
+        >
+          {children}
+        </ReactMarkdown>
+      </RenderContext>
+    </div>
+  );
+}

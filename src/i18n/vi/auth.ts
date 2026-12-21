@@ -1,0 +1,73 @@
+// Chuỗi của đăng nhập / đăng ký / tài khoản / khung app (header, menu tài khoản, BottomNav).
+export const auth = {
+  // Đăng nhập
+  'auth.login.title': 'Đăng nhập',
+  'auth.login.subtitle': 'Chào bạn quay lại StudyVault.',
+  'auth.login.submit': 'Đăng nhập',
+  'auth.login.success': 'Đăng nhập thành công',
+  'auth.login.disabled': 'Tài khoản đã bị khoá',
+  'auth.login.noAccount': 'Có mã mời?',
+  'auth.login.toSignup': 'Đăng ký',
+  'auth.login.forgot': 'Quên mật khẩu?',
+  'auth.login.forgotHelp': 'Liên hệ admin để đặt lại mật khẩu.',
+
+  // Trường chung
+  'auth.field.email': 'Email',
+  'auth.field.password': 'Mật khẩu',
+  'auth.field.displayName': 'Tên hiển thị',
+  'auth.field.inviteCode': 'Mã mời',
+  'auth.field.required': 'Bạn chưa điền ô này.',
+  'auth.field.emailInvalid': 'Email chưa đúng định dạng.',
+  'auth.field.passwordMin': 'Mật khẩu cần ít nhất 8 ký tự.',
+  'auth.field.displayNameMax': 'Tên tối đa 80 ký tự.',
+  'auth.captcha.required': 'Đợi xác minh chống spam xong rồi thử lại.',
+
+  // Đăng ký
+  'auth.signup.title': 'Đăng ký',
+  'auth.signup.subtitle': 'Bạn cần mã mời từ admin để tạo tài khoản.',
+  'auth.signup.submit': 'Tạo tài khoản',
+  'auth.signup.success': 'Tạo tài khoản xong. Chào mừng bạn!',
+  'auth.signup.passwordHint': 'Ít nhất 8 ký tự.',
+  'auth.signup.inviteHint': '12 ký tự, có trong link mời.',
+  'auth.signup.privacy': 'Admin xem được lịch sử làm bài của bạn.',
+  'auth.signup.haveAccount': 'Đã có tài khoản?',
+  'auth.signup.toLogin': 'Đăng nhập',
+  'auth.invite.checking': 'Đang kiểm tra mã…',
+  'auth.invite.ok': 'Mã mời dùng được.',
+  'auth.invite.not_found': 'Không có mã mời này.',
+  'auth.invite.expired': 'Mã mời đã hết hạn.',
+  'auth.invite.used_up': 'Mã mời đã hết lượt dùng.',
+  'auth.invite.revoked': 'Mã mời đã bị thu hồi.',
+  'auth.invite.signup_disabled': 'Đăng ký đang tạm đóng.',
+  'auth.invite.length': 'Mã mời có 12 ký tự.',
+
+  // Tài khoản
+  'account.title': 'Tài khoản',
+  'account.profile.title': 'Thông tin',
+  'account.profile.emailHint': 'Email không đổi được. Cần đổi thì liên hệ admin.',
+  'account.profile.save': 'Lưu tên',
+  'account.profile.saved': 'Đã lưu tên hiển thị',
+  'account.password.title': 'Đổi mật khẩu',
+  'account.password.new': 'Mật khẩu mới',
+  'account.password.confirm': 'Nhập lại mật khẩu mới',
+  'account.password.mismatch': 'Hai mật khẩu chưa khớp.',
+  'account.password.submit': 'Đổi mật khẩu',
+  'account.password.saved': 'Đã đổi mật khẩu',
+  'account.theme.title': 'Giao diện',
+  'account.theme.label': 'Chế độ màu',
+  'account.privacy.title': 'Quyền riêng tư',
+  'account.privacy.body':
+    'Admin xem được lịch sử làm bài của bạn (điểm, thời gian, câu trả lời) để theo dõi tiến độ học.',
+  'account.signOut': 'Đăng xuất',
+  'account.signedOut': 'Đã đăng xuất',
+
+  // Khung app
+  'nav.main': 'Điều hướng chính',
+  'nav.admin': 'Quản trị',
+  'nav.account': 'Tài khoản',
+  'menu.open': 'Mở menu tài khoản',
+  'menu.label': 'Menu tài khoản',
+  'menu.account': 'Tài khoản',
+  'menu.admin': 'Quản trị',
+  'menu.signOut': 'Đăng xuất',
+} as const;

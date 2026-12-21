@@ -1,5 +1,108 @@
 // Query key của TanStack Query chỉ được tạo ở đây, để invalidate không bị sót.
-// Phase 1 thêm: space, items, access…
 export const queryKeys = {
   all: ['sv'] as const,
+  auth: {
+    profile: (userId: string | null) => ['sv', 'auth', 'profile', userId] as const,
+  },
+  settings: ['sv', 'settings'] as const,
+  spaces: {
+    all: ['sv', 'spaces'] as const,
+    home: ['sv', 'spaces', 'home'] as const,
+    // space_access() so khớp lower(btrim(slug)): chuẩn hoá ở key để /s/Triet-Hoc và /s/triet-hoc
+    // dùng chung một mục cache, unlock invalidate theo slug chuẩn cũng trúng.
+    access: (slug: string) => ['sv', 'spaces', 'access', slug.trim().toLowerCase()] as const,
+    admin: ['sv', 'spaces', 'admin'] as const,
+    detail: (id: string) => ['sv', 'spaces', 'detail', id] as const,
+    hasPassword: (id: string) => ['sv', 'spaces', 'has-password', id] as const,
+    /** can_edit_space + can_manage_space của người đang xem (011). */
+    rights: (id: string) => ['sv', 'spaces', 'rights', id] as const,
+    /** list_space_members (011). */
+    members: (id: string) => ['sv', 'spaces', 'members', id] as const,
+  },
+  items: {
+    all: ['sv', 'items'] as const,
+    bySpace: (spaceId: string) => ['sv', 'items', 'space', spaceId] as const,
+    detail: (id: string) => ['sv', 'items', 'detail', id] as const,
+  },
+  quizzes: {
+    all: ['sv', 'quizzes'] as const,
+    detail: (itemId: string) => ['sv', 'quizzes', 'detail', itemId] as const,
+  },
+  // Bài học, file của mục pdf / html, ảnh của không gian (009_lessons_files).
+  lessons: {
+    all: ['sv', 'lessons'] as const,
+    /** get_lesson */
+    detail: (itemId: string) => ['sv', 'lessons', 'detail', itemId] as const,
+    /** Thân bài các bài học của một không gian (cảnh báo nơi đang dùng asset khi đổi tên / xoá). */
+    bySpace: (spaceId: string) => ['sv', 'lessons', 'space', spaceId] as const,
+  },
+  itemFiles: {
+    all: ['sv', 'item-files'] as const,
+    detail: (itemId: string) => ['sv', 'item-files', 'detail', itemId] as const,
+    /** File trùng nội dung (cùng sha256) mà người gọi xem được. */
+    bySha256: (sha256: string) => ['sv', 'item-files', 'sha256', sha256] as const,
+  },
+  assets: {
+    all: ['sv', 'assets'] as const,
+    bySpace: (spaceId: string) => ['sv', 'assets', 'space', spaceId] as const,
+  },
+  // Tiến độ học (010_progress). Key không chứa danh tính: AuthProvider reset `all` khi đổi người.
+  progress: {
+    all: ['sv', 'progress'] as const,
+    /** my_quiz_summary */
+    quiz: (itemId: string) => ['sv', 'progress', 'quiz', itemId] as const,
+    /** my_progress */
+    mine: ['sv', 'progress', 'mine'] as const,
+    /** Tiền tố mọi my_space_progress (invalidate khi trạng thái bài học đổi). */
+    spaceAll: ['sv', 'progress', 'space'] as const,
+    /** my_space_progress */
+    space: (spaceId: string) => ['sv', 'progress', 'space', spaceId] as const,
+    /** my_lesson_progress */
+    lesson: (itemId: string) => ['sv', 'progress', 'lesson', itemId] as const,
+    quizStats: (itemId: string) => ['sv', 'progress', 'quiz-stats', itemId] as const,
+    /** user_progress */
+    user: (userId: string) => ['sv', 'progress', 'user', userId] as const,
+    /** Ôn tập ngắt quãng (013_srs): tiền tố, my_due_summary, my_due_questions, my_review_status. */
+    srsAll: ['sv', 'progress', 'srs'] as const,
+    dueSummary: ['sv', 'progress', 'srs', 'summary'] as const,
+    due: (itemId: string) => ['sv', 'progress', 'srs', 'due', itemId] as const,
+    review: (itemId: string) => ['sv', 'progress', 'srs', 'review', itemId] as const,
+  },
+  invites: ['sv', 'invites'] as const,
+  inviteCheckAll: ['sv', 'invite-check'] as const,
+  inviteCheck: (code: string) => ['sv', 'invite-check', code] as const,
+  adminUsers: ['sv', 'admin-users'] as const,
+  /** admin-users 'capabilities' (SMTP có chưa, D-48). Nằm dưới tiền tố adminUsers: reset cùng. */
+  adminCapabilities: ['sv', 'admin-users', 'capabilities'] as const,
+  // Lịch sử nhập (012_import_history): list_import_runs theo mục.
+  imports: {
+    all: ['sv', 'imports'] as const,
+    byItem: (itemId: string) => ['sv', 'imports', 'item', itemId] as const,
+  },
+  // Mẫu prompt admin sửa trong web (prompt_overrides, 012).
+  prompts: {
+    all: ['sv', 'prompts'] as const,
+    overrides: ['sv', 'prompts', 'overrides'] as const,
+  },
+  // Dấu trang / ghi chú (014_annotations). Key không chứa danh tính: AuthProvider reset `all`.
+  annotations: {
+    all: ['sv', 'annotations'] as const,
+    /** Dấu trang của một mục; mode = 'account' (server) | 'guest' (localStorage) | 'off'. */
+    bookmarks: (itemId: string, mode: string) =>
+      ['sv', 'annotations', 'bookmarks', itemId, mode] as const,
+    /** my_bookmarks */
+    mine: ['sv', 'annotations', 'mine'] as const,
+    /** Tô sáng / ghi chú / nét vẽ của một mục (W9); mode như bookmarks. */
+    item: (itemId: string, mode: string) => ['sv', 'annotations', 'item', itemId, mode] as const,
+    /** Ghi chú của tôi ở mọi mục (trang /me, W9). */
+    notes: ['sv', 'annotations', 'notes'] as const,
+  },
+  files: {
+    all: ['sv', 'files'] as const,
+    signed: (paths: readonly string[]) => ['sv', 'files', 'signed', [...paths].sort()] as const,
+    signedFile: (path: string, download: string | null) =>
+      ['sv', 'files', 'signed-file', path, download] as const,
+    /** Nội dung chữ của file (trang HTML) theo đường dẫn: đường dẫn có uuid nên không đổi nội dung. */
+    text: (path: string) => ['sv', 'files', 'text', path] as const,
+  },
 } as const;

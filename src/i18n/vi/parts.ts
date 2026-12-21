@@ -1,0 +1,22 @@
+// Danh sách file từ điển. Thêm tính năng mới = thêm đúng một dòng export ở đây.
+export { common } from './common';
+export { api } from './api';
+export { ui } from './ui';
+export { content } from './content';
+export { auth } from './auth';
+export { space } from './space';
+export { admin } from './admin';
+export { people } from './people';
+export { quiz } from './quiz';
+export { quizAdmin } from './quizAdmin';
+export { importWizard } from './importWizard';
+export { lessonAdmin } from './lessonAdmin';
+export { help } from './help';
+export { reader } from './reader';
+export { progress } from './progress';
+export { lessonReader } from './lessonReader';
+export { fileItem } from './fileItem';
+export { members } from './members';
+export { review } from './review';
+export { readerExtras } from './readerExtras';
+export { importHistory } from './importHistory';

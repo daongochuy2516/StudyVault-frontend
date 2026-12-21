@@ -2,6 +2,7 @@
 # đặt trong UI Netlify, không ghi giá trị vào repo. Production và Deploy Preview cùng trỏ một
 # bản Supabase self-host (D-19, D-24). Xem supabase/README.md mục 5.
 # Đổi tên miền API thì sửa img-src và connect-src trong CSP bên dưới.
+# VITE_SANDBOX_ORIGIN (mục HTML, D-31) = https://stvsandbox.daongochuy.qzz.io, phải nằm trong frame-src.
 
 [build]
   command = "npm run build"
@@ -29,13 +30,21 @@
       default-src 'self';
       script-src 'self' https://challenges.cloudflare.com;
       style-src 'self' 'unsafe-inline';
-      img-src 'self' data: blob: https://stvapi.daongochuy.qzz.io;
+      img-src 'self' data: blob: https://stvapi.daongochuy.qzz.io https://stvfiles.daongochuy.qzz.io;
+      media-src 'self' blob: https://stvfiles.daongochuy.qzz.io;
       font-src 'self' data:;
-      connect-src 'self' https://stvapi.daongochuy.qzz.io wss://stvapi.daongochuy.qzz.io;
-      frame-src 'self' https://challenges.cloudflare.com blob:;
+      connect-src 'self' https://stvapi.daongochuy.qzz.io wss://stvapi.daongochuy.qzz.io https://stvfiles.daongochuy.qzz.io https://challenges.cloudflare.com;
+      frame-src 'self' https://challenges.cloudflare.com https://stvfiles.daongochuy.qzz.io https://stvsandbox.daongochuy.qzz.io blob:;
       worker-src 'self' blob:;
       object-src 'none'; base-uri 'self'; form-action 'self'
     """
+
+# Tài nguyên phụ của pdf.js (CMap, font chuẩn, bộ giải mã JS dự phòng): thư mục mang số phiên bản
+# (/pdfjs/<version>/, plugin pdfjsAssets trong vite.config.ts) nên cache vĩnh viễn được.
+[[headers]]
+  for = "/pdfjs/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
 
 # File có hash trong tên: cache vĩnh viễn.
 [[headers]]
@@ -53,3 +62,9 @@
   for = "/theme-init.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# Thẻ OG cho link không gian (P6-21, D-41): netlify/edge-functions/og.ts, chạy trước luật SPA.
+# Chỉ xử lý bot xem trước link; người dùng đi thẳng. Cần VITE_SUPABASE_URL và
+# VITE_SUPABASE_PUBLISHABLE_KEY có scope "Functions" (ngoài "Builds") trong UI Netlify.
+# Đường dẫn /s/* và onError = "bypass" khai báo ngay trong og.ts (export config). Đừng thêm khối
+# [[edge_functions]] cho "og" ở đây: giữ một chỗ khai báo duy nhất (toml không có onError).

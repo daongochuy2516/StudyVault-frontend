@@ -1,16 +1,220 @@
-import { createBrowserRouter } from 'react-router';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { createBrowserRouter, type RouteObject } from 'react-router';
+import { RequireAccount, RequireRole } from './auth/guards';
 import { AppLayout } from './components/AppLayout';
-import { LoginPage } from './features/auth/LoginPage';
+import { PageSkeleton } from './components/ui';
 import { NotFoundPage } from './features/errors/NotFoundPage';
 import { HomePage } from './features/home/HomePage';
+import { ItemPage } from './features/space/ItemPage';
+import { SpaceGate } from './features/space/SpaceGate';
+
+// Trang tài khoản tải lười: người học chỉ xem không gian không cần form đăng nhập / Turnstile.
+const LoginPage = lazy(() =>
+  import('./features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const SignupPage = lazy(() =>
+  import('./features/auth/SignupPage').then((m) => ({ default: m.SignupPage })),
+);
+const AccountPage = lazy(() =>
+  import('./features/account/AccountPage').then((m) => ({ default: m.AccountPage })),
+);
+const HelpPage = lazy(() => import('./features/help/HelpPage'));
+const MePage = lazy(() => import('./features/progress/MePage'));
+
+// Admin tải lười (chunk riêng): người học không phải tải code quản trị.
+const AdminLayout = lazy(() => import('./features/admin/AdminLayout'));
+const AdminHomePage = lazy(() => import('./features/admin/AdminHomePage'));
+const AdminSpacesPage = lazy(() => import('./features/admin/spaces/AdminSpacesPage'));
+const SpaceCreatePage = lazy(() => import('./features/admin/spaces/SpaceCreatePage'));
+const SpaceEditorPage = lazy(() => import('./features/admin/spaces/SpaceEditorPage'));
+const QuizEditorPage = lazy(() => import('./features/admin/quiz/QuizEditorPage'));
+const LessonEditorPage = lazy(() => import('./features/admin/lesson/LessonEditorPage'));
+const ImportWizardPage = lazy(() => import('./features/admin/import/ImportWizardPage'));
+const AdminUsersPage = lazy(() => import('./features/admin/people/AdminUsersPage'));
+const AdminUserDetailPage = lazy(() => import('./features/admin/people/AdminUserDetailPage'));
+const AdminInvitesPage = lazy(() => import('./features/admin/people/AdminInvitesPage'));
+const AdminSettingsPage = lazy(() => import('./features/admin/people/AdminSettingsPage'));
+const PromptsPage = lazy(() => import('./features/admin/prompts/PromptsPage'));
+
+function Lazy({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<PageSkeleton variant="detail" />}>{children}</Suspense>;
+}
 
 // Bảng route đầy đủ: docs/project/baseline/09-ui-ux.md §2.
-export const routes = [
+export const routes: RouteObject[] = [
   {
     element: <AppLayout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'login', element: <LoginPage /> },
+      {
+        path: 'login',
+        element: (
+          <Lazy>
+            <LoginPage />
+          </Lazy>
+        ),
+      },
+      {
+        path: 'signup',
+        element: (
+          <Lazy>
+            <SignupPage />
+          </Lazy>
+        ),
+      },
+      {
+        path: 'account',
+        element: (
+          <RequireAccount>
+            <Lazy>
+              <AccountPage />
+            </Lazy>
+          </RequireAccount>
+        ),
+      },
+      {
+        path: 'me',
+        element: (
+          <RequireAccount>
+            <Lazy>
+              <MePage />
+            </Lazy>
+          </RequireAccount>
+        ),
+      },
+      {
+        path: 'help',
+        element: (
+          <Lazy>
+            <HelpPage />
+          </Lazy>
+        ),
+      },
+      { path: 's/:spaceSlug', element: <SpaceGate /> },
+      {
+        path: 's/:spaceSlug/:itemSlug',
+        element: <SpaceGate>{(access) => <ItemPage access={access} />}</SpaceGate>,
+      },
+      {
+        path: 'admin',
+        element: (
+          // Biên tập viên vào được khu quản trị (không gian, trình soạn, nhập bằng AI); người dùng,
+          // mã mời, cài đặt chặn riêng bằng need="admin" ở route con (D-36).
+          <RequireRole need="editor">
+            <Lazy>
+              <AdminLayout />
+            </Lazy>
+          </RequireRole>
+        ),
+        children: [
+          {
+            index: true,
+            element: (
+              <Lazy>
+                <AdminHomePage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'spaces',
+            element: (
+              <Lazy>
+                <AdminSpacesPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'spaces/new',
+            element: (
+              <Lazy>
+                <SpaceCreatePage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'spaces/:spaceId',
+            element: (
+              <Lazy>
+                <SpaceEditorPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'spaces/:spaceId/quiz/:itemId',
+            element: (
+              <Lazy>
+                <QuizEditorPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'spaces/:spaceId/lesson/:itemId',
+            element: (
+              <Lazy>
+                <LessonEditorPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'import',
+            element: (
+              <Lazy>
+                <ImportWizardPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'users',
+            element: (
+              <RequireRole need="admin">
+                <Lazy>
+                  <AdminUsersPage />
+                </Lazy>
+              </RequireRole>
+            ),
+          },
+          {
+            path: 'users/:userId',
+            element: (
+              <RequireRole need="admin">
+                <Lazy>
+                  <AdminUserDetailPage />
+                </Lazy>
+              </RequireRole>
+            ),
+          },
+          {
+            path: 'invites',
+            element: (
+              <RequireRole need="admin">
+                <Lazy>
+                  <AdminInvitesPage />
+                </Lazy>
+              </RequireRole>
+            ),
+          },
+          {
+            path: 'settings',
+            element: (
+              <RequireRole need="admin">
+                <Lazy>
+                  <AdminSettingsPage />
+                </Lazy>
+              </RequireRole>
+            ),
+          },
+          {
+            path: 'prompts',
+            element: (
+              <RequireRole need="admin">
+                <Lazy>
+                  <PromptsPage />
+                </Lazy>
+              </RequireRole>
+            ),
+          },
+        ],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -1,37 +1,98 @@
-import { BookOpenCheck } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { BookOpenCheck, LogIn } from 'lucide-react';
+import { lazy, Suspense, useEffect } from 'react';
+import { Link, Outlet, useLocation } from 'react-router';
+import { useSiteSettings } from '../api/settings';
+import { useAccountIdentity, useAuth } from '../auth/AuthContext';
+import { loginHref } from '../features/auth/loginHref';
 import { t } from '../i18n/t';
-import { ThemeToggle } from './ThemeToggle';
+import { AccountMenu } from './AccountMenu';
+import { BottomNav } from './BottomNav';
+import { ThemeMenu } from './ThemeMenu';
+import { TooltipLayer } from './ui';
+
+/** Khu tài khoản trên header: tài khoản thật → avatar + menu; còn lại (kể cả phiên ẩn danh mở khoá) → nút Đăng nhập. */
+function AccountArea() {
+  const auth = useAuth();
+  const location = useLocation();
+
+  // Đang đọc phiên: giữ chỗ cùng kích thước để header không nhảy khi nút xuất hiện.
+  if (auth.status === 'loading') {
+    return <span aria-hidden="true" className="block size-11 sm:size-9" />;
+  }
+  // key theo đường dẫn: đổi trang (kể cả nút Back) thì menu đang mở tự đóng.
+  if (auth.isAccount) return <AccountMenu key={location.pathname} />;
+  return (
+    <Link
+      to={loginHref(location.pathname, location.search)}
+      className="inline-flex h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text sm:h-9"
+    >
+      <LogIn className="size-4" aria-hidden="true" />
+      {t('nav.login')}
+    </Link>
+  );
+}
+
+// Hỏi đưa câu sai của khách lên tài khoản (P5-05): chunk riêng, khách không phải tải.
+const GuestMergePrompt = lazy(() =>
+  import('../features/progress/GuestMergePrompt').then((m) => ({ default: m.GuestMergePrompt })),
+);
+
+function MergePromptSlot() {
+  const account = useAccountIdentity();
+  if (account === null) return null;
+  return (
+    <Suspense fallback={null}>
+      <GuestMergePrompt />
+    </Suspense>
+  );
+}
+
+/** Tên trang đặt trong /admin/settings; đang tải / trống thì dùng tên mặc định. */
+function useSiteName(): string {
+  const settings = useSiteSettings().data;
+  return settings?.site_name?.trim() || t('app.name');
+}
 
 export function AppLayout() {
+  const siteName = useSiteName();
+  useEffect(() => {
+    document.title = siteName;
+  }, [siteName]);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:text-text focus:shadow-lg focus:ring-2 focus:ring-accent"
       >
         {t('nav.skipToContent')}
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Link to="/" className="flex items-center gap-2 font-semibold text-text">
+          <Link
+            to="/"
+            className="flex min-h-11 items-center gap-2 font-semibold text-text sm:min-h-0"
+          >
             <BookOpenCheck className="size-6 text-accent" aria-hidden="true" />
-            <span>{t('app.name')}</span>
+            <span>{siteName}</span>
           </Link>
-          <nav className="ml-auto flex items-center gap-1">
-            <ThemeToggle />
-            <NavLink
-              to="/login"
-              className="inline-flex h-11 items-center rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text sm:h-9"
-            >
-              {t('nav.login')}
-            </NavLink>
-          </nav>
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeMenu />
+            <AccountArea />
+          </div>
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      {/* Dưới 640px chừa chỗ cho BottomNav (56px + vùng an toàn) để nội dung cuối trang không bị che. */}
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 outline-none sm:pb-8 sm:pt-8 print:max-w-none print:p-0"
+      >
         <Outlet />
       </main>
+      <BottomNav />
+      <TooltipLayer />
+      <MergePromptSlot />
     </div>
   );
 }

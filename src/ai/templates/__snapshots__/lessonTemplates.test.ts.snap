@@ -1,0 +1,393 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`lesson-convert > nội dung prompt (snapshot: prompt đổi thì phải tăng version mẫu) > mặc định 1`] = `
+{
+  "prompt": "Bạn là người biên soạn tài liệu cho web học tập StudyVault. Tôi đính kèm tài liệu nguồn.
+
+NHIỆM VỤ: Viết một bài học theo định dạng SVLF bên dưới từ tài liệu này, dễ đọc trên điện thoại.
+- Phong cách: giữ sát tài liệu. Chép TRUNG THÀNH nội dung, giữ thứ tự và câu chữ của tài liệu; chỉ đổi cách trình bày sang Markdown (heading, danh sách, bảng, công thức, code). Chỉ sửa lỗi hiển thị rõ ràng do chuyển đổi PDF (vỡ dòng, khoảng trắng thừa, dấu tiếng Việt bị tách, gạch nối cuối dòng). Không sửa chính tả, dấu câu hay kiểu dấu ngoặc kép của tài liệu (giữ " hay “ ” như bản gốc); không viết lại câu, không tóm tắt, không thêm ý. Bỏ phần lặp lại ở mỗi trang (đầu trang, chân trang, số trang).
+- Độ dài: như tài liệu gốc (phong cách giữ sát tài liệu không rút gọn, không thêm ý).
+- Ngôn ngữ: giữ ngôn ngữ của tài liệu, không dịch.
+- Cấu trúc: mỗi chương / mục lớn của tài liệu là một "## ", mục nhỏ là "### ". Đoạn văn ngắn; liệt kê dùng
+  gạch đầu dòng; so sánh nhiều tiêu chí dùng bảng; hình vẽ đơn giản (lưu đồ, sơ đồ khối, cây) vẽ lại bằng Mermaid.
+- Tự kiểm tra: không thêm câu hỏi tự kiểm tra.
+- "title" là tên tài liệu (chỉ chuyển một chương thì là tên chương); "summary" là một câu nói bài học gồm những gì;
+  "tags" gồm 2–5 thẻ chủ đề.
+- Ở mọi phong cách: giữ chính xác thuật ngữ, công thức, số liệu, tên riêng và code của tài liệu; không bịa nội dung,
+  nguồn hay số liệu.
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v1, là Markdown có front matter, đặt trong MỘT khối
+markdown mở bằng dòng \`\`\`\`markdown (BỐN dấu \`) và đóng bằng dòng chỉ có \`\`\`\` (BỐN dấu \`), để các khối \`\`\`
+bên trong (code, mermaid) không làm đứt khối ngoài.
+
+\`\`\`\`markdown
+---
+format: studyvault.lesson
+version: 1
+title: <tiêu đề bài học>
+summary: <một câu mô tả bài học>
+tags: [<thẻ 1>, <thẻ 2>]
+---
+
+## <mục chính thứ nhất>
+
+<nội dung>
+
+### <mục con>
+
+<nội dung>
+\`\`\`\`
+
+FRONT MATTER (giữa hai dòng "---"):
+- Bắt buộc: "format: studyvault.lesson", "version: 1", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
+  Không thêm khoá nào khác.
+- Mỗi khoá một dòng "khoá: giá trị", viết sát lề trái, không thụt đầu dòng, không có khoá con lồng bên trong.
+- "title" tối đa 200 ký tự, "summary" tối đa 500 ký tự, mỗi giá trị viết trên MỘT dòng, không cần nháy.
+  Giá trị có ký tự "#", hoặc bắt đầu bằng một trong các ký tự [ { " ' | > thì đặt cả giá trị trong nháy kép "…"
+  (bên trong nháy kép viết \\" cho dấu ", \\\\ cho dấu \\).
+- "tags" viết dạng [thẻ 1, thẻ 2]: tối đa 20 thẻ, mỗi thẻ tối đa 50 ký tự; thẻ có dấu phẩy hoặc dấu "#"
+  thì đặt trong nháy kép, ví dụ [lập trình, "C#"].
+
+THÂN BÀI (sau dòng "---" thứ hai):
+- Mục chính dùng "## ", mục con "### " (sâu hơn nữa thì "#### "). KHÔNG dùng "# " (tiêu đề đã ở front matter).
+  Heading đầu tiên là "## "; không nhảy cấp (sau "## " là "### ", không nhảy thẳng xuống "#### ").
+  Mỗi heading tối đa 300 ký tự; mục lục lấy từ heading "## " và "### ".
+- Không dùng dòng "---" hay "===" làm đường kẻ ngang (Markdown đọc thành heading).
+- Công thức LaTeX: $...$ trong dòng; công thức riêng dùng $$...$$ (cả công thức trên một dòng, hoặc $$ đứng riêng
+  một dòng ở đầu và cuối).
+- Dấu $ không phải công thức (giá tiền, biến shell…) thì viết \\$, ví dụ "giá 5\\$"; một dấu $ trơn sẽ mở công thức.
+  Trong code và \`...\` thì giữ nguyên $.
+- Code: \`\`\`<ngôn ngữ> (c, cpp, python, java, sql, js…), luôn ghi tên ngôn ngữ; không có ngôn ngữ thì ghi \`\`\`text.
+- Lưu đồ, sơ đồ: khối \`\`\`mermaid dùng "flowchart TD". Bắt đầu / kết thúc ([...]), nhập / xuất [/.../], xử lý [...],
+  điều kiện {...}. Nhãn có ký tự ( ) [ ] { } < > " ; thì đặt nhãn trong nháy kép, ví dụ B["In S (S > 0)"].
+- Bảng: bảng Markdown. Danh sách: "- " hoặc "1. ".
+- Ghi chú nổi bật (callout): dòng đầu là "> [!NOTE]", "> [!TIP]", "> [!IMPORTANT]", "> [!WARNING]" hoặc
+  "> [!CAUTION]", các dòng nội dung sau đó cũng bắt đầu bằng "> ".
+- Nội dung muốn giấu (đáp án, lời giải): dòng <details>, dòng <summary>Xem đáp án</summary>, một dòng trống,
+  nội dung Markdown, một dòng trống, dòng </details>.
+- Ngắt trang (khi in, hoặc chế độ xem từng trang): một dòng "<!-- pagebreak -->".
+- HTML chỉ được dùng <details>, <summary>, <kbd>, <sub>, <sup>, <mark>, <br>; thẻ khác bị lọc bỏ. Dấu < trong câu chữ thường thì để khoảng trắng
+  sau nó (a < b) hoặc viết trong $...$ hay \`...\`.
+- Ảnh: KHÔNG bịa URL, không dùng link ảnh ngoài. Hình trong tài liệu (sơ đồ, ảnh chụp, biểu đồ) không vẽ lại được
+  bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
+  thường không dấu, số, "-", "_", "." (tối đa 120 ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
+  không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Cả bài (mọi lô cộng lại) tối đa 500.000 ký tự.
+
+CHIA LÔ VÀ TRẠNG THÁI:
+- Nếu bài dài hơn 5 mục "## ": chia nhiều lô, mỗi lô tối đa 5 mục "## "; câu trả lời đã dài thì dừng sớm hơn. Chỉ cắt lô ở đầu một mục "## " (một mục quá dài thì cắt ở đầu một mục "### ", lô sau không lặp lại heading "## " của mục đó).
+- Mỗi lô là một khối \`\`\`\`markdown đầy đủ: mở đầu bằng front matter chép y nguyên như ở lô đầu tiên (giống từng
+  ký tự, không viết lại "title"), rồi thân bài nối tiếp đúng chỗ lô trước dừng: không lặp lại, không tóm tắt lại
+  phần đã gửi, không bỏ sót. Web nối thân bài các lô theo thứ tự thành một bài.
+- Ngay sau khối \`\`\`\`markdown, nếu lô có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào trong tài liệu, trang mấy>".
+- Dòng cuối cùng là dòng trạng thái lô: còn lô sau thì ghi "Còn tiếp — trả lời 'tiếp' để lấy lô sau"; lô cuối
+  (hoặc bài chỉ có một lô) ghi "HẾT".
+- Ngoài khối \`\`\`\`markdown, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.
+
+Trước khi trả lời, tự kiểm tra: không bỏ sót chương / mục nào của tài liệu; không có heading "# "; mọi khối code
+có tên ngôn ngữ; mọi ảnh dùng "asset:" (không có URL).",
+  "version": 2,
+}
+`;
+
+exports[`lesson-convert > snapshot biến thể: tóm tắt ôn thi, ngắn, có tự kiểm tra, tiếng Việt, 3 mục mỗi lô 1`] = `
+"Bạn là người biên soạn tài liệu cho web học tập StudyVault. Tôi đính kèm tài liệu nguồn.
+
+NHIỆM VỤ: Viết một bài học theo định dạng SVLF bên dưới từ tài liệu này, dễ đọc trên điện thoại.
+- Phong cách: tóm tắt để ôn thi. Giữ định nghĩa, định lý, công thức, ý chính và ví dụ tiêu biểu; bỏ phần dẫn dắt, lặp lại. Cuối mỗi mục "## " có một callout "> [!IMPORTANT]" ghi các ý cần nhớ. Định nghĩa, công thức, số liệu chép đúng nguyên văn tài liệu.
+- Độ dài: ngắn gọn: ưu tiên gạch đầu dòng và bảng, mỗi mục "## " đọc trong khoảng 1–2 phút.
+- Ngôn ngữ: viết bằng tiếng Việt có dấu; tài liệu bằng ngôn ngữ khác thì dịch sát nghĩa, thuật ngữ chuyên ngành ghi kèm từ gốc trong ngoặc ở lần đầu, ví dụ "ngăn xếp (stack)". Code, công thức, tên riêng giữ nguyên.
+- Cấu trúc: mỗi chương / mục lớn của tài liệu là một "## ", mục nhỏ là "### ". Đoạn văn ngắn; liệt kê dùng
+  gạch đầu dòng; so sánh nhiều tiêu chí dùng bảng; hình vẽ đơn giản (lưu đồ, sơ đồ khối, cây) vẽ lại bằng Mermaid.
+- Tự kiểm tra: cuối mỗi mục "## " thêm mục con "### Tự kiểm tra" gồm 2–4 câu hỏi ngắn về nội dung mục đó, đánh số "1. ", "2. "…; đáp án mỗi câu đặt trong khối gập <details> với <summary>Xem đáp án</summary>. Mục con này là phần cuối cùng của mục "## ": đặt sau callout ý cần nhớ (nếu có) và sau mọi mục con khác. Câu hỏi và đáp án chỉ dựa trên tài liệu.
+- "title" là tên tài liệu (chỉ chuyển một chương thì là tên chương); "summary" là một câu nói bài học gồm những gì;
+  "tags" gồm 2–5 thẻ chủ đề.
+- Ở mọi phong cách: giữ chính xác thuật ngữ, công thức, số liệu, tên riêng và code của tài liệu; không bịa nội dung,
+  nguồn hay số liệu.
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v1, là Markdown có front matter, đặt trong MỘT khối
+markdown mở bằng dòng \`\`\`\`markdown (BỐN dấu \`) và đóng bằng dòng chỉ có \`\`\`\` (BỐN dấu \`), để các khối \`\`\`
+bên trong (code, mermaid) không làm đứt khối ngoài.
+
+\`\`\`\`markdown
+---
+format: studyvault.lesson
+version: 1
+title: <tiêu đề bài học>
+summary: <một câu mô tả bài học>
+tags: [<thẻ 1>, <thẻ 2>]
+---
+
+## <mục chính thứ nhất>
+
+<nội dung>
+
+### <mục con>
+
+<nội dung>
+\`\`\`\`
+
+FRONT MATTER (giữa hai dòng "---"):
+- Bắt buộc: "format: studyvault.lesson", "version: 1", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
+  Không thêm khoá nào khác.
+- Mỗi khoá một dòng "khoá: giá trị", viết sát lề trái, không thụt đầu dòng, không có khoá con lồng bên trong.
+- "title" tối đa 200 ký tự, "summary" tối đa 500 ký tự, mỗi giá trị viết trên MỘT dòng, không cần nháy.
+  Giá trị có ký tự "#", hoặc bắt đầu bằng một trong các ký tự [ { " ' | > thì đặt cả giá trị trong nháy kép "…"
+  (bên trong nháy kép viết \\" cho dấu ", \\\\ cho dấu \\).
+- "tags" viết dạng [thẻ 1, thẻ 2]: tối đa 20 thẻ, mỗi thẻ tối đa 50 ký tự; thẻ có dấu phẩy hoặc dấu "#"
+  thì đặt trong nháy kép, ví dụ [lập trình, "C#"].
+
+THÂN BÀI (sau dòng "---" thứ hai):
+- Mục chính dùng "## ", mục con "### " (sâu hơn nữa thì "#### "). KHÔNG dùng "# " (tiêu đề đã ở front matter).
+  Heading đầu tiên là "## "; không nhảy cấp (sau "## " là "### ", không nhảy thẳng xuống "#### ").
+  Mỗi heading tối đa 300 ký tự; mục lục lấy từ heading "## " và "### ".
+- Không dùng dòng "---" hay "===" làm đường kẻ ngang (Markdown đọc thành heading).
+- Công thức LaTeX: $...$ trong dòng; công thức riêng dùng $$...$$ (cả công thức trên một dòng, hoặc $$ đứng riêng
+  một dòng ở đầu và cuối).
+- Dấu $ không phải công thức (giá tiền, biến shell…) thì viết \\$, ví dụ "giá 5\\$"; một dấu $ trơn sẽ mở công thức.
+  Trong code và \`...\` thì giữ nguyên $.
+- Code: \`\`\`<ngôn ngữ> (c, cpp, python, java, sql, js…), luôn ghi tên ngôn ngữ; không có ngôn ngữ thì ghi \`\`\`text.
+- Lưu đồ, sơ đồ: khối \`\`\`mermaid dùng "flowchart TD". Bắt đầu / kết thúc ([...]), nhập / xuất [/.../], xử lý [...],
+  điều kiện {...}. Nhãn có ký tự ( ) [ ] { } < > " ; thì đặt nhãn trong nháy kép, ví dụ B["In S (S > 0)"].
+- Bảng: bảng Markdown. Danh sách: "- " hoặc "1. ".
+- Ghi chú nổi bật (callout): dòng đầu là "> [!NOTE]", "> [!TIP]", "> [!IMPORTANT]", "> [!WARNING]" hoặc
+  "> [!CAUTION]", các dòng nội dung sau đó cũng bắt đầu bằng "> ".
+- Nội dung muốn giấu (đáp án, lời giải): dòng <details>, dòng <summary>Xem đáp án</summary>, một dòng trống,
+  nội dung Markdown, một dòng trống, dòng </details>.
+- Ngắt trang (khi in, hoặc chế độ xem từng trang): một dòng "<!-- pagebreak -->".
+- HTML chỉ được dùng <details>, <summary>, <kbd>, <sub>, <sup>, <mark>, <br>; thẻ khác bị lọc bỏ. Dấu < trong câu chữ thường thì để khoảng trắng
+  sau nó (a < b) hoặc viết trong $...$ hay \`...\`.
+- Ảnh: KHÔNG bịa URL, không dùng link ảnh ngoài. Hình trong tài liệu (sơ đồ, ảnh chụp, biểu đồ) không vẽ lại được
+  bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
+  thường không dấu, số, "-", "_", "." (tối đa 120 ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
+  không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Cả bài (mọi lô cộng lại) tối đa 500.000 ký tự.
+
+CHIA LÔ VÀ TRẠNG THÁI:
+- Nếu bài dài hơn 3 mục "## ": chia nhiều lô, mỗi lô tối đa 3 mục "## "; câu trả lời đã dài thì dừng sớm hơn. Chỉ cắt lô ở đầu một mục "## " (một mục quá dài thì cắt ở đầu một mục "### ", lô sau không lặp lại heading "## " của mục đó).
+- Mỗi lô là một khối \`\`\`\`markdown đầy đủ: mở đầu bằng front matter chép y nguyên như ở lô đầu tiên (giống từng
+  ký tự, không viết lại "title"), rồi thân bài nối tiếp đúng chỗ lô trước dừng: không lặp lại, không tóm tắt lại
+  phần đã gửi, không bỏ sót. Web nối thân bài các lô theo thứ tự thành một bài.
+- Ngay sau khối \`\`\`\`markdown, nếu lô có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào trong tài liệu, trang mấy>".
+- Dòng cuối cùng là dòng trạng thái lô: còn lô sau thì ghi "Còn tiếp — trả lời 'tiếp' để lấy lô sau"; lô cuối
+  (hoặc bài chỉ có một lô) ghi "HẾT".
+- Ngoài khối \`\`\`\`markdown, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.
+
+Trước khi trả lời, tự kiểm tra: không bỏ sót chương / mục nào của tài liệu; không có heading "# "; mọi khối code
+có tên ngôn ngữ; mọi ảnh dùng "asset:" (không có URL)."
+`;
+
+exports[`lesson-solve-exam > nội dung prompt (snapshot: prompt đổi thì phải tăng version mẫu) > mặc định 1`] = `
+{
+  "prompt": "Bạn là giảng viên giải đề cho web học tập StudyVault. Tài liệu đính kèm là đề thi / đề kiểm tra tự luận
+(có thể gồm nhiều đề), KHÔNG có lời giải.
+
+NHIỆM VỤ: Giải chi tiết TỪNG câu của mọi đề trong tài liệu, viết thành một bài học theo định dạng SVLF bên dưới.
+- Cấu trúc: mỗi đề là một "## " (chép tên đề như tài liệu, ví dụ "## Đề thi mẫu số 1"; tài liệu chỉ có một đề vẫn
+  dùng một "## " cho đề), mỗi câu là một "### " dạng "### Câu N. <yêu cầu tóm tắt trong vài chữ>". Giữa hai đề có
+  một dòng "<!-- pagebreak -->" (ngay trước heading "## " của đề sau).
+- Mỗi câu theo thứ tự: dòng "**Đề bài.** " rồi chép NGUYÊN VĂN đề của câu (kể cả số điểm nếu có; đề có bảng / hình thì
+  chép bảng, hình dùng "asset:"); lời giải; cuối cùng là ô đáp án:
+  > [!IMPORTANT]
+  > **Đáp án cuối:** <kết quả ngắn gọn>
+- Chép đề trung thành: giữ nguyên câu chữ và số câu như tài liệu. Chỉ sửa lỗi hiển thị rõ ràng do chuyển đổi PDF
+  (vỡ dòng, khoảng trắng thừa, dấu tiếng Việt bị tách). Không sửa chính tả hay dấu câu của đề. Không bỏ sót câu nào.
+- Lời giải: chi tiết từng bước: nêu kiến thức / công thức dùng, từng bước biến đổi hoặc lập luận, giải thích từng phần của code; người học tự đọc là hiểu. Trình bày thành các bước đánh số "1. ", "2. "…; công thức dùng LaTeX.
+- Lời giải đặt ngay sau đề bài, mở đầu bằng dòng "**Lời giải.**", sau đó là ô "Đáp án cuối".
+- Câu có nhiều ý (a, b, c…): giải lần lượt từng ý, mỗi ý mở đầu bằng "**a)**", "**b)**"…; ô "Đáp án cuối" liệt kê
+  kết quả từng ý.
+- Đề yêu cầu viết chương trình: code đầy đủ, chạy được, đúng ngôn ngữ đề yêu cầu (đề không nói thì dùng ngôn ngữ
+  của môn học), có chú thích ngắn. Đề yêu cầu lưu đồ / sơ đồ khối: vẽ bằng khối mermaid. Đề có câu trắc nghiệm:
+  chép các phương án thành danh sách (mỗi phương án một dòng "- A. …"), giải ngắn, ô đáp án ghi chữ cái đúng.
+- Kiểm tra lại trước khi ghi đáp án: thay số thử lại phép tính, chạy tay code với một ví dụ nhỏ.
+- Câu bạn KHÔNG chắc (đề mờ hoặc mất chữ, đề có thể sai, thiếu dữ kiện, có nhiều cách hiểu): vẫn giải theo cách hiểu
+  hợp lý nhất và nêu rõ giả thiết, rồi thêm ngay sau ô "Đáp án cuối":
+  > [!WARNING]
+  > **Chưa chắc chắn:** <vì sao, người soạn cần kiểm tra gì>
+  Câu chắc chắn thì không ghi.
+- Hiển thị: cuộn liền một trang: KHÔNG ghi khoá "layout" trong front matter.
+- Ngôn ngữ: giữ ngôn ngữ của tài liệu, không dịch.
+- "title" dạng "Lời giải <tên đề / môn học>"; "summary" là một câu nói bài gồm bao nhiêu đề, bao nhiêu câu;
+  "tags" gồm 2–5 thẻ (tên môn, "đề thi"…).
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v1, là Markdown có front matter, đặt trong MỘT khối
+markdown mở bằng dòng \`\`\`\`markdown (BỐN dấu \`) và đóng bằng dòng chỉ có \`\`\`\` (BỐN dấu \`), để các khối \`\`\`
+bên trong (code, mermaid) không làm đứt khối ngoài.
+
+\`\`\`\`markdown
+---
+format: studyvault.lesson
+version: 1
+title: <tiêu đề bài học>
+summary: <một câu mô tả bài học>
+tags: [<thẻ 1>, <thẻ 2>]
+---
+
+## <mục chính thứ nhất>
+
+<nội dung>
+
+### <mục con>
+
+<nội dung>
+\`\`\`\`
+
+FRONT MATTER (giữa hai dòng "---"):
+- Bắt buộc: "format: studyvault.lesson", "version: 1", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
+  Không thêm khoá nào khác.
+- Mỗi khoá một dòng "khoá: giá trị", viết sát lề trái, không thụt đầu dòng, không có khoá con lồng bên trong.
+- "title" tối đa 200 ký tự, "summary" tối đa 500 ký tự, mỗi giá trị viết trên MỘT dòng, không cần nháy.
+  Giá trị có ký tự "#", hoặc bắt đầu bằng một trong các ký tự [ { " ' | > thì đặt cả giá trị trong nháy kép "…"
+  (bên trong nháy kép viết \\" cho dấu ", \\\\ cho dấu \\).
+- "tags" viết dạng [thẻ 1, thẻ 2]: tối đa 20 thẻ, mỗi thẻ tối đa 50 ký tự; thẻ có dấu phẩy hoặc dấu "#"
+  thì đặt trong nháy kép, ví dụ [lập trình, "C#"].
+
+THÂN BÀI (sau dòng "---" thứ hai):
+- Mục chính dùng "## ", mục con "### " (sâu hơn nữa thì "#### "). KHÔNG dùng "# " (tiêu đề đã ở front matter).
+  Heading đầu tiên là "## "; không nhảy cấp (sau "## " là "### ", không nhảy thẳng xuống "#### ").
+  Mỗi heading tối đa 300 ký tự; mục lục lấy từ heading "## " và "### ".
+- Không dùng dòng "---" hay "===" làm đường kẻ ngang (Markdown đọc thành heading).
+- Công thức LaTeX: $...$ trong dòng; công thức riêng dùng $$...$$ (cả công thức trên một dòng, hoặc $$ đứng riêng
+  một dòng ở đầu và cuối).
+- Dấu $ không phải công thức (giá tiền, biến shell…) thì viết \\$, ví dụ "giá 5\\$"; một dấu $ trơn sẽ mở công thức.
+  Trong code và \`...\` thì giữ nguyên $.
+- Code: \`\`\`<ngôn ngữ> (c, cpp, python, java, sql, js…), luôn ghi tên ngôn ngữ; không có ngôn ngữ thì ghi \`\`\`text.
+- Lưu đồ, sơ đồ: khối \`\`\`mermaid dùng "flowchart TD". Bắt đầu / kết thúc ([...]), nhập / xuất [/.../], xử lý [...],
+  điều kiện {...}. Nhãn có ký tự ( ) [ ] { } < > " ; thì đặt nhãn trong nháy kép, ví dụ B["In S (S > 0)"].
+- Bảng: bảng Markdown. Danh sách: "- " hoặc "1. ".
+- Ghi chú nổi bật (callout): dòng đầu là "> [!NOTE]", "> [!TIP]", "> [!IMPORTANT]", "> [!WARNING]" hoặc
+  "> [!CAUTION]", các dòng nội dung sau đó cũng bắt đầu bằng "> ".
+- Nội dung muốn giấu (đáp án, lời giải): dòng <details>, dòng <summary>Xem đáp án</summary>, một dòng trống,
+  nội dung Markdown, một dòng trống, dòng </details>.
+- Ngắt trang (khi in, hoặc chế độ xem từng trang): một dòng "<!-- pagebreak -->".
+- HTML chỉ được dùng <details>, <summary>, <kbd>, <sub>, <sup>, <mark>, <br>; thẻ khác bị lọc bỏ. Dấu < trong câu chữ thường thì để khoảng trắng
+  sau nó (a < b) hoặc viết trong $...$ hay \`...\`.
+- Ảnh: KHÔNG bịa URL, không dùng link ảnh ngoài. Hình trong tài liệu (sơ đồ, ảnh chụp, biểu đồ) không vẽ lại được
+  bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
+  thường không dấu, số, "-", "_", "." (tối đa 120 ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
+  không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Cả bài (mọi lô cộng lại) tối đa 500.000 ký tự.
+
+CHIA LÔ VÀ TRẠNG THÁI:
+- Nếu tài liệu có hơn 5 câu (đếm mọi đề): chia nhiều lô, mỗi lô tối đa 5 câu; câu trả lời đã dài thì dừng sớm hơn. Chỉ cắt lô ở đầu một câu ("### "), không cắt giữa lời giải. Lô bắt đầu giữa một đề thì không lặp lại heading "## " của đề đó; lô bắt đầu ở đề mới thì mở thân bài bằng dòng "<!-- pagebreak -->" như bình thường.
+- Mỗi lô là một khối \`\`\`\`markdown đầy đủ: mở đầu bằng front matter chép y nguyên như ở lô đầu tiên (giống từng
+  ký tự, không viết lại "title"), rồi thân bài nối tiếp đúng chỗ lô trước dừng: không lặp lại, không tóm tắt lại
+  phần đã gửi, không bỏ sót. Web nối thân bài các lô theo thứ tự thành một bài.
+- Ngay sau khối \`\`\`\`markdown, nếu lô có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào trong tài liệu, trang mấy>".
+- Dòng cuối cùng là dòng trạng thái lô: còn lô sau thì ghi "Còn tiếp — trả lời 'tiếp' để lấy lô sau"; lô cuối
+  (hoặc bài chỉ có một lô) ghi "HẾT".
+- Ngoài khối \`\`\`\`markdown, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.
+
+Trước khi trả lời, tự kiểm tra: số câu đã giải bằng số câu trong đề; câu nào cũng có ô "Đáp án cuối"; không có
+heading "# "; mọi khối code có tên ngôn ngữ.",
+  "version": 2,
+}
+`;
+
+exports[`lesson-solve-exam > snapshot biến thể: ngắn gọn, giấu lời giải, mỗi đề một trang, 2 câu mỗi lô 1`] = `
+"Bạn là giảng viên giải đề cho web học tập StudyVault. Tài liệu đính kèm là đề thi / đề kiểm tra tự luận
+(có thể gồm nhiều đề), KHÔNG có lời giải.
+
+NHIỆM VỤ: Giải chi tiết TỪNG câu của mọi đề trong tài liệu, viết thành một bài học theo định dạng SVLF bên dưới.
+- Cấu trúc: mỗi đề là một "## " (chép tên đề như tài liệu, ví dụ "## Đề thi mẫu số 1"; tài liệu chỉ có một đề vẫn
+  dùng một "## " cho đề), mỗi câu là một "### " dạng "### Câu N. <yêu cầu tóm tắt trong vài chữ>". Giữa hai đề có
+  một dòng "<!-- pagebreak -->" (ngay trước heading "## " của đề sau).
+- Mỗi câu theo thứ tự: dòng "**Đề bài.** " rồi chép NGUYÊN VĂN đề của câu (kể cả số điểm nếu có; đề có bảng / hình thì
+  chép bảng, hình dùng "asset:"); lời giải; cuối cùng là ô đáp án:
+  > [!IMPORTANT]
+  > **Đáp án cuối:** <kết quả ngắn gọn>
+- Chép đề trung thành: giữ nguyên câu chữ và số câu như tài liệu. Chỉ sửa lỗi hiển thị rõ ràng do chuyển đổi PDF
+  (vỡ dòng, khoảng trắng thừa, dấu tiếng Việt bị tách). Không sửa chính tả hay dấu câu của đề. Không bỏ sót câu nào.
+- Lời giải: ngắn gọn: chỉ các bước chính và kết quả, không giải thích kiến thức nền. Trình bày thành các bước đánh số "1. ", "2. "…; công thức dùng LaTeX.
+- Giấu lời giải: mọi thứ sau đề bài của câu (lời giải, code, lưu đồ, ô "Đáp án cuối", ghi chú "Chưa chắc chắn") nằm trong MỘT khối gập: dòng <details>, dòng <summary>Xem lời giải</summary>, một dòng trống, dòng "**Lời giải.**", một dòng trống, nội dung, một dòng trống, dòng </details>. Đề bài để ngoài khối gập.
+- Câu có nhiều ý (a, b, c…): giải lần lượt từng ý, mỗi ý mở đầu bằng "**a)**", "**b)**"…; ô "Đáp án cuối" liệt kê
+  kết quả từng ý.
+- Đề yêu cầu viết chương trình: code đầy đủ, chạy được, đúng ngôn ngữ đề yêu cầu (đề không nói thì dùng ngôn ngữ
+  của môn học), có chú thích ngắn. Đề yêu cầu lưu đồ / sơ đồ khối: vẽ bằng khối mermaid. Đề có câu trắc nghiệm:
+  chép các phương án thành danh sách (mỗi phương án một dòng "- A. …"), giải ngắn, ô đáp án ghi chữ cái đúng.
+- Kiểm tra lại trước khi ghi đáp án: thay số thử lại phép tính, chạy tay code với một ví dụ nhỏ.
+- Câu bạn KHÔNG chắc (đề mờ hoặc mất chữ, đề có thể sai, thiếu dữ kiện, có nhiều cách hiểu): vẫn giải theo cách hiểu
+  hợp lý nhất và nêu rõ giả thiết, rồi thêm ngay sau ô "Đáp án cuối":
+  > [!WARNING]
+  > **Chưa chắc chắn:** <vì sao, người soạn cần kiểm tra gì>
+  Câu chắc chắn thì không ghi.
+- Hiển thị: từng trang: ghi thêm dòng "layout: paged" vào front matter (ngay sau dòng "tags").
+- Ngôn ngữ: giữ ngôn ngữ của tài liệu, không dịch.
+- "title" dạng "Lời giải <tên đề / môn học>"; "summary" là một câu nói bài gồm bao nhiêu đề, bao nhiêu câu;
+  "tags" gồm 2–5 thẻ (tên môn, "đề thi"…).
+
+ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v1, là Markdown có front matter, đặt trong MỘT khối
+markdown mở bằng dòng \`\`\`\`markdown (BỐN dấu \`) và đóng bằng dòng chỉ có \`\`\`\` (BỐN dấu \`), để các khối \`\`\`
+bên trong (code, mermaid) không làm đứt khối ngoài.
+
+\`\`\`\`markdown
+---
+format: studyvault.lesson
+version: 1
+title: <tiêu đề bài học>
+summary: <một câu mô tả bài học>
+tags: [<thẻ 1>, <thẻ 2>]
+---
+
+## <mục chính thứ nhất>
+
+<nội dung>
+
+### <mục con>
+
+<nội dung>
+\`\`\`\`
+
+FRONT MATTER (giữa hai dòng "---"):
+- Bắt buộc: "format: studyvault.lesson", "version: 1", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
+  Không thêm khoá nào khác.
+- Mỗi khoá một dòng "khoá: giá trị", viết sát lề trái, không thụt đầu dòng, không có khoá con lồng bên trong.
+- "title" tối đa 200 ký tự, "summary" tối đa 500 ký tự, mỗi giá trị viết trên MỘT dòng, không cần nháy.
+  Giá trị có ký tự "#", hoặc bắt đầu bằng một trong các ký tự [ { " ' | > thì đặt cả giá trị trong nháy kép "…"
+  (bên trong nháy kép viết \\" cho dấu ", \\\\ cho dấu \\).
+- "tags" viết dạng [thẻ 1, thẻ 2]: tối đa 20 thẻ, mỗi thẻ tối đa 50 ký tự; thẻ có dấu phẩy hoặc dấu "#"
+  thì đặt trong nháy kép, ví dụ [lập trình, "C#"].
+
+THÂN BÀI (sau dòng "---" thứ hai):
+- Mục chính dùng "## ", mục con "### " (sâu hơn nữa thì "#### "). KHÔNG dùng "# " (tiêu đề đã ở front matter).
+  Heading đầu tiên là "## "; không nhảy cấp (sau "## " là "### ", không nhảy thẳng xuống "#### ").
+  Mỗi heading tối đa 300 ký tự; mục lục lấy từ heading "## " và "### ".
+- Không dùng dòng "---" hay "===" làm đường kẻ ngang (Markdown đọc thành heading).
+- Công thức LaTeX: $...$ trong dòng; công thức riêng dùng $$...$$ (cả công thức trên một dòng, hoặc $$ đứng riêng
+  một dòng ở đầu và cuối).
+- Dấu $ không phải công thức (giá tiền, biến shell…) thì viết \\$, ví dụ "giá 5\\$"; một dấu $ trơn sẽ mở công thức.
+  Trong code và \`...\` thì giữ nguyên $.
+- Code: \`\`\`<ngôn ngữ> (c, cpp, python, java, sql, js…), luôn ghi tên ngôn ngữ; không có ngôn ngữ thì ghi \`\`\`text.
+- Lưu đồ, sơ đồ: khối \`\`\`mermaid dùng "flowchart TD". Bắt đầu / kết thúc ([...]), nhập / xuất [/.../], xử lý [...],
+  điều kiện {...}. Nhãn có ký tự ( ) [ ] { } < > " ; thì đặt nhãn trong nháy kép, ví dụ B["In S (S > 0)"].
+- Bảng: bảng Markdown. Danh sách: "- " hoặc "1. ".
+- Ghi chú nổi bật (callout): dòng đầu là "> [!NOTE]", "> [!TIP]", "> [!IMPORTANT]", "> [!WARNING]" hoặc
+  "> [!CAUTION]", các dòng nội dung sau đó cũng bắt đầu bằng "> ".
+- Nội dung muốn giấu (đáp án, lời giải): dòng <details>, dòng <summary>Xem đáp án</summary>, một dòng trống,
+  nội dung Markdown, một dòng trống, dòng </details>.
+- Ngắt trang (khi in, hoặc chế độ xem từng trang): một dòng "<!-- pagebreak -->".
+- HTML chỉ được dùng <details>, <summary>, <kbd>, <sub>, <sup>, <mark>, <br>; thẻ khác bị lọc bỏ. Dấu < trong câu chữ thường thì để khoảng trắng
+  sau nó (a < b) hoặc viết trong $...$ hay \`...\`.
+- Ảnh: KHÔNG bịa URL, không dùng link ảnh ngoài. Hình trong tài liệu (sơ đồ, ảnh chụp, biểu đồ) không vẽ lại được
+  bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
+  thường không dấu, số, "-", "_", "." (tối đa 120 ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
+  không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Cả bài (mọi lô cộng lại) tối đa 500.000 ký tự.
+
+CHIA LÔ VÀ TRẠNG THÁI:
+- Nếu tài liệu có hơn 2 câu (đếm mọi đề): chia nhiều lô, mỗi lô tối đa 2 câu; câu trả lời đã dài thì dừng sớm hơn. Chỉ cắt lô ở đầu một câu ("### "), không cắt giữa lời giải. Lô bắt đầu giữa một đề thì không lặp lại heading "## " của đề đó; lô bắt đầu ở đề mới thì mở thân bài bằng dòng "<!-- pagebreak -->" như bình thường.
+- Mỗi lô là một khối \`\`\`\`markdown đầy đủ: mở đầu bằng front matter chép y nguyên như ở lô đầu tiên (giống từng
+  ký tự, không viết lại "title"), rồi thân bài nối tiếp đúng chỗ lô trước dừng: không lặp lại, không tóm tắt lại
+  phần đã gửi, không bỏ sót. Web nối thân bài các lô theo thứ tự thành một bài.
+- Ngay sau khối \`\`\`\`markdown, nếu lô có ảnh "asset:" thì ghi "Ảnh cần tải lên:" rồi mỗi ảnh một dòng
+  "- <tên>: <hình nào trong tài liệu, trang mấy>".
+- Dòng cuối cùng là dòng trạng thái lô: còn lô sau thì ghi "Còn tiếp — trả lời 'tiếp' để lấy lô sau"; lô cuối
+  (hoặc bài chỉ có một lô) ghi "HẾT".
+- Ngoài khối \`\`\`\`markdown, danh sách ảnh và dòng trạng thái lô, không viết gì thêm.
+
+Trước khi trả lời, tự kiểm tra: số câu đã giải bằng số câu trong đề; câu nào cũng có ô "Đáp án cuối"; không có
+heading "# "; mọi khối code có tên ngôn ngữ."
+`;

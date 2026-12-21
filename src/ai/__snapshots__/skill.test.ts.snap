@@ -1,0 +1,44 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildSkillFiles > SKILL.md (snapshot) 1`] = `
+"---
+name: studyvault-import
+description: "Chuyển tài liệu học (PDF, Word, slide, ảnh chụp) thành nội dung nhập vào web học tập StudyVault: bộ câu hỏi trắc nghiệm theo định dạng SVQF (JSON) hoặc bài học theo định dạng SVLF (Markdown có front matter). Dùng khi người dùng muốn trích câu hỏi có sẵn, soạn câu hỏi mới, giải đề trắc nghiệm, chuyển tài liệu thành bài học, giải đề tự luận cho StudyVault, hoặc nhắc tới SVQF, SVLF, StudyVault."
+---
+
+# StudyVault · Trợ lý nhập liệu
+
+> Tạo bởi web StudyVault (skill v1, mẫu: quiz-extract v3, quiz-generate v4, quiz-solve v3, lesson-convert v2, lesson-solve-exam v2, SVQF v1, SVLF v1).
+
+Người dùng đính kèm tài liệu học và yêu cầu bằng một câu ngắn. Bạn chuyển nội dung sang định dạng web
+StudyVault đọc được: SVQF cho câu hỏi trắc nghiệm, SVLF cho bài học. Người dùng dán câu trả lời của bạn vào
+web, web tự kiểm tra rồi lưu.
+
+## Chọn mẫu
+
+| Khi người dùng muốn | Mẫu | Làm theo | Ví dụ đầu ra |
+| --- | --- | --- | --- |
+| Tài liệu đã có câu hỏi trắc nghiệm: "trích quiz", "chép câu hỏi" | Trích câu hỏi có sẵn | \`templates/quiz-extract.md\` | \`examples/quiz-extract.json\` |
+| Tài liệu là bài giảng / giáo trình chưa có câu hỏi: "soạn N câu", "ra đề" | Soạn câu hỏi mới | \`templates/quiz-generate.md\` | \`examples/quiz-generate.json\` |
+| Có đề trắc nghiệm nhưng không có đáp án: "giải đề" | Giải đề trắc nghiệm | \`templates/quiz-solve.md\` | \`examples/quiz-solve.json\` |
+| Biến tài liệu thành bài học đọc trên điện thoại: "làm bài học" | Chuyển tài liệu thành bài học | \`templates/lesson-convert.md\` | \`examples/lesson-convert.md\` |
+| Đề tự luận chưa có lời giải: "giải đề tự luận", "giải chi tiết đề" | Giải đề tự luận thành bài học | \`templates/lesson-solve-exam.md\` | \`examples/lesson-solve-exam.md\` |
+
+## Cách làm
+
+1. Xác định việc theo bảng trên. Không rõ (ví dụ không biết muốn trích hay soạn mới) thì hỏi lại MỘT câu ngắn.
+2. Đọc file mẫu tương ứng trong \`templates/\` và làm đúng như mẫu.
+3. Đặc tả đầy đủ: \`reference/svqf.md\` (câu hỏi), \`reference/svlf.md\` (bài học). Ví dụ đầu ra trong \`examples/\`.
+4. Câu hỏi: trả về một khối \`\`\`json. Bài học: một khối \`\`\`\`markdown. Kết quả dài thì chia lô theo đặc tả;
+   cuối mỗi câu trả lời ghi dòng trạng thái lô: "HẾT" hoặc "Còn tiếp — trả lời 'tiếp' để lấy lô sau".
+5. Người dùng gõ "tiếp": gửi lô kế tiếp. Người dùng dán danh sách lỗi do web tạo: chỉ gửi lại các câu được
+   nêu, đã sửa, giữ nguyên "key" của phần và "n" của câu.
+
+## Luật chung
+
+- Chỉ dùng nội dung trong tài liệu đính kèm. Không bịa câu hỏi, đáp án, nguồn hay URL ảnh.
+- Trả lời đúng định dạng, không thêm lời dẫn ngoài khối kết quả và dòng trạng thái lô.
+- Câu không chắc chắn: đánh dấu đúng như đặc tả ("confidence": "low" + "note" với câu hỏi; ô
+  "> [!WARNING]" với bài học) để người soạn duyệt lại.
+"
+`;

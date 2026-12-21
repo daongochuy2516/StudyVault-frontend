@@ -1,0 +1,249 @@
+import { EyeOff, FolderPlus, Plus, SearchX, UsersRound } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { useAdminSpaces, type Space } from '../../../api/spaces';
+import { useAuth } from '../../../auth/AuthContext';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  EmptyState,
+  Field,
+  LoadError,
+  PageSkeleton,
+  Select,
+  TextField,
+  cx,
+  type SelectOption,
+} from '../../../components/ui';
+import { t } from '../../../i18n/t';
+import { accentClasses, toAccent } from '../../../lib/colors';
+import { formatCount } from '../../../lib/format';
+import {
+  filterSpaces,
+  parseSpaceFilters,
+  statusLabelKey,
+  statusTone,
+  toStatus,
+  toVisibility,
+  visibilityLabelKey,
+  visibilityTone,
+} from './spaceMeta';
+
+type VisibilityFilter = 'all' | 'public' | 'password' | 'members' | 'restricted' | 'private';
+type StatusFilter = 'all' | 'draft' | 'published';
+
+const VISIBILITY_OPTIONS: readonly SelectOption<VisibilityFilter>[] = [
+  { value: 'all', label: t('admin.filter.allVisibility') },
+  { value: 'public', label: t('admin.visibility.public') },
+  { value: 'password', label: t('admin.visibility.password') },
+  { value: 'members', label: t('admin.visibility.members') },
+  { value: 'restricted', label: t('admin.visibility.restricted') },
+  { value: 'private', label: t('admin.visibility.private') },
+];
+
+/** Đánh dấu lần ghi URL do chính ô tìm kiếm (history state), để không ghi đè chữ đang gõ. */
+const SEARCH_BOX_STATE = { svSearchBox: true } as const;
+
+function isSearchBoxState(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'svSearchBox' in state;
+}
+
+const STATUS_OPTIONS: readonly SelectOption<StatusFilter>[] = [
+  { value: 'all', label: t('admin.filter.allStatus') },
+  { value: 'published', label: t('admin.status.published') },
+  { value: 'draft', label: t('admin.status.draft') },
+];
+
+export default function AdminSpacesPage() {
+  const spaces = useAdminSpaces();
+  // Biên tập viên chỉ thấy không gian mình sửa được (list_editable_spaces); đánh dấu cái được mời.
+  const { isAdmin, user } = useAuth();
+  const meId = isAdmin ? null : (user?.id ?? null);
+  const [params, setParams] = useSearchParams();
+  const filters = parseSpaceFilters(params);
+  const hasFilter = Boolean(filters.visibility || filters.status || filters.q.trim());
+  const location = useLocation();
+  const navigationType = useNavigationType();
+
+  // Ô tìm kiếm giữ chữ trong state cục bộ: setSearchParams chạy trong transition, nếu value lấy
+  // thẳng từ URL thì React đặt lại DOM mỗi phím (con trỏ nhảy về cuối, gõ nhanh rớt chữ).
+  const [query, setQuery] = useState(filters.q);
+  // q trên URL ở lần render trước: chỉ đồng bộ lại khi URL đổi từ nơi khác (nút Xoá bộ lọc,
+  // Quay lại / Tiến tới, link) chứ không phải do chính ô này ghi (kể cả bản ghi trung gian khi gõ
+  // nhanh). Mẫu "lưu thông tin từ lần render trước" thay cho setState trong effect.
+  const [seenQ, setSeenQ] = useState(filters.q);
+  if (filters.q !== seenQ) {
+    setSeenQ(filters.q);
+    const fromSearchBox = navigationType !== 'POP' && isSearchBoxState(location.state);
+    if (!fromSearchBox) setQuery(filters.q);
+  }
+
+  // Bộ lọc nằm trên URL (luật 09-ui-ux) để chia sẻ link / bấm Quay lại giữ nguyên.
+  // replace: gõ từng chữ không tạo hàng chục mục lịch sử.
+  const setParam = (key: string, value: string | null, state?: unknown) => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true, state },
+    );
+  };
+
+  const onSearch = (value: string) => {
+    setQuery(value);
+    setParam('q', value, SEARCH_BOX_STATE);
+  };
+
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold text-text">{t('admin.spaces.title')}</h2>
+      <ButtonLink to="/admin/spaces/new" icon={<Plus className="size-4" aria-hidden="true" />}>
+        {t('admin.spaces.create')}
+      </ButtonLink>
+    </div>
+  );
+
+  if (spaces.isPending)
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <PageSkeleton variant="list" />
+      </div>
+    );
+  if (spaces.isError)
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <LoadError onRetry={() => void spaces.refetch()} retrying={spaces.isFetching} />
+      </div>
+    );
+
+  const list = filterSpaces(spaces.data, filters);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {header}
+
+      {spaces.data.length === 0 ? (
+        <EmptyState
+          icon={<FolderPlus className="size-6" aria-hidden="true" />}
+          title={t('admin.spaces.empty')}
+          body={t(isAdmin ? 'admin.spaces.emptyBody' : 'members.spaces.editorEmptyBody')}
+          action={<ButtonLink to="/admin/spaces/new">{t('admin.spaces.create')}</ButtonLink>}
+        />
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+            <TextField
+              type="search"
+              label={t('admin.spaces.search')}
+              placeholder={t('admin.spaces.searchPlaceholder')}
+              value={query}
+              onChange={(e) => onSearch(e.target.value)}
+              autoComplete="off"
+            />
+            <Field label={t('admin.filter.visibility')}>
+              {(c) => (
+                <Select
+                  {...c}
+                  label={t('admin.filter.visibility')}
+                  options={VISIBILITY_OPTIONS}
+                  value={filters.visibility ?? 'all'}
+                  onChange={(v) => setParam('visibility', v === 'all' ? null : v)}
+                />
+              )}
+            </Field>
+            <Field label={t('admin.filter.status')}>
+              {(c) => (
+                <Select
+                  {...c}
+                  label={t('admin.filter.status')}
+                  options={STATUS_OPTIONS}
+                  value={filters.status ?? 'all'}
+                  onChange={(v) => setParam('status', v === 'all' ? null : v)}
+                />
+              )}
+            </Field>
+          </div>
+
+          <p className="text-sm text-muted" aria-live="polite">
+            {t('admin.spaces.count', {
+              shown: formatCount(list.length),
+              total: formatCount(spaces.data.length),
+            })}
+          </p>
+
+          {list.length === 0 ? (
+            <EmptyState
+              icon={<SearchX className="size-6" aria-hidden="true" />}
+              title={t('admin.spaces.noMatch')}
+              action={
+                hasFilter ? (
+                  <Button variant="secondary" onClick={() => setParams({}, { replace: true })}>
+                    {t('admin.filter.clear')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {list.map((s) => (
+                <SpaceRow key={s.id} space={s} coEdit={meId !== null && s.owner_id !== meId} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function SpaceRow({ space, coEdit }: { space: Space; coEdit: boolean }) {
+  const status = toStatus(space.status);
+  const visibility = toVisibility(space.visibility);
+  const accent = accentClasses(toAccent(space.accent));
+  return (
+    <li>
+      <Link
+        to={`/admin/spaces/${space.id}`}
+        className="flex items-start gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-2 sm:items-center sm:p-4"
+      >
+        <span
+          aria-hidden="true"
+          className={cx(
+            'flex size-10 shrink-0 items-center justify-center rounded-lg text-lg font-semibold',
+            accent.soft,
+            accent.text,
+          )}
+        >
+          {space.icon || space.title.trim().charAt(0).toUpperCase() || '?'}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="truncate font-medium text-text">{space.title}</p>
+          <p className="truncate font-mono text-xs text-muted">/s/{space.slug}</p>
+          <div className="flex flex-wrap gap-1.5">
+            <Badge tone={visibilityTone(visibility)}>{t(visibilityLabelKey(visibility))}</Badge>
+            <Badge tone={statusTone(status)}>{t(statusLabelKey(status))}</Badge>
+            {!space.listed && (
+              <Badge icon={<EyeOff className="size-3" aria-hidden="true" />}>
+                {t('admin.spaces.unlisted')}
+              </Badge>
+            )}
+            {coEdit && (
+              <Badge icon={<UsersRound className="size-3" aria-hidden="true" />}>
+                {t('members.spaces.coEdit')}
+              </Badge>
+            )}
+          </div>
+        </div>
+        <span className="hidden text-sm font-medium text-accent sm:inline">
+          {t('admin.spaces.open')}
+        </span>
+      </Link>
+    </li>
+  );
+}

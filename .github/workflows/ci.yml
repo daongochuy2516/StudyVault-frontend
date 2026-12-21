@@ -55,6 +55,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Supabase local (Auth + REST + Edge Functions) dựng từ migrations/ + seed.sql: tài khoản, không gian, mã mời mẫu.
+      - run: npx supabase start -x studio,imgproxy,mailpit,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+      - name: Đưa URL và publishable key của Supabase local vào bản build
+        run: |
+          npx supabase status -o env > /tmp/sb.env
+          . /tmp/sb.env
+          echo "VITE_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}" >> "$GITHUB_ENV"
+          echo "E2E_SUPABASE=1" >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7
