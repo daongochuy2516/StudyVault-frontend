@@ -4,7 +4,6 @@ import { db } from './client';
 import { contentPath, normalizeMime, sha256Hex, withType } from './content';
 import { ApiError, fromPostgrest, isAmbiguousError } from './errors';
 import { deleteFilesQuietly, signDownloads, uploadFile } from './files';
-import { deleteItem } from './items';
 import { queryKeys } from './keys';
 import { callRpc, untypedDb } from './untyped';
 
@@ -350,49 +349,6 @@ export function useCreateFileItem(spaceId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.items.all });
       void qc.invalidateQueries({ queryKey: queryKeys.spaces.home });
-    },
-  });
-}
-
-// ---- Xoá mục kèm file -------------------------------------------------------------------------
-
-/** Đường dẫn R2 của mọi file thuộc mục (file pdf / html + asset gắn với mục). */
-export async function listItemContentPaths(itemId: string): Promise<string[]> {
-  const client = untypedDb();
-  const [files, assets] = await Promise.all([
-    client.from('item_files').select('storage_path').eq('item_id', itemId),
-    client.from('assets').select('storage_path').eq('item_id', itemId),
-  ]);
-  if (files.error) throw fromPostgrest(files.error);
-  if (assets.error) throw fromPostgrest(assets.error);
-  const rows = parse(z.array(z.object({ storage_path: z.string() })), [
-    ...(files.data ?? []),
-    ...(assets.data ?? []),
-  ]);
-  return [...new Set(rows.map((r) => r.storage_path))];
-}
-
-/**
- * Xoá mục rồi dọn file của nó trên R2 (DB cascade xoá item_files / assets; 004 cho xoá file của
- * mục đã xoá). Đường dẫn gom TRƯỚC khi xoá. Dọn R2 lỗi không ném ra (`cleaned` false).
- */
-export async function deleteItemWithFiles(itemId: string): Promise<{ cleaned: boolean }> {
-  const paths = await listItemContentPaths(itemId);
-  await deleteItem(itemId);
-  const cleaned = paths.length === 0 || (await deleteFilesQuietly('content', paths));
-  return { cleaned };
-}
-
-export function useDeleteItemWithFiles(spaceId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: deleteItemWithFiles,
-    onSuccess: (_r, itemId) => {
-      void qc.invalidateQueries({ queryKey: queryKeys.items.all });
-      void qc.invalidateQueries({ queryKey: queryKeys.spaces.home });
-      void qc.invalidateQueries({ queryKey: queryKeys.assets.bySpace(spaceId) });
-      qc.removeQueries({ queryKey: queryKeys.itemFiles.detail(itemId) });
-      qc.removeQueries({ queryKey: queryKeys.lessons.detail(itemId) });
     },
   });
 }

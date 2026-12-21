@@ -98,6 +98,11 @@ export interface QuizCache {
   purgeQuiz(identity: string, itemId: string): Promise<void>;
   purgeSpace(identity: string, spaceSlug: string): Promise<void>;
   clearIdentity(identity: string): Promise<void>;
+  /**
+   * Xoá bản lưu của mọi danh tính khác `identity` (bản của khách giữ lại): phiên của người trước bị
+   * gỡ mà app không thấy sự kiện đăng xuất (refresh token bị thu hồi lúc khởi động, phiên bị thay).
+   */
+  clearOthers(identity: string): Promise<void>;
 }
 
 function parseOr<T>(schema: z.ZodType<T>, value: unknown): T | null {
@@ -284,6 +289,15 @@ export function createQuizCache(store: OfflineStore, now: () => number = Date.no
     async clearIdentity(identity) {
       for (const name of ['quizzes', 'access'] as const) {
         await store.delete(name, await store.keys(name, prefix(identity)));
+      }
+    },
+    async clearOthers(identity) {
+      const keep = [prefix(identity), prefix(GUEST_IDENTITY)];
+      for (const name of ['quizzes', 'access'] as const) {
+        const doomed = (await store.keys(name, '')).filter(
+          (k) => !keep.some((p) => k.startsWith(p)),
+        );
+        if (doomed.length > 0) await store.delete(name, doomed);
       }
     },
   };

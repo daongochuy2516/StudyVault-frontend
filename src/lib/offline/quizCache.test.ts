@@ -86,6 +86,18 @@ describe('khoá theo danh tính', () => {
     expect(await cache.readQuiz(ACCOUNT, 'item-3')).not.toBeNull();
   });
 
+  it('clearOthers: xoá bản của mọi danh tính khác, giữ của mình và của khách', async () => {
+    const { cache, store } = setup();
+    await cache.save(input(ANON, 1));
+    await cache.save(input(ACCOUNT, 2, { spaceSlug: 'kinh-te-vi-mo' }));
+    await cache.save(input(GUEST_IDENTITY, 3));
+    await cache.clearOthers(ACCOUNT);
+    expect(store.dump()).toEqual({
+      quizzes: [`${ACCOUNT}:item-2`, `${GUEST_IDENTITY}:item-3`],
+      access: [`${ACCOUNT}:kinh-te-vi-mo`, `${GUEST_IDENTITY}:triet-hoc`],
+    });
+  });
+
   it('đăng xuất xoá hết bản của đúng danh tính đó', async () => {
     const { cache, store } = setup();
     await cache.save(input(ANON, 1));

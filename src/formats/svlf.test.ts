@@ -25,7 +25,7 @@ const FENCE = '```';
 // Ví dụ chép nguyên từ 07-content-formats.md §2.1 (prompt mẫu cũng chép đoạn này).
 const SPEC_EXAMPLE = `---
 format: studyvault.lesson
-version: 1
+version: 2
 title: Giải đề thi mẫu số 1 · Nhập môn tin học
 summary: Lời giải chi tiết 5 câu, có lưu đồ và code C.
 tags: [đề thi mẫu, lưu đồ]
@@ -90,7 +90,7 @@ describe('parseSvlf: ví dụ trong 07 §2.1', () => {
   it('tách front matter', () => {
     expect(r.data?.frontMatter).toEqual({
       format: 'studyvault.lesson',
-      version: 1,
+      version: 2,
       title: 'Giải đề thi mẫu số 1 · Nhập môn tin học',
       summary: 'Lời giải chi tiết 5 câu, có lưu đồ và code C.',
       tags: ['đề thi mẫu', 'lưu đồ'],
@@ -700,7 +700,7 @@ describe('xuất và payload lưu', () => {
     const d = {
       frontMatter: {
         format: 'studyvault.lesson' as const,
-        version: 1 as const,
+        version: 2 as const,
         title: 'Câu 1: "Đổi hệ" # 2',
         summary: 'true',
         tags: ['a, b', '123', 'thường'],

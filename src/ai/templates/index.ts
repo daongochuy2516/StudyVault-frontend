@@ -7,7 +7,14 @@ import { quizSolve } from './quizSolve';
 import type { PromptTemplate, TemplateId, TemplateOutput } from './types';
 
 export * from './types';
-export { BATCH_END, BATCH_MORE, SPEC_SVLF, SPEC_SVQF, SPEC_SVQF_RULES_SHORT } from './specs';
+export {
+  BATCH_END,
+  BATCH_MORE,
+  QUIZ_EMBED_EXAMPLE,
+  SPEC_SVLF,
+  SPEC_SVQF,
+  SPEC_SVQF_RULES_SHORT,
+} from './specs';
 export { choiceText, defaultOptions, fillTemplate, resolveOptions } from './options';
 export { lessonConvert, lessonSolveExam, quizExtract, quizGenerate, quizSolve };
 

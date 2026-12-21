@@ -13,6 +13,7 @@ import {
   visibilityLabelKey,
   visibilityTone,
 } from './spaces/spaceMeta';
+import { TopSpacesCard } from './status/TopSpacesCard';
 
 const RECENT_LIMIT = 5;
 
@@ -95,6 +96,8 @@ function AdminOverview() {
           </ButtonLink>
         </div>
       </section>
+
+      <TopSpacesCard />
 
       <section aria-labelledby="admin-recent" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">

@@ -50,6 +50,7 @@ const AdminSettingsPage = lazy(() => import('./features/admin/people/AdminSettin
 const PromptsPage = lazy(() => import('./features/admin/prompts/PromptsPage'));
 const TrashPage = lazy(() => import('./features/admin/trash/TrashPage'));
 const AuditPage = lazy(() => import('./features/admin/audit/AuditPage'));
+const StatusPage = lazy(() => import('./features/admin/status/StatusPage'));
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageSkeleton variant="detail" />}>{children}</Suspense>;
@@ -281,6 +282,17 @@ export const routes: RouteObject[] = [
               <RequireRole need="admin">
                 <Lazy>
                   <AuditPage />
+                </Lazy>
+              </RequireRole>
+            ),
+          },
+          {
+            // Tình trạng hệ thống (021_ops_stats): chỉ admin (route + admin_status()).
+            path: 'status',
+            element: (
+              <RequireRole need="admin">
+                <Lazy>
+                  <StatusPage />
                 </Lazy>
               </RequireRole>
             ),

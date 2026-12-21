@@ -9,6 +9,7 @@ import {
   type OfflineAccess,
 } from '../../api/offline';
 import { useSpaceAccess, type SpaceAccess } from '../../api/spaces';
+import { useRecordView } from '../../api/views';
 import { OfflineQuizList } from '../../components/PwaUpdater';
 import { LoadError, PageSkeleton } from '../../components/ui';
 import { t } from '../../i18n/t';
@@ -104,6 +105,8 @@ function OfflineAccessLoader({
  */
 function SpaceHome({ access }: { access: GateAccess }) {
   const items = useSpaceItems(access.space.id);
+  // Lượt xem trang không gian (P6-24): một lần mỗi phiên, không tính người sửa được.
+  useRecordView(access.space.id, null, access.can_edit !== true);
   if (isUnreachable(items)) {
     return <OfflineSpaceHome access={access} retry={() => void items.refetch()} />;
   }

@@ -2,6 +2,7 @@
 // evaluateAll chạy trong trình duyệt: cần kiểu DOM (tsconfig.node chỉ có lib ES).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { computeToc, readingMinutes } from '../../src/formats/svlf';
+import { purgeItemsWhere } from './support/trash';
 
 // Phase 6 batch B, WL (việc sót của batch A):
 // - chú thích (footnote) nhảy được ở bài học, cả xem liền lẫn dạng trang A4 (id và neo cùng một
@@ -110,9 +111,10 @@ async function createLesson(slug: string): Promise<string> {
   return id;
 }
 
+/** 022_lockdown: không xoá thẳng bảng items được nữa; tìm theo slug rồi trash_item → purge_item. */
 async function deleteLesson(slug: string) {
-  const admin = await token(ADMIN);
-  await rest(`items?slug=eq.${slug}&space_id=eq.${PUBLIC_SPACE}`, { method: 'DELETE' }, admin);
+  const target = { api: API, key: KEY, bearer: await token(ADMIN) };
+  await purgeItemsWhere(target, `slug=eq.${slug}&space_id=eq.${PUBLIC_SPACE}`);
 }
 
 async function login(page: Page, email: string, next: string) {

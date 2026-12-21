@@ -171,9 +171,20 @@ describe('QuizPlayer với tài khoản', () => {
   });
 
   it('phiên dở lưu từ trước chưa có attemptId thì được gán khi mở lại', async () => {
-    saveSession(localStorage, buildSession(quiz, config(), 1, Date.now()));
+    saveSession(localStorage, buildSession(quiz, config(), 1, Date.now()), undefined, 'user-1');
     renderPlayer('/?view=play');
     expect(await screen.findByText('Câu 1/2')).toBeInTheDocument();
     expect(savedSession().attemptId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('phiên dở của người khác trên cùng máy (tài khoản khác, khách) không mở lại được', async () => {
+    saveSession(localStorage, buildSession(quiz, config(), 1, Date.now()), undefined, 'user-2');
+    renderPlayer('/?view=play');
+    // Không có phiên của user-1: về màn thiết lập, phiên của user-2 còn nguyên.
+    expect(await screen.findByRole('button', { name: /Bắt đầu/ })).toBeInTheDocument();
+    expect(screen.queryByText('Câu 1/2')).toBeNull();
+    expect(
+      (JSON.parse(localStorage.getItem(sessionKey(ITEM)) ?? '{}') as { owner?: string }).owner,
+    ).toBe('user-2');
   });
 });

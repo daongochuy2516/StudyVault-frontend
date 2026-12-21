@@ -28,3 +28,5 @@ export { audit } from './audit';
 export { search } from './search';
 export { embeds } from './embeds';
 export { duplicate } from './duplicate';
+export { language } from './language';
+export { ops } from './ops';

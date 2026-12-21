@@ -1,6 +1,7 @@
 import { Pause, Play, Square, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, IconButton, cx } from '../../components/ui';
+import { getIntlLocale } from '../../i18n/locale';
 import { t } from '../../i18n/t';
 import {
   buildQueue,
@@ -41,7 +42,7 @@ function prefersReducedMotion(): boolean {
 }
 
 function formatRate(rate: number): string {
-  return `${rate.toLocaleString('vi-VN')}×`;
+  return `${rate.toLocaleString(getIntlLocale())}×`;
 }
 
 export interface ReadAloudBarProps {

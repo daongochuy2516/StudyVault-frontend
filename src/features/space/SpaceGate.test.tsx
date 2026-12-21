@@ -23,6 +23,8 @@ const h = vi.hoisted(() => ({
   slugs: [] as string[],
 }));
 
+// Beacon lượt xem (P6-24) gọi useMutation: test này không có QueryClientProvider.
+vi.mock('../../api/views', () => ({ useRecordView: () => undefined }));
 vi.mock('../../api/spaces', () => ({
   useSpaceAccess: (slug: string) => {
     h.slugs.push(slug);

@@ -59,6 +59,7 @@ describe('AccountMenu', () => {
       'Tiến độ của tôi',
       'Quản trị',
       'Hướng dẫn',
+      'English',
       'Đăng xuất',
     ]);
     expect(items[0]).toHaveFocus();
@@ -66,7 +67,7 @@ describe('AccountMenu', () => {
     await user.keyboard('{ArrowDown}');
     expect(items[1]).toHaveFocus();
     await user.keyboard('{ArrowUp}{ArrowUp}');
-    expect(items[4]).toHaveFocus();
+    expect(items[5]).toHaveFocus();
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();

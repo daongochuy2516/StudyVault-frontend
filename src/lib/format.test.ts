@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setLocale } from '../i18n/locale';
 import { formatBytes, formatCount, formatDate, formatRelative, formatTime } from './format';
 
 describe('formatDate', () => {
@@ -63,6 +64,24 @@ describe('formatCount', () => {
     expect(formatCount(0)).toBe('0');
     expect(formatCount(999)).toBe('999');
     expect(formatCount(1234)).toBe('1.234');
+    expect(formatCount(1234567)).toBe('1.234.567');
+  });
+});
+
+describe('theo ngôn ngữ đang hiển thị (W15)', () => {
+  it('tiếng Anh: số, dung lượng, thời gian tương đối kiểu Anh; ngày vẫn ngày/tháng/năm', async () => {
+    await setLocale('en');
+    try {
+      expect(formatCount(1234567)).toBe('1,234,567');
+      expect(formatBytes(1258291)).toBe('1.2 MB');
+      expect(formatDate('2026-12-21T12:00:00')).toBe('21/12/2026');
+      expect(formatTime(new Date('2026-01-05T20:30:00'))).toBe('20:30');
+      const now = new Date('2026-12-21T12:00:00Z');
+      expect(formatRelative('2026-12-21T11:55:00Z', now)).toBe('5 minutes ago');
+      expect(formatRelative('2026-12-24T12:00:00Z', now)).toBe('in 3 days');
+    } finally {
+      await setLocale('vi');
+    }
     expect(formatCount(1234567)).toBe('1.234.567');
   });
 });

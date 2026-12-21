@@ -1,11 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
-import { ChartNoAxesColumn, CircleHelp, LogOut, Shield, UserRound } from 'lucide-react';
+import { ChartNoAxesColumn, CircleHelp, Languages, LogOut, Shield, UserRound } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { signOut } from '../api/auth';
 import { errorMessage } from '../api/errors';
 import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n/t';
+import { useLocale } from '../i18n/useLocale';
+import { localeName, otherLocale, useChangeLocale } from './LanguageSwitcher';
 import { useNotify } from './ui';
 
 const itemClass =
@@ -38,6 +40,9 @@ export function AccountMenu() {
   // Mục cần focus khi menu vừa mở: 'first' hoặc 'last' (mở bằng ↑).
   const [focusOnOpen, setFocusOnOpen] = useState<'first' | 'last'>('first');
   const logout = useMutation({ mutationFn: signOut });
+  const locale = useLocale();
+  const [changeLocale, languageDialog] = useChangeLocale();
+  const nextLocale = otherLocale(locale);
 
   useEffect(() => {
     if (!open) return;
@@ -115,6 +120,7 @@ export function AccountMenu() {
 
   return (
     <div ref={rootRef} className="relative">
+      {languageDialog}
       <button
         ref={buttonRef}
         type="button"
@@ -123,6 +129,8 @@ export function AccountMenu() {
         aria-controls={open ? menuId : undefined}
         aria-label={t('menu.open')}
         data-tooltip={t('menu.open')}
+        // Đổi ngôn ngữ từ menu dựng lại cây con: LanguageProvider trả focus về nút này.
+        data-focus-key="account-menu"
         onClick={() => (open ? close(false) : openWith('first'))}
         onKeyDown={onButtonKeyDown}
         className="inline-flex size-11 items-center justify-center rounded-full transition-colors hover:bg-surface-2 sm:size-9"
@@ -181,6 +189,20 @@ export function AccountMenu() {
             >
               {t('menu.help')}
             </MenuLink>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className={itemClass}
+              aria-label={t('language.switchTo', { name: localeName(nextLocale) })}
+              onClick={() => {
+                close(true);
+                changeLocale(nextLocale);
+              }}
+            >
+              <Languages className="size-4 text-muted" aria-hidden="true" />
+              <span lang={nextLocale}>{localeName(nextLocale)}</span>
+            </button>
             <button
               type="button"
               role="menuitem"

@@ -8,6 +8,7 @@ import { InfoTab } from './InfoTab';
 import { ItemsTab } from './ItemsTab';
 import { MembersTab } from './MembersTab';
 import { AuditTab } from '../audit/AuditTab';
+import { ViewsTab } from './ViewsTab';
 
 /**
  * Quyền cần để thấy tab: 'edit' = sửa nội dung (biên tập viên cùng sửa trở lên); 'manage' = quản
@@ -47,6 +48,7 @@ export const SPACE_TABS: readonly SpaceTab[] = [
   { id: 'access', labelKey: 'admin.tab.access', Component: AccessTab, need: 'edit' },
   { id: 'members', labelKey: 'members.tab', Component: MembersTab, need: 'edit' },
   { id: 'audit', labelKey: 'audit.tab', Component: AuditTab, need: 'edit' },
+  { id: 'views', labelKey: 'ops.views.tab', Component: ViewsTab, need: 'edit' },
   {
     id: 'danger',
     labelKey: 'admin.tab.danger',

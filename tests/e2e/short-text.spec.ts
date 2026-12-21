@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { parseQuizInput } from '../../src/formats';
+import { purgeItem } from './support/trash';
 
 // P6-11 (câu short_text, đầu cuối) + P6-12 (lịch ôn hiện ở màn kết quả và /me). Spec tự tạo một
 // quiz short_text đã xuất bản trong không gian công khai của seed (triet-hoc), xoá khi xong.
@@ -61,7 +62,7 @@ async function adminRpc(request: APIRequestContext) {
     expect(res.ok(), `${fn}: ${await res.text()}`).toBeTruthy();
     return (await res.json()) as unknown;
   };
-  return { headers, rpc };
+  return { headers, rpc, token };
 }
 
 /** Tạo quiz short_text đã xuất bản, chạy `fn`, rồi xoá mục (kể cả khi test lỗi). */
@@ -74,7 +75,7 @@ async function withQuiz(
     rpc: (fn: string, data: unknown) => Promise<unknown>,
   ) => Promise<void>,
 ) {
-  const { headers, rpc } = await adminRpc(request);
+  const { headers, rpc, token } = await adminRpc(request);
   const slug = `short-text-${tag}-${Date.now()}`;
   const created = await request.post(`${API}/rest/v1/items`, {
     headers: { ...headers, Prefer: 'return=representation' },
@@ -86,7 +87,8 @@ async function withQuiz(
     await rpc('import_quiz', { p_item_id: id, p_payload: PAYLOAD, p_mode: 'replace_all' });
     await fn(slug, id, rpc);
   } finally {
-    await request.delete(`${API}/rest/v1/items?id=eq.${id}`, { headers });
+    // 022_lockdown: client không xoá thẳng bảng items; vào thùng rác rồi xoá vĩnh viễn.
+    await purgeItem({ api: API, key: KEY, bearer: token }, id);
   }
 }
 

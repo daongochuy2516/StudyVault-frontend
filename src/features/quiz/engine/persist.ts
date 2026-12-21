@@ -1,4 +1,7 @@
 // Lưu phiên dở (sv:quiz:{itemId}) và tiến độ của khách (sv:progress:v1) vào localStorage.
+// Phiên dở ghi kèm chủ (`owner`: uid tài khoản hoặc 'guest'; bản cũ không có = 'guest'): người
+// khác trên cùng máy không mở lại được phiên của người trước, "Xoá toàn bộ" của khách chỉ xoá
+// phiên của khách.
 // Nhận một đối tượng kiểu Storage để test dùng bộ nhớ trong. Dữ liệu hỏng không bao giờ ném lỗi:
 // trả mặc định (người dùng sửa tay, bản cũ, trình duyệt chặn storage).
 
@@ -17,6 +20,8 @@ export interface StorageLike {
 
 export const SESSION_KEY_PREFIX = 'sv:quiz:';
 export const PROGRESS_KEY = 'sv:progress:v1';
+/** Chủ của phiên dở khi làm bài với tư cách khách (hoặc xem trước). */
+export const GUEST_OWNER = 'guest';
 
 export function sessionKey(itemId: string): string {
   return `${SESSION_KEY_PREFIX}${itemId}`;
@@ -112,6 +117,7 @@ const sessionSchema = z.object({
 const savedSessionSchema = z.object({
   version: z.literal(SESSION_VERSION),
   savedAt: z.number(),
+  owner: z.string().min(1).optional(),
   session: sessionSchema,
 });
 
@@ -119,27 +125,67 @@ export interface SavedSession {
   version: typeof SESSION_VERSION;
   /** epoch ms lúc lưu: phiên không giới hạn giờ chỉ tính thời gian trang đang mở. */
   savedAt: number;
+  /** uid tài khoản làm bài, hoặc GUEST_OWNER. Bản lưu cũ không có = khách. */
+  owner?: string;
   session: Session;
+}
+
+/**
+ * Chủ của một giá trị phiên dở trong storage (chuỗi JSON thô): `owner`, thiếu = khách; JSON hỏng /
+ * không phải phiên → null. Dùng để dọn phiên của tài khoản khác (auth/identitySweep).
+ */
+export function sessionOwnerOf(raw: string | null): string | null {
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== 'object' || parsed === null || !('session' in parsed)) return null;
+    const owner = (parsed as { owner?: unknown }).owner;
+    return typeof owner === 'string' && owner !== '' ? owner : GUEST_OWNER;
+  } catch {
+    return null;
+  }
 }
 
 export function saveSession(
   storage: StorageLike,
   session: Session,
   now: number = Date.now(),
+  owner: string = GUEST_OWNER,
 ): boolean {
-  const saved: SavedSession = { version: SESSION_VERSION, savedAt: now, session };
+  const saved: SavedSession = { version: SESSION_VERSION, savedAt: now, owner, session };
   return writeJson(storage, sessionKey(session.itemId), saved);
 }
 
-/** Đọc phiên đã lưu (chưa đối chiếu quiz; gọi restoreSession sau). Hỏng / sai mục → null. */
-export function loadSession(storage: StorageLike, itemId: string): SavedSession | null {
+/**
+ * Đọc phiên đã lưu (chưa đối chiếu quiz; gọi restoreSession sau). Hỏng / sai mục / của người khác
+ * (owner khác; bản cũ không có owner là của khách) → null.
+ */
+export function loadSession(
+  storage: StorageLike,
+  itemId: string,
+  owner: string = GUEST_OWNER,
+): SavedSession | null {
   const r = savedSessionSchema.safeParse(readJson(storage, sessionKey(itemId)));
   if (!r.success || r.data.session.itemId !== itemId) return null;
+  if ((r.data.owner ?? GUEST_OWNER) !== owner) return null;
   return r.data;
 }
 
-export function clearSession(storage: StorageLike, itemId: string): void {
-  removeKey(storage, sessionKey(itemId));
+/** Xoá phiên dở của `owner` (phiên của người khác cùng khoá thì giữ nguyên). */
+export function clearSession(
+  storage: StorageLike,
+  itemId: string,
+  owner: string = GUEST_OWNER,
+): void {
+  const key = sessionKey(itemId);
+  let raw: string | null;
+  try {
+    raw = storage.getItem(key);
+  } catch {
+    return;
+  }
+  const current = sessionOwnerOf(raw);
+  if (current === null || current === owner) removeKey(storage, key);
 }
 
 function uniq(ids: readonly string[]): string[] {
@@ -476,7 +522,13 @@ function guestDataKeys(storage: StorageLike): string[] {
   const keys: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);
-    if (k && isGuestDataKey(k)) keys.push(k);
+    if (!k || !isGuestDataKey(k)) continue;
+    // Phiên dở của tài khoản (owner là uid) không phải dữ liệu của khách.
+    if (k.startsWith(SESSION_KEY_PREFIX)) {
+      const owner = sessionOwnerOf(storage.getItem(k));
+      if (owner !== null && owner !== GUEST_OWNER) continue;
+    }
+    keys.push(k);
   }
   return keys;
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { purgeSpace } from './support/trash';
 
 // P6-01 / P6-02 (W1): vai trò editor, không gian "Được mời" (restricted) và thành viên không gian.
 // Chạy trên Supabase local có seed, migration 011_editor_members và Edge Function admin-users
@@ -135,12 +136,15 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  const admin = await token(ADMIN);
-  if (created.spaceId) {
-    await rest(`spaces?id=eq.${created.spaceId}`, { method: 'DELETE' }, admin).catch(() => null);
-  }
-  for (const id of created.users) {
-    await adminUsers({ action: 'delete', id }).catch(() => null);
+  try {
+    // 022_lockdown: không xoá thẳng bảng spaces được; trash_space → purge_space (kèm mục).
+    if (created.spaceId) {
+      await purgeSpace({ api: API, key: KEY, bearer: await token(ADMIN) }, created.spaceId);
+    }
+  } finally {
+    for (const id of created.users) {
+      await adminUsers({ action: 'delete', id }).catch(() => null);
+    }
   }
 });
 

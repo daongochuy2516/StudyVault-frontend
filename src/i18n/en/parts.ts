@@ -1,0 +1,33 @@
+// Barrel của từ điển tiếng Anh, cùng tên part với src/i18n/vi/parts.ts (W15).
+// Mọi part của vi đều phải có ở đây (tsc ở en/index.ts và parity.test.ts bắt khi thiếu).
+export { common } from './common';
+export { ui } from './ui';
+export { language } from './language';
+export { api } from './api';
+export { content } from './content';
+export { auth } from './auth';
+export { space } from './space';
+export { admin } from './admin';
+export { people } from './people';
+export { quiz } from './quiz';
+export { quizAdmin } from './quizAdmin';
+export { importWizard } from './importWizard';
+export { lessonAdmin } from './lessonAdmin';
+export { help } from './help';
+export { reader } from './reader';
+export { progress } from './progress';
+export { lessonReader } from './lessonReader';
+export { fileItem } from './fileItem';
+export { members } from './members';
+export { review } from './review';
+export { readerExtras } from './readerExtras';
+export { importHistory } from './importHistory';
+export { emailAuth } from './emailAuth';
+export { annotations } from './annotations';
+export { pwa } from './pwa';
+export { trash } from './trash';
+export { audit } from './audit';
+export { search } from './search';
+export { embeds } from './embeds';
+export { duplicate } from './duplicate';
+export { ops } from './ops';

@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { parseQuizInput } from '../../src/formats';
+import { purgeItem } from './support/trash';
 
 // P6-20 (D-40): PWA + quiz offline. Chạy trên bản build (vite preview), cần service worker thật.
 // Playwright mặc định cho phép SW (serviceWorkers 'allow'); ghi rõ để không phụ thuộc cấu hình chung.
@@ -181,7 +182,7 @@ test.describe('quiz offline (cần Supabase local có seed)', () => {
     }
   });
 
-  test('tài khoản thứ hai trên cùng máy không đọc được bản lưu (còn nguyên) của tài khoản trước', async ({
+  test('tài khoản thứ hai trên cùng máy không đọc được bản lưu của tài khoản trước, và bản đó bị dọn', async ({
     page,
     context,
     request,
@@ -197,8 +198,9 @@ test.describe('quiz offline (cần Supabase local có seed)', () => {
     const memberKey = `${member}:c0000000-0000-4000-8000-000000000010`;
     await expect.poll(() => offlineKeys(page)).toContainEqual(memberKey);
 
-    // Phiên của admin thay chỗ phiên member trong localStorage (không có SIGNED_OUT nào chạy,
-    // nên bản của member vẫn nằm trong IndexedDB).
+    // Phiên của admin thay chỗ phiên member trong localStorage (không có SIGNED_OUT nào chạy).
+    // Lần mở sau biết danh tính là admin (phiên còn lưu, kể cả khi mất mạng) nên dọn bản lưu của
+    // mọi danh tính khác (review bảo mật đóng Phase 6).
     const login = await request.post(`${API}/auth/v1/token?grant_type=password`, {
       headers: { apikey: KEY },
       data: { email: 'admin@studyvault.test', password: PASSWORD },
@@ -219,7 +221,7 @@ test.describe('quiz offline (cần Supabase local có seed)', () => {
       await page.reload();
       await expectOfflineUnavailable(page);
       await expect(page.getByRole('button', { name: /quiz đã lưu/ })).toHaveCount(0);
-      expect(await offlineKeys(page)).toContainEqual(memberKey);
+      await expect.poll(() => offlineKeys(page)).not.toContainEqual(memberKey);
     } finally {
       await context.setOffline(false);
     }
@@ -312,7 +314,8 @@ async function createPasswordSpaceQuiz(request: APIRequestContext) {
     id,
     slug,
     cleanup: async () => {
-      await request.delete(`${API}/rest/v1/items?id=eq.${id}`, { headers });
+      // 022_lockdown: client không xoá thẳng bảng items; vào thùng rác rồi xoá vĩnh viễn.
+      await purgeItem({ api: API, key: KEY, bearer: token }, id);
     },
   };
 }

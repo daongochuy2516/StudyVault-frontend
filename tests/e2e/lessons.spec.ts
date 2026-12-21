@@ -2,6 +2,7 @@
 // page.evaluate chạy trong trình duyệt: cần kiểu DOM (tsconfig.node chỉ có lib ES).
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { makePdf } from '../../src/components/pdf/testing/makePdf';
+import { purgeItemsWhere } from './support/trash';
 
 // P4-33: bài học (soạn → lưu → người đọc nhảy theo mục lục), mục PDF / HTML, wizard nhập bài học
 // SVLF. Chạy trên Supabase local có seed (E2E_SUPABASE=1).
@@ -136,7 +137,10 @@ async function login(page: Page, email: string, next: string) {
   await expect(page).toHaveURL(new RegExp(next.replace(/[/?]/g, '\\$&')));
 }
 
-/** Dọn mục test tạo ra (xoá cứng bằng quyền admin qua REST, như nút Xoá của tab Mục). */
+/**
+ * Dọn mục test tạo ra bằng quyền admin, như nút Xoá của tab Mục: 022_lockdown không cho xoá thẳng
+ * bảng items nữa nên đi trash_item → purge_item.
+ */
 async function deleteItemsBySlug(slugs: string[]) {
   if (slugs.length === 0) return;
   const auth = await fetch(`${API}/auth/v1/token?grant_type=password`, {
@@ -144,11 +148,10 @@ async function deleteItemsBySlug(slugs: string[]) {
     headers: { apikey: PUBLISHABLE_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({ email: ADMIN, password: PASSWORD }),
   });
+  if (!auth.ok) throw new Error(`token ${ADMIN}: ${auth.status} ${await auth.text()}`);
   const { access_token } = (await auth.json()) as { access_token: string };
-  await fetch(`${API}/rest/v1/items?slug=in.(${slugs.join(',')})`, {
-    method: 'DELETE',
-    headers: { apikey: PUBLISHABLE_KEY, authorization: `Bearer ${access_token}` },
-  });
+  const target = { api: API, key: PUBLISHABLE_KEY, bearer: access_token };
+  await purgeItemsWhere(target, `slug=in.(${slugs.join(',')})`);
 }
 
 const unique = (prefix: string) =>

@@ -108,16 +108,8 @@ export async function updateItem(
   if (error) throw fromPostgrest(error);
 }
 
-/**
- * Xoá cứng thẳng bảng (đường cũ, policy DELETE còn tới W16). Giao diện xoá = chuyển vào thùng rác
- * (`useItemMutations().remove` → trash_item); xoá vĩnh viễn qua purge_item ở /admin/trash.
- * @deprecated Dùng trashItem / purgeItem (src/api/trash.ts).
- */
-export async function deleteItem(id: string) {
-  const { error, count } = await db().from('items').delete({ count: 'exact' }).eq('id', id);
-  if (error) throw fromPostgrest(error);
-  if (count === 0) throw new ApiError('forbidden');
-}
+// Không có hàm xoá thẳng bảng items: 022_lockdown thu quyền DELETE của client. Xoá ở giao diện =
+// chuyển vào thùng rác (`useItemMutations().remove` → trash_item); xoá vĩnh viễn = purge_item.
 
 export async function reorderItems(spaceId: string, ids: string[]) {
   const { error } = await db().rpc('reorder_items', { p_space_id: spaceId, p_ids: ids });

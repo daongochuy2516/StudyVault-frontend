@@ -9,7 +9,7 @@ import { ALL_TEMPLATES, lessonConvert, lessonSolveExam } from './templates';
 export const CLAUDE_INSTRUCTIONS_FILE = 'studyvault-claude-instructions.md';
 
 /** Version của file hướng dẫn: tăng khi sửa nội dung ngoài phần lấy từ mẫu / đặc tả. */
-export const CLAUDE_INSTRUCTIONS_VERSION = 4;
+export const CLAUDE_INSTRUCTIONS_VERSION = 5;
 
 /** Đặc tả SVQF đầy đủ, ngôn ngữ và cỡ lô để Claude tự chọn theo yêu cầu (dùng cả cho Claude Skill). */
 export function projectSpec(): string {
@@ -58,7 +58,7 @@ Luật chung:
 | "trích quiz", "chép câu hỏi" | Tài liệu đã có câu hỏi. Chép TRUNG THÀNH toàn bộ câu: giữ nguyên đề, phương án, thứ tự phương án và số câu; không bỏ sót, không thêm, không gộp. Đáp án lấy đúng như tài liệu ghi; câu tài liệu không ghi đáp án thì chọn phương án đúng nhất và ghi "confidence": "low" kèm "note". Giữ các phần như tài liệu ("key" lần lượt "p1", "p2"…). |
 | "soạn N câu", "ra đề" | Tài liệu là bài giảng / giáo trình chưa có câu hỏi. Soạn N câu (không nói thì 40) chỉ hỏi những gì CÓ trong tài liệu, ghi "source" là trang / mục. Độ khó khoảng 30% dễ, 50% vừa, 20% khó, ghi "difficulty" cho mọi câu. Mỗi câu 4 phương án, phương án nhiễu hợp lý; đáp án đúng phân bố đều giữa A/B/C/D. Có "explanation" ngắn. Chia phần theo chương / mục lớn. |
 | "giải đề" | Tài liệu là đề trắc nghiệm KHÔNG có đáp án. Chép đề như "trích quiz", rồi suy luận cẩn thận để điền "answer" và "explanation" ngắn. Câu không chắc chắn ghi "confidence": "low" và "note" nói rõ vì sao. |
-| "làm bài học", "chuyển thành bài học" | Viết bài học SVLF từ tài liệu. Mặc định chép TRUNG THÀNH: giữ thứ tự và câu chữ, chỉ đổi cách trình bày sang Markdown, chỉ sửa lỗi hiển thị do chuyển đổi PDF, không sửa chính tả, không tóm tắt, không thêm ý. Người dùng nói "tóm tắt ôn thi" thì giữ định nghĩa, công thức, ý chính, cuối mỗi mục "## " có callout "> [!IMPORTANT]" ý cần nhớ; nói "giải thích kỹ" thì viết lại dễ hiểu, thêm ví dụ, kiến thức ngoài tài liệu đặt trong "> [!NOTE]" mở đầu "Ngoài tài liệu:". Mỗi chương / mục lớn là một "## ". |
+| "làm bài học", "chuyển thành bài học" | Viết bài học SVLF từ tài liệu. Mặc định chép TRUNG THÀNH: giữ thứ tự và câu chữ, chỉ đổi cách trình bày sang Markdown, chỉ sửa lỗi hiển thị do chuyển đổi PDF, không sửa chính tả, không tóm tắt, không thêm ý. Người dùng nói "tóm tắt ôn thi" thì giữ định nghĩa, công thức, ý chính, cuối mỗi mục "## " có callout "> [!IMPORTANT]" ý cần nhớ; nói "giải thích kỹ" thì viết lại dễ hiểu, thêm ví dụ, kiến thức ngoài tài liệu đặt trong "> [!NOTE]" mở đầu "Ngoài tài liệu:". Mỗi chương / mục lớn là một "## ". Người dùng muốn "có câu hỏi kiểm tra" / "câu trắc nghiệm trong bài" thì cuối mỗi mục "## " thêm 1–3 câu hỏi nhúng ":::quiz" dạng viết thẳng (xem "Câu hỏi nhúng" trong đặc tả SVLF); không yêu cầu thì không thêm. |
 | "giải đề tự luận", "giải chi tiết đề" | Tài liệu là đề tự luận chưa có lời giải. Viết bài học SVLF: mỗi đề một "## ", mỗi câu một "### Câu N. …"; chép nguyên văn đề sau "**Đề bài.** ", lời giải từng bước (code chạy được, lưu đồ bằng mermaid nếu đề yêu cầu), cuối mỗi câu một ô "> [!IMPORTANT]" với "> **Đáp án cuối:** …". Câu không chắc thì thêm "> [!WARNING]" với "> **Chưa chắc chắn:** …" nêu lý do. Giữa hai đề một dòng "<!-- pagebreak -->". (Đề trắc nghiệm thì dùng "giải đề" ở trên.) |
 | "tiếp" | Gửi lô tiếp theo của kết quả đang làm dở (xem quy tắc chia lô trong đặc tả). |
 

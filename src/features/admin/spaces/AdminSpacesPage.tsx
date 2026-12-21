@@ -35,14 +35,17 @@ import {
 type VisibilityFilter = 'all' | 'public' | 'password' | 'members' | 'restricted' | 'private';
 type StatusFilter = 'all' | 'draft' | 'published';
 
-const VISIBILITY_OPTIONS: readonly SelectOption<VisibilityFilter>[] = [
-  { value: 'all', label: t('admin.filter.allVisibility') },
-  { value: 'public', label: t('admin.visibility.public') },
-  { value: 'password', label: t('admin.visibility.password') },
-  { value: 'members', label: t('admin.visibility.members') },
-  { value: 'restricted', label: t('admin.visibility.restricted') },
-  { value: 'private', label: t('admin.visibility.private') },
-];
+// Nhãn dịch lúc render (không gọi t() khi module nạp: đổi ngôn ngữ sau đó sẽ không cập nhật).
+function visibilityOptions(): SelectOption<VisibilityFilter>[] {
+  return [
+    { value: 'all', label: t('admin.filter.allVisibility') },
+    { value: 'public', label: t('admin.visibility.public') },
+    { value: 'password', label: t('admin.visibility.password') },
+    { value: 'members', label: t('admin.visibility.members') },
+    { value: 'restricted', label: t('admin.visibility.restricted') },
+    { value: 'private', label: t('admin.visibility.private') },
+  ];
+}
 
 /** Đánh dấu lần ghi URL do chính ô tìm kiếm (history state), để không ghi đè chữ đang gõ. */
 const SEARCH_BOX_STATE = { svSearchBox: true } as const;
@@ -51,11 +54,13 @@ function isSearchBoxState(state: unknown): boolean {
   return typeof state === 'object' && state !== null && 'svSearchBox' in state;
 }
 
-const STATUS_OPTIONS: readonly SelectOption<StatusFilter>[] = [
-  { value: 'all', label: t('admin.filter.allStatus') },
-  { value: 'published', label: t('admin.status.published') },
-  { value: 'draft', label: t('admin.status.draft') },
-];
+function statusOptions(): SelectOption<StatusFilter>[] {
+  return [
+    { value: 'all', label: t('admin.filter.allStatus') },
+    { value: 'published', label: t('admin.status.published') },
+    { value: 'draft', label: t('admin.status.draft') },
+  ];
+}
 
 export default function AdminSpacesPage() {
   const spaces = useAdminSpaces();
@@ -163,7 +168,7 @@ export default function AdminSpacesPage() {
                 <Select
                   {...c}
                   label={t('admin.filter.visibility')}
-                  options={VISIBILITY_OPTIONS}
+                  options={visibilityOptions()}
                   value={filters.visibility ?? 'all'}
                   onChange={(v) => setParam('visibility', v === 'all' ? null : v)}
                 />
@@ -174,7 +179,7 @@ export default function AdminSpacesPage() {
                 <Select
                   {...c}
                   label={t('admin.filter.status')}
-                  options={STATUS_OPTIONS}
+                  options={statusOptions()}
                   value={filters.status ?? 'all'}
                   onChange={(v) => setParam('status', v === 'all' ? null : v)}
                 />
@@ -208,7 +213,12 @@ export default function AdminSpacesPage() {
                   key={s.id}
                   space={s}
                   coEdit={meId !== null && s.owner_id !== meId}
-                  onDuplicate={canCreateSpace ? openDuplicate : undefined}
+                  // Nhân bản cả không gian: chỉ chủ hoặc admin (022_lockdown, D-44).
+                  onDuplicate={
+                    canCreateSpace && (meId === null || s.owner_id === meId)
+                      ? openDuplicate
+                      : undefined
+                  }
                 />
               ))}
             </ul>

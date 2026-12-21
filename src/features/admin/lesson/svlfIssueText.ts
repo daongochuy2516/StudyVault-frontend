@@ -86,6 +86,10 @@ export function svlfIssueMessage(issue: Pick<SvlfIssue, 'code' | 'path' | 'param
       return t('embeds.issue.W_QUIZ_JSON');
     case 'W_QUIZ_QUESTION':
       return quizQuestionMessage(p);
+    case 'W_QUIZ_ESCAPE':
+      return t('embeds.issue.W_QUIZ_ESCAPE', { seq: str(p.seq), fixed: `\\${str(p.seq)}` });
+    case 'W_QUIZ_PREFIX':
+      return t('embeds.issue.W_QUIZ_PREFIX');
   }
 }
 

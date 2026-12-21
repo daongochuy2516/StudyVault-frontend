@@ -14,6 +14,8 @@ export default defineConfig({
     // Bản build có service worker (PWA, D-40). Khi SW điều khiển trang, page.route có thể không thấy
     // request (ví dụ R2 giả trong lessons.spec). Chặn SW mặc định; pwa.spec.ts tự bật lại.
     serviceWorkers: 'block',
+    // Chromium mặc định en-US sẽ gợi ý giao diện tiếng Anh (W15); test viết theo chuỗi tiếng Việt.
+    locale: 'vi-VN',
   },
   projects: [
     {

@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   dupSpace: vi.fn<(v: unknown) => Promise<unknown>>(),
   copy: vi.fn<(v: CopyVars) => Promise<FailedFileCopy[]>>(),
   spaces: { current: null as unknown },
+  rights: { current: null as unknown },
 }));
 
 const SPACES_OK = {
@@ -47,6 +48,7 @@ vi.mock('../../../api/spaces', async (importOriginal) => {
   return {
     ...actual,
     useAdminSpaces: () => m.spaces.current,
+    useSpaceRights: () => m.rights.current,
   };
 });
 
@@ -81,9 +83,30 @@ beforeEach(() => {
   m.dupSpace.mockReset();
   m.copy.mockReset();
   m.spaces.current = SPACES_OK;
+  m.rights.current = { data: { canEdit: true, canManage: true } };
 });
 
 describe('DuplicateDialog', () => {
+  it('người cùng sửa (không quản lý không gian nguồn): chỉ chép trong không gian này, có giải thích', async () => {
+    const user = userEvent.setup();
+    m.rights.current = { data: { canEdit: true, canManage: false } };
+    m.dupItem.mockResolvedValue({
+      item_id: 'n1',
+      space_id: 'sp1',
+      slug: 'de-1-ban-sao',
+      file_copies: [],
+    });
+    renderDialog(ITEM);
+
+    expect(screen.getByText(/chỉ nhân bản được trong không gian này/)).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Chép vào không gian' }));
+    expect(screen.queryByRole('option', { name: /Toán/ })).toBeNull();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Nhân bản' }));
+    await waitFor(() => expect(m.dupItem).toHaveBeenCalled());
+    expect(m.dupItem.mock.calls[0]![0]).toMatchObject({ itemId: 'i1', targetSpaceId: 'sp1' });
+  });
+
   it('điền sẵn tiêu đề "(bản sao)" và slug "-ban-sao"; nhân bản sang không gian khác rồi chép file', async () => {
     const user = userEvent.setup();
     m.dupItem.mockResolvedValue({

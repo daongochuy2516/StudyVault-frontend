@@ -59,6 +59,13 @@ const options: readonly TemplateOption[] = [
     hint: 'Cuối mỗi mục chính có 2–4 câu hỏi, đáp án giấu trong khối gập.',
     default: false,
   },
+  {
+    key: 'withQuiz',
+    kind: 'boolean',
+    label: 'Câu hỏi kiểm tra cuối mỗi mục',
+    hint: 'Cuối mỗi mục chính có 1–3 câu trắc nghiệm người học chọn đáp án ngay trong bài (khối :::quiz); web chấm và hiện giải thích.',
+    default: false,
+  },
   lessonLanguageOption,
   {
     key: 'batchSize',
@@ -75,6 +82,10 @@ const options: readonly TemplateOption[] = [
 const SELF_CHECK_ON =
   'cuối mỗi mục "## " thêm mục con "### Tự kiểm tra" gồm 2–4 câu hỏi ngắn về nội dung mục đó, đánh số "1. ", "2. "…; đáp án mỗi câu đặt trong khối gập <details> với <summary>Xem đáp án</summary>. Mục con này là phần cuối cùng của mục "## ": đặt sau callout ý cần nhớ (nếu có) và sau mọi mục con khác. Câu hỏi và đáp án chỉ dựa trên tài liệu.';
 const SELF_CHECK_OFF = 'không thêm câu hỏi tự kiểm tra.';
+
+/** Dòng "Câu hỏi nhúng" khi bật `withQuiz` (Claude Skill dùng lại khi người dùng xin "có câu hỏi kiểm tra"). */
+export const QUIZ_ON = `cuối mỗi mục "## " thêm 1–3 câu hỏi nhúng ":::quiz" dạng viết thẳng (theo quy tắc "Câu hỏi nhúng" của đặc tả bên dưới), hỏi ý chính của mục đó: chủ yếu "single" với 3–4 phương án, phương án nhiễu hợp lý, đáp án đúng không dồn vào một chữ cái, mỗi câu có "explanation" ngắn. Đặt các khối sau callout ý cần nhớ (nếu có) và trước mục con "### Tự kiểm tra" (nếu có). Mục chỉ có vài dòng (lời nói đầu, giới thiệu) thì bỏ qua. Câu hỏi và đáp án chỉ dựa trên tài liệu. Trước khi trả lời kiểm lại từng khối: JSON hợp lệ, có dòng ":::" đóng, "answer" đúng phương án.`;
+const QUIZ_OFF = 'không thêm khối ":::quiz".';
 
 /**
  * Thêm vào câu "Ngôn ngữ" khi chọn dịch (vi / en) cùng phong cách giữ sát tài liệu: nói rõ dịch thắng
@@ -96,6 +107,7 @@ NHIỆM VỤ: Viết một bài học theo định dạng SVLF bên dưới từ
 - Cấu trúc: mỗi chương / mục lớn của tài liệu là một "## ", mục nhỏ là "### ". Đoạn văn ngắn; liệt kê dùng
   gạch đầu dòng; so sánh nhiều tiêu chí dùng bảng; hình vẽ đơn giản (lưu đồ, sơ đồ khối, cây) vẽ lại bằng Mermaid.
 - Tự kiểm tra: {{selfCheckText}}
+- Câu hỏi nhúng: {{quizText}}
 - "title" là tên tài liệu (chỉ chuyển một chương thì là tên chương); "summary" là một câu nói bài học gồm những gì;
   "tags" gồm 2–5 thẻ chủ đề.
 - Ở mọi phong cách: giữ chính xác thuật ngữ, công thức, số liệu, tên riêng và code của tài liệu; không bịa nội dung,
@@ -155,13 +167,14 @@ function vars(opts?: Record<string, unknown>): Record<string, OptionValue> {
         ? `${choiceText(options, values, 'language')} ${FAITHFUL_TRANSLATE_TEXT}`
         : choiceText(options, values, 'language'),
     selfCheckText: values.withSelfCheck ? SELF_CHECK_ON : SELF_CHECK_OFF,
+    quizText: values.withQuiz ? QUIZ_ON : QUIZ_OFF,
     SPEC_SVLF: renderLessonSpec(batchRule(Number(values.batchSize))),
   };
 }
 
 export const lessonConvert: PromptTemplate = {
   id: 'lesson-convert',
-  version: 2,
+  version: 3,
   output: 'svlf',
   outputVersion: SVLF_VERSION,
   title: 'Chuyển tài liệu thành bài học',

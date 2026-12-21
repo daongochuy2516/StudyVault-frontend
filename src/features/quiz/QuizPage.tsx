@@ -15,6 +15,7 @@ import {
   buildSession,
   clearSession,
   finish,
+  GUEST_OWNER,
   liveStats,
   loadSession,
   newlyGraded,
@@ -57,17 +58,17 @@ export interface QuizPageProps {
  * Phiên lưu từ trước Phase 5 chưa có attemptId: gán và lưu ngay, để các lần ghi từng câu sau
  * khi tải lại trang vẫn thuộc cùng một lượt.
  */
-function loadInitialSession(quiz: QuizData, storage: StorageLike): Session | null {
-  const saved = loadSession(storage, quiz.item_id);
+function loadInitialSession(quiz: QuizData, storage: StorageLike, owner: string): Session | null {
+  const saved = loadSession(storage, quiz.item_id, owner);
   if (!saved) return null;
   const session = restoreSession(saved, quiz);
   if (!session) {
-    clearSession(storage, quiz.item_id);
+    clearSession(storage, quiz.item_id, owner);
     return null;
   }
   if (session.attemptId) return session;
   const withId = { ...session, attemptId: crypto.randomUUID() };
-  saveSession(storage, withId);
+  saveSession(storage, withId, undefined, owner);
   return withId;
 }
 
@@ -106,14 +107,24 @@ export function QuizPlayer({ storage: storageProp, account = null, ...props }: Q
   // Hai component riêng thay vì gọi cả hai hook: khách không cần QueryClientProvider.
   // Đổi tài khoản thì QuizPage đổi key nên trình làm bài dựng lại từ đầu.
   if (account !== null && storageProp === undefined) {
-    return <AccountQuizPlayer {...props} storage={storage} guest={guest} account={account} />;
+    return (
+      <AccountQuizPlayer
+        {...props}
+        storage={storage}
+        guest={guest}
+        owner={account.userId}
+        account={account}
+      />
+    );
   }
-  return <LocalQuizPlayer {...props} storage={storage} guest={guest} />;
+  return <LocalQuizPlayer {...props} storage={storage} guest={guest} owner={GUEST_OWNER} />;
 }
 
 interface QuizPlayerCoreProps extends Omit<QuizPlayerProps, 'storage' | 'account'> {
   storage: StorageLike;
   guest: GuestProgressStore;
+  /** Chủ của phiên dở trên máy: uid tài khoản hoặc GUEST_OWNER (phiên người khác không mở lại). */
+  owner: string;
 }
 
 /** Ôn tập ngắt quãng của tài khoản (P6-12, 013_srs). Khách / xem trước: không có. */
@@ -165,6 +176,7 @@ function QuizPlayerCore({
   backLabel,
   storage,
   guest: store,
+  owner,
   progress,
   srs = null,
 }: QuizPlayerCoreProps & { progress: ProgressStore; srs?: SrsState | null }) {
@@ -181,7 +193,9 @@ function QuizPlayerCore({
     [quiz.sections],
   );
 
-  const [session, setSession] = useState<Session | null>(() => loadInitialSession(quiz, storage));
+  const [session, setSession] = useState<Session | null>(() =>
+    loadInitialSession(quiz, storage, owner),
+  );
   const sessionRef = useRef(session);
   const [draft, setDraft] = useState<SetupDraft>(() => initialDraft(quiz, store.progress.prefs));
   const [dataOpen, setDataOpen] = useState(false);
@@ -198,10 +212,10 @@ function QuizPlayerCore({
     (next: Session | null) => {
       sessionRef.current = next;
       setSession(next);
-      if (next) saveSession(storage, next);
-      else clearSession(storage, itemId);
+      if (next) saveSession(storage, next, undefined, owner);
+      else clearSession(storage, itemId, owner);
     },
-    [itemId, storage],
+    [itemId, owner, storage],
   );
 
   // Quiz tải lại có nội dung khác (người soạn vừa sửa) trong lúc trang đang mở: đối chiếu phiên

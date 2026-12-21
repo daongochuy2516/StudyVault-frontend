@@ -9,6 +9,8 @@ import { ItemPage } from './ItemPage';
 
 const h = vi.hoisted(() => ({ items: [] as Item[] }));
 
+// Beacon lượt xem (P6-24) gọi useMutation: test này không có QueryClientProvider.
+vi.mock('../../api/views', () => ({ useRecordView: () => undefined }));
 vi.mock('../../api/items', async (orig) => ({
   ...(await orig<typeof import('../../api/items')>()),
   useSpaceItems: () => ({

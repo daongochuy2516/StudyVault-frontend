@@ -9,12 +9,13 @@ import { SVLF_VERSION, SVQF_VERSION } from '../formats';
 import { projectLessonSpec, projectSpec } from './instructions';
 import { overridesById, withOverride, type PromptOverride } from './overrides';
 import { ALL_TEMPLATES, BATCH_END, BATCH_MORE } from './templates';
+import { QUIZ_ON } from './templates/lessonConvert';
 import type { PromptTemplate } from './templates/types';
 
 export const SKILL_NAME = 'studyvault-import';
 export const SKILL_ZIP_FILE = 'studyvault-import-skill.zip';
 /** Tăng khi sửa nội dung SKILL.md ngoài phần lấy từ mẫu / đặc tả. */
-export const SKILL_VERSION = 1;
+export const SKILL_VERSION = 2;
 
 export const SKILL_DESCRIPTION =
   'Chuyển tài liệu học (PDF, Word, slide, ảnh chụp) thành nội dung nhập vào web học tập StudyVault: ' +
@@ -27,8 +28,17 @@ const WHEN: Record<string, string> = {
   'quiz-extract': 'Tài liệu đã có câu hỏi trắc nghiệm: "trích quiz", "chép câu hỏi"',
   'quiz-generate': 'Tài liệu là bài giảng / giáo trình chưa có câu hỏi: "soạn N câu", "ra đề"',
   'quiz-solve': 'Có đề trắc nghiệm nhưng không có đáp án: "giải đề"',
-  'lesson-convert': 'Biến tài liệu thành bài học đọc trên điện thoại: "làm bài học"',
+  'lesson-convert':
+    'Biến tài liệu thành bài học đọc trên điện thoại: "làm bài học" (thêm "có câu hỏi kiểm tra" nếu muốn câu trắc nghiệm :::quiz trong bài)',
   'lesson-solve-exam': 'Đề tự luận chưa có lời giải: "giải đề tự luận", "giải chi tiết đề"',
+};
+
+/**
+ * Ghi chú thêm vào đầu file mẫu: prompt trong file ghi tuỳ chọn mặc định (vd. không thêm `:::quiz`),
+ * nên yêu cầu ở bảng WHEN mà mặc định tắt phải nói rõ dòng nào đổi thành gì (không thì hai file mâu thuẫn).
+ */
+const TEMPLATE_NOTES: Record<string, string> = {
+  'lesson-convert': `Người dùng muốn "có câu hỏi kiểm tra" / "câu trắc nghiệm trong bài" thì dòng "Câu hỏi nhúng" của prompt đổi thành: ${QUIZ_ON}`,
 };
 
 /** Phần trong khối ```json / ````markdown của ví dụ đầu ra (bỏ dòng trạng thái lô). */
@@ -47,9 +57,10 @@ function exampleExt(template: PromptTemplate): string {
 }
 
 function templateFile(template: PromptTemplate, overridden: boolean): string {
-  const note = overridden
-    ? '\n> Bản này do admin sửa trong web StudyVault (ghi đè bản mặc định).'
-    : '';
+  const extra = TEMPLATE_NOTES[template.id];
+  const note =
+    (extra ? `\n> ${extra}` : '') +
+    (overridden ? '\n> Bản này do admin sửa trong web StudyVault (ghi đè bản mặc định).' : '');
   return `# ${template.title} (${template.id} v${template.version})
 
 > ${template.description}

@@ -62,7 +62,7 @@ export const lessonAdmin = {
   'lessonAdmin.issue.E_YAML':
     'Front matter sai cú pháp (mỗi khoá một dòng "khoá: giá trị", đóng bằng dòng ---).',
   'lessonAdmin.issue.E_FORMAT':
-    'Không phải SVLF v1: cần "format: studyvault.lesson" và "version: 1".',
+    'Không phải SVLF: cần "format: studyvault.lesson" và "version: 2" (bài cũ ghi "version: 1" vẫn được nhận).',
   'lessonAdmin.issue.E_REQUIRED': 'Thiếu {field}.',
   'lessonAdmin.issue.E_INVALID': '{field} không hợp lệ.',
   'lessonAdmin.issue.E_LIMIT': '{field} vượt giới hạn ({max}).',
@@ -173,7 +173,7 @@ export const lessonAdmin = {
   'importLesson.paste.hint':
     'Dán nguyên câu trả lời của Claude (khối ````markdown). Bài chia nhiều lô thì dán từng lô theo thứ tự: thân bài các lô được nối lại, front matter lấy của lô 1.',
   'importLesson.paste.placeholder':
-    '````markdown\n---\nformat: studyvault.lesson\nversion: 1\ntitle: …\n---\n…\n````',
+    '````markdown\n---\nformat: studyvault.lesson\nversion: 2\ntitle: …\n---\n…\n````',
   'importLesson.paste.live': 'Đọc được bài “{title}” · {sections} mục · khoảng {minutes} phút đọc',
   'importLesson.paste.liveErrors': 'Chưa đọc được bài: {errors} lỗi (xem ở bước Kiểm tra)',
   'importLesson.paste.blocks': '{count} khối markdown',

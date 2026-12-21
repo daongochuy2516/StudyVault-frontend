@@ -9,6 +9,7 @@ import {
   emptyProgress,
   estimateBytes,
   exportProgress,
+  GUEST_OWNER,
   importProgress,
   loadProgress,
   loadSession,
@@ -21,6 +22,7 @@ import {
   saveProgress,
   saveSession,
   sessionKey,
+  sessionOwnerOf,
   setPrefs,
   wrongIds,
   type GuestPrefs,
@@ -49,7 +51,7 @@ describe('lưu / đọc phiên', () => {
     s = toggleFlag(s, 's1-2');
     expect(saveSession(store, s, T0 + 1000)).toBe(true);
     const saved = loadSession(store, 'item-1');
-    expect(saved).toEqual({ version: 1, savedAt: T0 + 1000, session: s });
+    expect(saved).toEqual({ version: 1, savedAt: T0 + 1000, owner: GUEST_OWNER, session: s });
     expect(loadSession(store, 'other')).toBeNull();
     clearSession(store, 'item-1');
     expect(loadSession(store, 'item-1')).toBeNull();
@@ -82,6 +84,30 @@ describe('lưu / đọc phiên', () => {
     const s = buildSession(quiz, config({ range: { from: NaN, to: 2 } }), 1, T0);
     expect(saveSession(store, s, T0)).toBe(true);
     expect(loadSession(store, 'item-1')?.session).toEqual(s);
+  });
+
+  it('phiên ghi kèm chủ: người khác (tài khoản khác, khách) không đọc / không xoá được', () => {
+    const store = createMemoryStorage();
+    const s = buildSession(quiz, config(), 1, T0);
+    saveSession(store, s, T0, 'user-1');
+    expect(sessionOwnerOf(store.getItem(sessionKey('item-1')))).toBe('user-1');
+    expect(loadSession(store, 'item-1', 'user-1')?.session).toEqual(s);
+    expect(loadSession(store, 'item-1', 'user-2')).toBeNull();
+    expect(loadSession(store, 'item-1')).toBeNull();
+    clearSession(store, 'item-1', 'user-2');
+    clearSession(store, 'item-1');
+    expect(loadSession(store, 'item-1', 'user-1')).not.toBeNull();
+    clearSession(store, 'item-1', 'user-1');
+    expect(store.getItem(sessionKey('item-1'))).toBeNull();
+  });
+
+  it('bản lưu cũ không có owner là của khách', () => {
+    const store = createMemoryStorage();
+    const s = buildSession(quiz, config(), 1, T0);
+    store.setItem(sessionKey('item-1'), JSON.stringify({ version: 1, savedAt: T0, session: s }));
+    expect(sessionOwnerOf(store.getItem(sessionKey('item-1')))).toBe(GUEST_OWNER);
+    expect(loadSession(store, 'item-1')?.session).toEqual(s);
+    expect(loadSession(store, 'item-1', 'user-1')).toBeNull();
   });
 
   it('dữ liệu hỏng không ném lỗi', () => {
@@ -389,8 +415,12 @@ describe('tiến độ của khách', () => {
     const used = estimateBytes(store);
     expect(used).toBeGreaterThan(0);
     expect(used % 2).toBe(0);
+    // Phiên dở của tài khoản không phải dữ liệu của khách: không đếm, không xoá.
+    const other = buildSession({ ...makeQuiz(2, 0), item_id: 'item-acc' }, config(), 1, T0);
+    saveSession(store, other, T0, 'user-1');
     expect(clearGuestData(store)).toBe(2);
     expect(estimateBytes(store)).toBe(0);
+    expect(loadSession(store, 'item-acc', 'user-1')).not.toBeNull();
     expect(store.getItem('other')).toBe('xxxxxxxx');
     expect(store.getItem('sv.theme')).toBe('dark');
     expect(store.getItem('sv:recent:v1')).toBe('["a"]');

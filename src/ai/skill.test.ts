@@ -10,6 +10,7 @@ import {
   exampleBody,
 } from './skill';
 import { ALL_TEMPLATES, getTemplate } from './templates';
+import { QUIZ_ON } from './templates/lessonConvert';
 
 const files = buildSkillFiles();
 const paths = Object.keys(files).sort();
@@ -75,6 +76,19 @@ describe('buildSkillFiles', () => {
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual([]);
     expect(r.data?.sections[0]?.questions.some((q) => q.type === 'short_text')).toBe(true);
+  });
+
+  it('lesson-convert: SKILL.md nói "có câu hỏi kiểm tra" thì file mẫu có cách bật (không mâu thuẫn dòng mặc định)', () => {
+    expect(files['studyvault-import/SKILL.md']).toContain('có câu hỏi kiểm tra');
+    const tpl = files['studyvault-import/templates/lesson-convert.md']!;
+    expect(tpl).toContain('Câu hỏi nhúng: không thêm khối ":::quiz".');
+    expect(tpl).toContain(`dòng "Câu hỏi nhúng" của prompt đổi thành: ${QUIZ_ON}`);
+    expect(QUIZ_ON).toContain('1–3');
+    expect(QUIZ_ON).toContain('trước mục con "### Tự kiểm tra"');
+    // Mẫu khác không có ghi chú này.
+    expect(files['studyvault-import/templates/lesson-solve-exam.md']).not.toContain(
+      'Câu hỏi nhúng" của prompt',
+    );
   });
 
   it('áp bản admin sửa; bản sai bị bỏ qua', () => {

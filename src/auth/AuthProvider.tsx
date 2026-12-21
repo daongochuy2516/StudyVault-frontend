@@ -3,7 +3,9 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fetchProfile, getSession, onAuthChange, touchLastSeen } from '../api/auth';
 import { queryKeys } from '../api/keys';
+import { storedSessionUid } from '../api/offline';
 import { AuthContext, type AuthState } from './AuthContext';
+import { browserLocalStorage, GUEST, sweepLocalIdentityData } from './identitySweep';
 
 /** Dữ liệu phụ thuộc quyền xem (RLS). Key không chứa danh tính nên phải dọn khi danh tính đổi. */
 const IDENTITY_SCOPED_KEYS = [
@@ -26,6 +28,8 @@ const IDENTITY_SCOPED_KEYS = [
   queryKeys.searchAll,
   queryKeys.audit.all,
   queryKeys.embeds.all,
+  queryKeys.ops.all,
+  queryKeys.views.all,
 ] as const;
 
 function invalidateIdentityData(queryClient: QueryClient) {
@@ -64,6 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     function applySession(s: Session | null, event?: AuthChangeEvent) {
       setSession(s);
       setSessionLoaded(true);
+      // Dữ liệu cục bộ của người trước trên máy (phiên quiz dở, nháp soạn). Không có phiên trong
+      // sự kiện thì lấy phiên còn lưu (mất mạng: token hết hạn nhưng vẫn là người đó).
+      sweepLocalIdentityData(s?.user.id ?? storedSessionUid() ?? GUEST, browserLocalStorage());
       const prev = identityRef.current;
       const next = s?.user.id ?? null;
       identityRef.current = next;

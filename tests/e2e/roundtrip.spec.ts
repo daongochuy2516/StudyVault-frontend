@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { parseQuizInput } from '../../src/formats';
+import { purgeItem } from './support/trash';
 
 // DoD Phase 2: data.js cũ → import_quiz → export_quiz → đọc lại: nội dung giống hệt; nhập lại
 // bản xuất rồi xuất lần nữa cho đúng bản cũ. Chạy thẳng vào API của Supabase local (có seed).
@@ -66,6 +67,7 @@ test('trietgk1: data.js → import_quiz → export_quiz → nhập lại, không
     await rpc('import_quiz', { p_item_id: id, p_payload: again.data, p_mode: 'replace_all' });
     expect(await rpc('export_quiz', { p_item_id: id })).toEqual(exported);
   } finally {
-    await request.delete(`${API}/rest/v1/items?id=eq.${id}`, { headers });
+    // 022_lockdown: client không xoá thẳng bảng items; vào thùng rác rồi xoá vĩnh viễn.
+    await purgeItem({ api: API, key: KEY, bearer: token }, id);
   }
 });

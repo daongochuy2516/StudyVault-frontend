@@ -2,6 +2,7 @@ import { Check, Copy, ExternalLink, Lightbulb } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, useNotify } from '../../../components/ui';
 import { t } from '../../../i18n/t';
+import { formatCount } from '../../../lib/format';
 import type { TranslationKey } from '../../../i18n/vi';
 import { copyText } from '../people/password';
 import { InstructionsDownload } from './InstructionsDownload';
@@ -97,7 +98,7 @@ export function PromptStep({ prompt, attachHint, batchSize, batchTip }: PromptSt
             className="min-h-64 w-full resize-y rounded-lg border border-border bg-surface-2 p-3 font-mono text-xs text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
           <p className="text-xs text-muted">
-            {t('import.prompt.chars', { count: prompt.length.toLocaleString('vi-VN') })}
+            {t('import.prompt.chars', { count: formatCount(prompt.length) })}
           </p>
         </div>
 

@@ -13,6 +13,8 @@ export const duplicate = {
   'duplicate.target': 'Chép vào không gian',
   'duplicate.targetHint':
     'Chỉ có không gian bạn sửa được. Chép sang không gian khác cũng chép ảnh dùng chung mà bài học gọi tới.',
+  'duplicate.targetManageOnly':
+    'Bạn là người cùng sửa: chỉ nhân bản được trong không gian này. Chép sang không gian khác cần chủ không gian hoặc admin.',
   'duplicate.targetCurrent': '{title} (không gian này)',
   'duplicate.targetLoading': 'Đang tải danh sách không gian…',
   'duplicate.targetThis': 'Không gian này',
@@ -65,5 +67,5 @@ export const duplicate = {
   'duplicate.help.embeds':
     'Câu hỏi nhúng trong bài học trỏ tới quiz theo slug trong cùng không gian. Chép bài học sang không gian khác không chép quiz đó: hãy nhân bản quiz sang trước (giữ nguyên slug), hoặc sửa slug trong khối nhúng của bài sao.',
   'duplicate.help.who':
-    'Cần quyền sửa không gian nguồn (chủ, người cùng sửa hoặc admin), không chỉ quyền xem. Nhân bản không gian cần thêm quyền tạo không gian.',
+    'Nhân bản mục trong cùng không gian cần quyền sửa (chủ, người cùng sửa hoặc admin), không chỉ quyền xem. Chép mục sang không gian khác và nhân bản cả không gian chỉ chủ không gian hoặc admin làm được (bản sao thuộc về người nhân bản); nhân bản không gian cần thêm quyền tạo không gian.',
 } as const;

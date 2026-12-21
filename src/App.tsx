@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router/dom';
 import { createQueryClient } from './api/queryClient';
 import { AuthProvider } from './auth/AuthProvider';
 import { ToastProvider } from './components/ui';
+import { LanguageProvider } from './i18n/LanguageProvider';
 import { createAppRouter } from './router';
 import { ThemeProvider } from './theme/ThemeProvider';
 
@@ -16,9 +17,12 @@ export function App() {
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <ToastProvider>
-            <RouterProvider router={router} />
-          </ToastProvider>
+          {/* Đổi ngôn ngữ dựng lại cây dưới đây (W15); phiên và cache truy vấn ở trên giữ nguyên. */}
+          <LanguageProvider>
+            <ToastProvider>
+              <RouterProvider router={router} />
+            </ToastProvider>
+          </LanguageProvider>
         </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>

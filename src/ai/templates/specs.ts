@@ -6,6 +6,7 @@ import {
   SVLF_ALLOWED_HTML,
   SVLF_FORMAT,
   SVLF_LIMITS,
+  SVLF_QUIZ_VERSION,
   SVLF_VERSION,
   SVQF_FORMAT,
   SVQF_LIMITS,
@@ -92,13 +93,28 @@ export const SPEC_SVQF_RULES_SHORT = `- Mỗi lô là một khối ${FENCE}json:
 // ---- SVLF (bài học) -------------------------------------------------------------------------------
 // Đặc tả dùng chung cho mẫu bài học (08 §4.5–4.6). Phải khớp parser ở src/formats/svlf.ts: front matter
 // là tập con YAML (một cấp, không lồng), khoá ở SVLF_KEYS, giới hạn lấy từ SVLF_LIMITS, cảnh báo thân bài
-// (W_H1, W_HEADING_SKIP, W_CODE_LANG, W_HTML, W_ASSET_NAME) được phòng trước bằng quy tắc.
+// (W_H1, W_HEADING_SKIP, W_CODE_LANG, W_HTML, W_ASSET_NAME, W_QUIZ_*) được phòng trước bằng quy tắc.
+// Câu hỏi nhúng `:::quiz` (SVLF v2, 07 §2.7) chỉ dạy dạng viết thẳng (Claude không biết slug / số câu của
+// quiz trong web), dạng tham chiếu chỉ khi người dùng đưa sẵn; mẫu chỉ thêm khối khi tuỳ chọn bật.
 
 const FENCE4 = '````';
 const LL = SVLF_LIMITS;
 /** 500000 → "500.000" (cách viết số tiếng Việt). */
 const viNumber = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const ALLOWED_HTML = SVLF_ALLOWED_HTML.map((tag) => `<${tag}>`).join(', ');
+
+/**
+ * Ví dụ khối `:::quiz` viết thẳng trong SPEC_SVLF (test chạy parser trên nó). Có `\cdot` (trong chuỗi
+ * JSON viết `\\cdot`) để Claude thấy dấu \ của LaTeX phải viết thành \\.
+ */
+export const QUIZ_EMBED_EXAMPLE = `:::quiz
+{
+  "stem": "Số $45_{10}$ viết trong hệ nhị phân là số nào?",
+  "options": ["$101011_2$", "$101101_2$", "$110101_2$"],
+  "answer": "B",
+  "explanation": "$45 = 1 \\\\cdot 2^5 + 1 \\\\cdot 2^3 + 1 \\\\cdot 2^2 + 1 \\\\cdot 2^0$, nên $45_{10} = 101101_2$."
+}
+:::`;
 
 /** Dòng trạng thái lô, giống mẫu quiz (wizard và người dùng nhận ra cùng một câu). */
 export const BATCH_MORE = "Còn tiếp — trả lời 'tiếp' để lấy lô sau";
@@ -164,6 +180,29 @@ THÂN BÀI (sau dòng "---" thứ hai):
   bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
   thường không dấu, số, "-", "_", "." (tối đa ${LL.assetName} ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
   không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Câu hỏi nhúng (người học chọn đáp án ngay trong bài, web chấm và hiện giải thích): CHỈ thêm khi nhiệm vụ ở trên
+  hoặc người dùng yêu cầu. Mỗi câu là một khối riêng: dòng ":::quiz", MỘT câu hỏi dạng JSON object, rồi dòng ":::".
+  Ví dụ:
+
+${QUIZ_EMBED_EXAMPLE}
+
+  Quy tắc của khối:
+  - Dòng ":::quiz" và dòng ":::" viết sát lề trái, mỗi dòng đứng riêng; trước và sau khối có một dòng trống. Không đặt
+    khối trong danh sách, callout, bảng hay khối code; trong khối chỉ có JSON (không heading, không chữ khác, không bọc
+    trong ${FENCE}json).
+  - Trường của câu: "type" ("single" là mặc định, có thể bỏ; "multiple"; "true_false"; "short_text"), "stem" (đề,
+    Markdown), "options", "answer", "explanation" (giải thích ngắn, Markdown, nên có). Không thêm trường khác.
+  - "single" / "multiple": "options" có ${L.minOptions}–${L.maxOptions} phương án, không ghi tiền tố "${FIRST_LETTER}.", "B)" trong phương án; chữ cái
+    ${OPTION_LETTERS.slice(0, 3).join(', ')}… ứng với phương án thứ 1, 2, 3…; "single": "answer" là MỘT chữ cái, "multiple": mảng chữ cái không trùng.
+    Phương án hiện đúng thứ tự đã viết (không bị trộn). "true_false": không có "options", "answer" là true hoặc false.
+    "short_text": không có "options", "answer" là mảng mọi cách viết đúng được chấp nhận, ví dụ ["8", "tám"].
+  - JSON chuẩn: nháy kép, không dấu phẩy thừa, không chú thích. Trong chuỗi JSON mỗi dấu \\ viết thành \\\\ (LaTeX:
+    "$\\\\frac{1}{2}$", "$a \\\\cdot b$"), dấu " viết \\", dấu $ không phải công thức viết \\\\$.
+  - Đề, phương án, đáp án, giải thích chỉ dựa trên nội dung bài. "stem" tối đa ${L.stem} ký tự, mỗi phương án ${L.option},
+    "explanation" ${L.explanation}.
+  - Câu của một quiz có sẵn trên web (CHỈ khi người dùng cho slug của quiz và số câu): một dòng
+    :::quiz item="<slug quiz>" ref="<mã phần>/<số câu>, <mã phần>/<số câu>", ví dụ :::quiz item="trac-nghiem" ref="p1/12, p1/13".
+  - Bài có khối :::quiz phải ghi "version: ${SVLF_QUIZ_VERSION}" trong front matter.
 - Cả bài (mọi lô cộng lại) tối đa ${viNumber(LL.body)} ký tự.
 
 CHIA LÔ VÀ TRẠNG THÁI:

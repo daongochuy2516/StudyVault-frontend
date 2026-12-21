@@ -24,6 +24,7 @@ import { mayContainMath } from './markdown/detectMath';
 import { remarkDisplayMath } from './markdown/displayMath';
 import { MermaidBlock } from './markdown/MermaidBlock';
 import { HEADING_ID_PREFIX } from '../lib/slug';
+import { isAllowedImageUrl } from './markdown/imageOrigin';
 import { lazyChunk } from './markdown/lazyChunk';
 import { QuizEmbedSlot } from './markdown/QuizEmbedSlot';
 import {
@@ -199,6 +200,28 @@ const MarkdownImage: NonNullable<Components['img']> = ({ node, src, alt, title }
     );
   }
   if (resolved.kind !== 'url') return null;
+  // Chỉ xét ảnh tác giả viết thẳng URL (asset: luôn đổi sang URL ký của Worker file).
+  const authored = typeof src === 'string' && /^(https?:)?\/\//i.test(src.trim());
+  if (authored && !isAllowedImageUrl(resolved.url)) {
+    // Ảnh ở máy chủ ngoài: CSP chặn tải ảnh, nên đưa liên kết để mở ở tab mới.
+    return (
+      <a
+        href={resolved.url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        referrerPolicy="no-referrer"
+        data-external-image=""
+        data-tooltip={title || undefined}
+        className="inline-flex max-w-full items-center gap-1.5 align-middle"
+      >
+        <ImageOff className="size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-all">
+          {alt ? t('content.externalImage', { alt }) : t('content.externalImageNoAlt')}
+        </span>
+        <span className="sr-only"> {t('content.opensInNewTab')}</span>
+      </a>
+    );
+  }
   return (
     <img
       src={resolved.url}

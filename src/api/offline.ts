@@ -35,9 +35,10 @@ const storedSessionSchema = z.object({ user: z.object({ id: z.string().min(1) })
 
 /**
  * uid của phiên đang lưu trên máy, kể cả khi access token đã hết hạn: mất mạng thì supabase-js
- * không làm mới được nên getSession() trả null, nhưng phiên vẫn còn đó (chỉ đăng xuất mới xoá).
+ * không làm mới được nên getSession() trả null, nhưng phiên vẫn còn đó (chỉ đăng xuất, hoặc server
+ * thu hồi refresh token, mới xoá).
  */
-function storedSessionUid(): string | null {
+export function storedSessionUid(): string | null {
   if (!supabase) return null;
   try {
     const key = (supabase.auth as unknown as { storageKey?: unknown }).storageKey;
@@ -300,6 +301,16 @@ export function useOfflineSignOutPurge(): void {
           .catch(() => undefined);
       }
       if (session || event === 'SIGNED_OUT') last = next;
+      // Phiên bị gỡ trước khi hook này kịp thấy (refresh token bị thu hồi lúc khởi động phát
+      // SIGNED_OUT trước INITIAL_SESSION; phiên bị thay qua URL): dọn mọi danh tính khác danh tính
+      // hiện tại. Không có phiên trong sự kiện thì dựa vào phiên còn lưu trên máy (mất mạng thì
+      // token hết hạn không làm mới được, nhưng vẫn là người đó: không được xoá bản lưu của họ).
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        const current = identityOf(next ?? storedSessionUid());
+        void offlineCache()
+          .clearOthers(current)
+          .catch(() => undefined);
+      }
     });
   }, []);
 }

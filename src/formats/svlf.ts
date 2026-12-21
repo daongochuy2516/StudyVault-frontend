@@ -17,15 +17,16 @@ import { z } from 'zod';
 import { slugify } from '../lib/text';
 import { normalizeText } from './extractJson';
 import { type IssueParams, pathToString } from './issues';
-import { parseInlineQuestion } from './quizEmbed';
+import { lintInlineQuestion, parseInlineQuestion } from './quizEmbed';
 import { QUIZ_EMBED_MAX_REFS, scanQuizBlocks, type QuizBlock } from './quizBlocks';
 
 export const SVLF_FORMAT = 'studyvault.lesson';
 /**
- * Version mẫu prompt và trình soạn ghi ra. Còn 1 cho tới bước 2 của P6-16 (khi trình hiển thị
- * `:::quiz` đã lên mọi nơi người học đọc); parser đã nhận cả v2 (SVLF_SUPPORTED_VERSIONS).
+ * Version mẫu prompt và Claude Skill ghi ra (bản mới nhất; `serializeSvlf` cũng vậy, chưa có nơi gọi
+ * ngoài test). Lên 2 ở bước 2 của P6-16 (D-46), sau khi trình hiển thị `:::quiz` đã lên site prod; parser
+ * vẫn nhận v1 (SVLF_SUPPORTED_VERSIONS).
  */
-export const SVLF_VERSION = 1;
+export const SVLF_VERSION = 2;
 /** Các version parser nhận. */
 export const SVLF_SUPPORTED_VERSIONS = [1, 2] as const;
 export type SvlfVersion = (typeof SVLF_SUPPORTED_VERSIONS)[number];
@@ -91,6 +92,8 @@ export const SVLF_WARNING_CODES = [
   'W_QUIZ_REFS',
   'W_QUIZ_JSON',
   'W_QUIZ_QUESTION',
+  'W_QUIZ_ESCAPE',
+  'W_QUIZ_PREFIX',
 ] as const;
 export type SvlfWarningCode = (typeof SVLF_WARNING_CODES)[number];
 
@@ -873,11 +876,17 @@ function quizBlockWarnings(blocks: readonly QuizBlock[], first: number): SvlfIss
     }
     if (block.kind !== 'inline') continue;
     const res = parseInlineQuestion(block.json);
-    if (res.ok) continue;
-    if (res.kind === 'json') {
+    if (!res.ok && res.kind === 'json') {
       push('W_QUIZ_JSON', res.line === null ? block.start : block.jsonStart + res.line);
       continue;
     }
+    // JSON đọc được: dấu \ LaTeX viết một lần (công thức hỏng lặng lẽ), phương án còn tiền tố "A.".
+    for (const lint of lintInlineQuestion(block.json, res.ok ? res.question : null)) {
+      if (lint.kind === 'escape') {
+        push('W_QUIZ_ESCAPE', block.jsonStart + lint.line, { seq: lint.seq });
+      } else push('W_QUIZ_PREFIX', block.jsonStart + lint.line);
+    }
+    if (res.ok) continue;
     for (const iss of res.issues.slice(0, MAX_QUESTION_ISSUES)) {
       push('W_QUIZ_QUESTION', iss.line === null ? block.start : block.jsonStart + iss.line, {
         ...iss.params,
@@ -1168,8 +1177,9 @@ export function parseLessonInput(
 // ---- Xuất và chuyển sang payload lưu -------------------------------------------------------------
 
 /**
- * SVLF đầy đủ (front matter + thân bài), để tải về / sửa ngoài rồi dán lại. Version: của tài liệu,
- * nâng lên 2 nếu thân bài có khối `:::quiz` (để dán lại không bị W_QUIZ_V1).
+ * SVLF đầy đủ (front matter + thân bài), để tải về / sửa ngoài rồi dán lại. Luôn ghi version mới nhất
+ * (SVLF_VERSION, 07 §3); thân bài có khối `:::quiz` thì ít nhất SVLF_QUIZ_VERSION (dán lại không bị
+ * W_QUIZ_V1).
  */
 export function serializeSvlf(doc: SvlfDocument): string {
   const fm = doc.frontMatter;

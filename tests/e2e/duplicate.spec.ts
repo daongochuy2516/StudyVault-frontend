@@ -19,6 +19,9 @@ const KEY =
 const PASSWORD = 'Matkhau123!';
 const ADMIN = 'admin@studyvault.test';
 const EDITOR = 'editor@studyvault.test';
+const COEDITOR = 'coeditor@studyvault.test';
+// Không gian nháp của editor@ trong seed, coeditor@ cùng sửa.
+const BIEN_TAP = { id: 'b0000000-0000-4000-8000-000000000006', title: 'Không gian biên tập' };
 
 const stamp = `${Date.now()}`;
 const SPACE_TITLE = `Nhân bản E2E ${stamp}`;
@@ -201,4 +204,26 @@ test('biên tập viên chỉ xem được không gian: không nhân bản đư�
   );
   expect(item.ok).toBe(false);
   expect(item.body).toMatchObject({ message: 'forbidden' });
+});
+
+test('người cùng sửa: không nhân bản được cả không gian (022, chỉ chủ / admin), nút bị ẩn', async ({
+  page,
+}) => {
+  const coeditor = await token(COEDITOR);
+  const space = await call(
+    'rpc/duplicate_space',
+    {
+      method: 'POST',
+      body: JSON.stringify({ p_space_id: BIEN_TAP.id, p_slug: null, p_title: null }),
+    },
+    coeditor,
+  );
+  expect(space.ok).toBe(false);
+  expect(space.body).toMatchObject({ message: 'forbidden' });
+
+  await login(page, COEDITOR, '/admin/spaces');
+  await expect(page.getByText(BIEN_TAP.title).first()).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: `Nhân bản không gian “${BIEN_TAP.title}”` }),
+  ).toHaveCount(0);
 });

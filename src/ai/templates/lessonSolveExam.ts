@@ -204,7 +204,7 @@ function vars(opts?: Record<string, unknown>): Record<string, OptionValue> {
 
 export const lessonSolveExam: PromptTemplate = {
   id: 'lesson-solve-exam',
-  version: 2,
+  version: 3,
   output: 'svlf',
   outputVersion: SVLF_VERSION,
   title: 'Giải đề tự luận thành bài học',

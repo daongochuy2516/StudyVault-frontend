@@ -127,6 +127,18 @@ export const queryKeys = {
     questions: (lessonItemId: string, refs: string) =>
       ['sv', 'embeds', 'questions', lessonItemId, refs] as const,
   },
+  // Trang tình trạng (021_ops_stats, chỉ admin): admin_status, health của Edge Function theo tên.
+  ops: {
+    all: ['sv', 'ops'] as const,
+    status: ['sv', 'ops', 'status'] as const,
+    health: (fn: string) => ['sv', 'ops', 'health', fn] as const,
+  },
+  // Lượt xem (021_ops_stats): space_view_stats theo (không gian, số ngày), site_view_top.
+  views: {
+    all: ['sv', 'views'] as const,
+    space: (id: string, days: number) => ['sv', 'views', 'space', id, days] as const,
+    top: (days: number, limit: number) => ['sv', 'views', 'top', days, limit] as const,
+  },
   files: {
     all: ['sv', 'files'] as const,
     signed: (paths: readonly string[]) => ['sv', 'files', 'signed', [...paths].sort()] as const,

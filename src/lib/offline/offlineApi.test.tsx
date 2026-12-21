@@ -441,12 +441,58 @@ describe('useOfflineSignOutPurge', () => {
       spaceAccess: ACCESS,
     });
     renderHook(() => useOfflineSignOutPurge());
-    emit('INITIAL_SESSION', null);
-    emit('SIGNED_IN', ANON);
+    emit('INITIAL_SESSION', ANON);
     emit('SIGNED_IN', ANON);
     await settle();
     expect(store.dump().quizzes).toHaveLength(1);
     emit('SIGNED_IN', ACCOUNT);
+    await settle();
+    expect(store.dump()).toEqual({ quizzes: [], access: [] });
+  });
+
+  async function saveFor(identity: string) {
+    await createQuizCache(store).save({
+      identity,
+      itemId: ITEM,
+      itemSlug: 'trac-nghiem',
+      spaceSlug: 'kinh-te-vi-mo',
+      title: 'x',
+      summary: null,
+      isDraft: false,
+      quiz: QUIZ,
+      quizUpdatedAt: QUIZ.updated_at,
+      spaceAccess: ACCESS,
+    });
+  }
+
+  it('phiên bị gỡ lúc khởi động (SIGNED_OUT trước INITIAL_SESSION): vẫn xoá bản của người trước', async () => {
+    await saveFor(ACCOUNT);
+    await saveFor('guest');
+    renderHook(() => useOfflineSignOutPurge());
+    emit('SIGNED_OUT', null);
+    emit('INITIAL_SESSION', null);
+    await settle();
+    expect(store.dump().quizzes).toEqual([`guest:${ITEM}`]);
+    expect(store.dump().access).toEqual(['guest:kinh-te-vi-mo']);
+  });
+
+  it('mất mạng: sự kiện không có phiên nhưng phiên còn lưu trên máy thì giữ bản lưu của người đó', async () => {
+    await saveFor(ACCOUNT);
+    localStorage.setItem('sb-test-auth-token', JSON.stringify({ user: { id: ACCOUNT } }));
+    try {
+      renderHook(() => useOfflineSignOutPurge());
+      emit('INITIAL_SESSION', null);
+      await settle();
+      expect(store.dump().quizzes).toEqual([`${ACCOUNT}:${ITEM}`]);
+    } finally {
+      localStorage.removeItem('sb-test-auth-token');
+    }
+  });
+
+  it('phiên bị thay bằng tài khoản khác (SIGNED_IN B, chưa thấy A): xoá bản của A', async () => {
+    await saveFor(ACCOUNT);
+    renderHook(() => useOfflineSignOutPurge());
+    emit('SIGNED_IN', ANON);
     await settle();
     expect(store.dump()).toEqual({ quizzes: [], access: [] });
   });

@@ -11,19 +11,20 @@ NHIỆM VỤ: Viết một bài học theo định dạng SVLF bên dưới từ
 - Cấu trúc: mỗi chương / mục lớn của tài liệu là một "## ", mục nhỏ là "### ". Đoạn văn ngắn; liệt kê dùng
   gạch đầu dòng; so sánh nhiều tiêu chí dùng bảng; hình vẽ đơn giản (lưu đồ, sơ đồ khối, cây) vẽ lại bằng Mermaid.
 - Tự kiểm tra: không thêm câu hỏi tự kiểm tra.
+- Câu hỏi nhúng: không thêm khối ":::quiz".
 - "title" là tên tài liệu (chỉ chuyển một chương thì là tên chương); "summary" là một câu nói bài học gồm những gì;
   "tags" gồm 2–5 thẻ chủ đề.
 - Ở mọi phong cách: giữ chính xác thuật ngữ, công thức, số liệu, tên riêng và code của tài liệu; không bịa nội dung,
   nguồn hay số liệu.
 
-ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v1, là Markdown có front matter, đặt trong MỘT khối
+ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v2, là Markdown có front matter, đặt trong MỘT khối
 markdown mở bằng dòng \`\`\`\`markdown (BỐN dấu \`) và đóng bằng dòng chỉ có \`\`\`\` (BỐN dấu \`), để các khối \`\`\`
 bên trong (code, mermaid) không làm đứt khối ngoài.
 
 \`\`\`\`markdown
 ---
 format: studyvault.lesson
-version: 1
+version: 2
 title: <tiêu đề bài học>
 summary: <một câu mô tả bài học>
 tags: [<thẻ 1>, <thẻ 2>]
@@ -39,7 +40,7 @@ tags: [<thẻ 1>, <thẻ 2>]
 \`\`\`\`
 
 FRONT MATTER (giữa hai dòng "---"):
-- Bắt buộc: "format: studyvault.lesson", "version: 1", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
+- Bắt buộc: "format: studyvault.lesson", "version: 2", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
   Không thêm khoá nào khác.
 - Mỗi khoá một dòng "khoá: giá trị", viết sát lề trái, không thụt đầu dòng, không có khoá con lồng bên trong.
 - "title" tối đa 200 ký tự, "summary" tối đa 500 ký tự, mỗi giá trị viết trên MỘT dòng, không cần nháy.
@@ -72,6 +73,36 @@ THÂN BÀI (sau dòng "---" thứ hai):
   bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
   thường không dấu, số, "-", "_", "." (tối đa 120 ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
   không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Câu hỏi nhúng (người học chọn đáp án ngay trong bài, web chấm và hiện giải thích): CHỈ thêm khi nhiệm vụ ở trên
+  hoặc người dùng yêu cầu. Mỗi câu là một khối riêng: dòng ":::quiz", MỘT câu hỏi dạng JSON object, rồi dòng ":::".
+  Ví dụ:
+
+:::quiz
+{
+  "stem": "Số $45_{10}$ viết trong hệ nhị phân là số nào?",
+  "options": ["$101011_2$", "$101101_2$", "$110101_2$"],
+  "answer": "B",
+  "explanation": "$45 = 1 \\\\cdot 2^5 + 1 \\\\cdot 2^3 + 1 \\\\cdot 2^2 + 1 \\\\cdot 2^0$, nên $45_{10} = 101101_2$."
+}
+:::
+
+  Quy tắc của khối:
+  - Dòng ":::quiz" và dòng ":::" viết sát lề trái, mỗi dòng đứng riêng; trước và sau khối có một dòng trống. Không đặt
+    khối trong danh sách, callout, bảng hay khối code; trong khối chỉ có JSON (không heading, không chữ khác, không bọc
+    trong \`\`\`json).
+  - Trường của câu: "type" ("single" là mặc định, có thể bỏ; "multiple"; "true_false"; "short_text"), "stem" (đề,
+    Markdown), "options", "answer", "explanation" (giải thích ngắn, Markdown, nên có). Không thêm trường khác.
+  - "single" / "multiple": "options" có 2–10 phương án, không ghi tiền tố "A.", "B)" trong phương án; chữ cái
+    A, B, C… ứng với phương án thứ 1, 2, 3…; "single": "answer" là MỘT chữ cái, "multiple": mảng chữ cái không trùng.
+    Phương án hiện đúng thứ tự đã viết (không bị trộn). "true_false": không có "options", "answer" là true hoặc false.
+    "short_text": không có "options", "answer" là mảng mọi cách viết đúng được chấp nhận, ví dụ ["8", "tám"].
+  - JSON chuẩn: nháy kép, không dấu phẩy thừa, không chú thích. Trong chuỗi JSON mỗi dấu \\ viết thành \\\\ (LaTeX:
+    "$\\\\frac{1}{2}$", "$a \\\\cdot b$"), dấu " viết \\", dấu $ không phải công thức viết \\\\$.
+  - Đề, phương án, đáp án, giải thích chỉ dựa trên nội dung bài. "stem" tối đa 5000 ký tự, mỗi phương án 2000,
+    "explanation" 10000.
+  - Câu của một quiz có sẵn trên web (CHỈ khi người dùng cho slug của quiz và số câu): một dòng
+    :::quiz item="<slug quiz>" ref="<mã phần>/<số câu>, <mã phần>/<số câu>", ví dụ :::quiz item="trac-nghiem" ref="p1/12, p1/13".
+  - Bài có khối :::quiz phải ghi "version: 2" trong front matter.
 - Cả bài (mọi lô cộng lại) tối đa 500.000 ký tự.
 
 CHIA LÔ VÀ TRẠNG THÁI:
@@ -87,11 +118,11 @@ CHIA LÔ VÀ TRẠNG THÁI:
 
 Trước khi trả lời, tự kiểm tra: không bỏ sót chương / mục nào của tài liệu; không có heading "# "; mọi khối code
 có tên ngôn ngữ; mọi ảnh dùng "asset:" (không có URL).",
-  "version": 2,
+  "version": 3,
 }
 `;
 
-exports[`lesson-convert > snapshot biến thể: tóm tắt ôn thi, ngắn, có tự kiểm tra, tiếng Việt, 3 mục mỗi lô 1`] = `
+exports[`lesson-convert > snapshot biến thể: tóm tắt ôn thi, ngắn, có tự kiểm tra và câu hỏi nhúng, tiếng Việt, 3 mục mỗi lô 1`] = `
 "Bạn là người biên soạn tài liệu cho web học tập StudyVault. Tôi đính kèm tài liệu nguồn.
 
 NHIỆM VỤ: Viết một bài học theo định dạng SVLF bên dưới từ tài liệu này, dễ đọc trên điện thoại.
@@ -101,19 +132,20 @@ NHIỆM VỤ: Viết một bài học theo định dạng SVLF bên dưới từ
 - Cấu trúc: mỗi chương / mục lớn của tài liệu là một "## ", mục nhỏ là "### ". Đoạn văn ngắn; liệt kê dùng
   gạch đầu dòng; so sánh nhiều tiêu chí dùng bảng; hình vẽ đơn giản (lưu đồ, sơ đồ khối, cây) vẽ lại bằng Mermaid.
 - Tự kiểm tra: cuối mỗi mục "## " thêm mục con "### Tự kiểm tra" gồm 2–4 câu hỏi ngắn về nội dung mục đó, đánh số "1. ", "2. "…; đáp án mỗi câu đặt trong khối gập <details> với <summary>Xem đáp án</summary>. Mục con này là phần cuối cùng của mục "## ": đặt sau callout ý cần nhớ (nếu có) và sau mọi mục con khác. Câu hỏi và đáp án chỉ dựa trên tài liệu.
+- Câu hỏi nhúng: cuối mỗi mục "## " thêm 1–3 câu hỏi nhúng ":::quiz" dạng viết thẳng (theo quy tắc "Câu hỏi nhúng" của đặc tả bên dưới), hỏi ý chính của mục đó: chủ yếu "single" với 3–4 phương án, phương án nhiễu hợp lý, đáp án đúng không dồn vào một chữ cái, mỗi câu có "explanation" ngắn. Đặt các khối sau callout ý cần nhớ (nếu có) và trước mục con "### Tự kiểm tra" (nếu có). Mục chỉ có vài dòng (lời nói đầu, giới thiệu) thì bỏ qua. Câu hỏi và đáp án chỉ dựa trên tài liệu. Trước khi trả lời kiểm lại từng khối: JSON hợp lệ, có dòng ":::" đóng, "answer" đúng phương án.
 - "title" là tên tài liệu (chỉ chuyển một chương thì là tên chương); "summary" là một câu nói bài học gồm những gì;
   "tags" gồm 2–5 thẻ chủ đề.
 - Ở mọi phong cách: giữ chính xác thuật ngữ, công thức, số liệu, tên riêng và code của tài liệu; không bịa nội dung,
   nguồn hay số liệu.
 
-ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v1, là Markdown có front matter, đặt trong MỘT khối
+ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v2, là Markdown có front matter, đặt trong MỘT khối
 markdown mở bằng dòng \`\`\`\`markdown (BỐN dấu \`) và đóng bằng dòng chỉ có \`\`\`\` (BỐN dấu \`), để các khối \`\`\`
 bên trong (code, mermaid) không làm đứt khối ngoài.
 
 \`\`\`\`markdown
 ---
 format: studyvault.lesson
-version: 1
+version: 2
 title: <tiêu đề bài học>
 summary: <một câu mô tả bài học>
 tags: [<thẻ 1>, <thẻ 2>]
@@ -129,7 +161,7 @@ tags: [<thẻ 1>, <thẻ 2>]
 \`\`\`\`
 
 FRONT MATTER (giữa hai dòng "---"):
-- Bắt buộc: "format: studyvault.lesson", "version: 1", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
+- Bắt buộc: "format: studyvault.lesson", "version: 2", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
   Không thêm khoá nào khác.
 - Mỗi khoá một dòng "khoá: giá trị", viết sát lề trái, không thụt đầu dòng, không có khoá con lồng bên trong.
 - "title" tối đa 200 ký tự, "summary" tối đa 500 ký tự, mỗi giá trị viết trên MỘT dòng, không cần nháy.
@@ -162,6 +194,36 @@ THÂN BÀI (sau dòng "---" thứ hai):
   bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
   thường không dấu, số, "-", "_", "." (tối đa 120 ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
   không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Câu hỏi nhúng (người học chọn đáp án ngay trong bài, web chấm và hiện giải thích): CHỈ thêm khi nhiệm vụ ở trên
+  hoặc người dùng yêu cầu. Mỗi câu là một khối riêng: dòng ":::quiz", MỘT câu hỏi dạng JSON object, rồi dòng ":::".
+  Ví dụ:
+
+:::quiz
+{
+  "stem": "Số $45_{10}$ viết trong hệ nhị phân là số nào?",
+  "options": ["$101011_2$", "$101101_2$", "$110101_2$"],
+  "answer": "B",
+  "explanation": "$45 = 1 \\\\cdot 2^5 + 1 \\\\cdot 2^3 + 1 \\\\cdot 2^2 + 1 \\\\cdot 2^0$, nên $45_{10} = 101101_2$."
+}
+:::
+
+  Quy tắc của khối:
+  - Dòng ":::quiz" và dòng ":::" viết sát lề trái, mỗi dòng đứng riêng; trước và sau khối có một dòng trống. Không đặt
+    khối trong danh sách, callout, bảng hay khối code; trong khối chỉ có JSON (không heading, không chữ khác, không bọc
+    trong \`\`\`json).
+  - Trường của câu: "type" ("single" là mặc định, có thể bỏ; "multiple"; "true_false"; "short_text"), "stem" (đề,
+    Markdown), "options", "answer", "explanation" (giải thích ngắn, Markdown, nên có). Không thêm trường khác.
+  - "single" / "multiple": "options" có 2–10 phương án, không ghi tiền tố "A.", "B)" trong phương án; chữ cái
+    A, B, C… ứng với phương án thứ 1, 2, 3…; "single": "answer" là MỘT chữ cái, "multiple": mảng chữ cái không trùng.
+    Phương án hiện đúng thứ tự đã viết (không bị trộn). "true_false": không có "options", "answer" là true hoặc false.
+    "short_text": không có "options", "answer" là mảng mọi cách viết đúng được chấp nhận, ví dụ ["8", "tám"].
+  - JSON chuẩn: nháy kép, không dấu phẩy thừa, không chú thích. Trong chuỗi JSON mỗi dấu \\ viết thành \\\\ (LaTeX:
+    "$\\\\frac{1}{2}$", "$a \\\\cdot b$"), dấu " viết \\", dấu $ không phải công thức viết \\\\$.
+  - Đề, phương án, đáp án, giải thích chỉ dựa trên nội dung bài. "stem" tối đa 5000 ký tự, mỗi phương án 2000,
+    "explanation" 10000.
+  - Câu của một quiz có sẵn trên web (CHỈ khi người dùng cho slug của quiz và số câu): một dòng
+    :::quiz item="<slug quiz>" ref="<mã phần>/<số câu>, <mã phần>/<số câu>", ví dụ :::quiz item="trac-nghiem" ref="p1/12, p1/13".
+  - Bài có khối :::quiz phải ghi "version: 2" trong front matter.
 - Cả bài (mọi lô cộng lại) tối đa 500.000 ký tự.
 
 CHIA LÔ VÀ TRẠNG THÁI:
@@ -212,14 +274,14 @@ NHIỆM VỤ: Giải chi tiết TỪNG câu của mọi đề trong tài liệu,
 - "title" dạng "Lời giải <tên đề / môn học>"; "summary" là một câu nói bài gồm bao nhiêu đề, bao nhiêu câu;
   "tags" gồm 2–5 thẻ (tên môn, "đề thi"…).
 
-ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v1, là Markdown có front matter, đặt trong MỘT khối
+ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v2, là Markdown có front matter, đặt trong MỘT khối
 markdown mở bằng dòng \`\`\`\`markdown (BỐN dấu \`) và đóng bằng dòng chỉ có \`\`\`\` (BỐN dấu \`), để các khối \`\`\`
 bên trong (code, mermaid) không làm đứt khối ngoài.
 
 \`\`\`\`markdown
 ---
 format: studyvault.lesson
-version: 1
+version: 2
 title: <tiêu đề bài học>
 summary: <một câu mô tả bài học>
 tags: [<thẻ 1>, <thẻ 2>]
@@ -235,7 +297,7 @@ tags: [<thẻ 1>, <thẻ 2>]
 \`\`\`\`
 
 FRONT MATTER (giữa hai dòng "---"):
-- Bắt buộc: "format: studyvault.lesson", "version: 1", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
+- Bắt buộc: "format: studyvault.lesson", "version: 2", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
   Không thêm khoá nào khác.
 - Mỗi khoá một dòng "khoá: giá trị", viết sát lề trái, không thụt đầu dòng, không có khoá con lồng bên trong.
 - "title" tối đa 200 ký tự, "summary" tối đa 500 ký tự, mỗi giá trị viết trên MỘT dòng, không cần nháy.
@@ -268,6 +330,36 @@ THÂN BÀI (sau dòng "---" thứ hai):
   bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
   thường không dấu, số, "-", "_", "." (tối đa 120 ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
   không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Câu hỏi nhúng (người học chọn đáp án ngay trong bài, web chấm và hiện giải thích): CHỈ thêm khi nhiệm vụ ở trên
+  hoặc người dùng yêu cầu. Mỗi câu là một khối riêng: dòng ":::quiz", MỘT câu hỏi dạng JSON object, rồi dòng ":::".
+  Ví dụ:
+
+:::quiz
+{
+  "stem": "Số $45_{10}$ viết trong hệ nhị phân là số nào?",
+  "options": ["$101011_2$", "$101101_2$", "$110101_2$"],
+  "answer": "B",
+  "explanation": "$45 = 1 \\\\cdot 2^5 + 1 \\\\cdot 2^3 + 1 \\\\cdot 2^2 + 1 \\\\cdot 2^0$, nên $45_{10} = 101101_2$."
+}
+:::
+
+  Quy tắc của khối:
+  - Dòng ":::quiz" và dòng ":::" viết sát lề trái, mỗi dòng đứng riêng; trước và sau khối có một dòng trống. Không đặt
+    khối trong danh sách, callout, bảng hay khối code; trong khối chỉ có JSON (không heading, không chữ khác, không bọc
+    trong \`\`\`json).
+  - Trường của câu: "type" ("single" là mặc định, có thể bỏ; "multiple"; "true_false"; "short_text"), "stem" (đề,
+    Markdown), "options", "answer", "explanation" (giải thích ngắn, Markdown, nên có). Không thêm trường khác.
+  - "single" / "multiple": "options" có 2–10 phương án, không ghi tiền tố "A.", "B)" trong phương án; chữ cái
+    A, B, C… ứng với phương án thứ 1, 2, 3…; "single": "answer" là MỘT chữ cái, "multiple": mảng chữ cái không trùng.
+    Phương án hiện đúng thứ tự đã viết (không bị trộn). "true_false": không có "options", "answer" là true hoặc false.
+    "short_text": không có "options", "answer" là mảng mọi cách viết đúng được chấp nhận, ví dụ ["8", "tám"].
+  - JSON chuẩn: nháy kép, không dấu phẩy thừa, không chú thích. Trong chuỗi JSON mỗi dấu \\ viết thành \\\\ (LaTeX:
+    "$\\\\frac{1}{2}$", "$a \\\\cdot b$"), dấu " viết \\", dấu $ không phải công thức viết \\\\$.
+  - Đề, phương án, đáp án, giải thích chỉ dựa trên nội dung bài. "stem" tối đa 5000 ký tự, mỗi phương án 2000,
+    "explanation" 10000.
+  - Câu của một quiz có sẵn trên web (CHỈ khi người dùng cho slug của quiz và số câu): một dòng
+    :::quiz item="<slug quiz>" ref="<mã phần>/<số câu>, <mã phần>/<số câu>", ví dụ :::quiz item="trac-nghiem" ref="p1/12, p1/13".
+  - Bài có khối :::quiz phải ghi "version: 2" trong front matter.
 - Cả bài (mọi lô cộng lại) tối đa 500.000 ký tự.
 
 CHIA LÔ VÀ TRẠNG THÁI:
@@ -283,7 +375,7 @@ CHIA LÔ VÀ TRẠNG THÁI:
 
 Trước khi trả lời, tự kiểm tra: số câu đã giải bằng số câu trong đề; câu nào cũng có ô "Đáp án cuối"; không có
 heading "# "; mọi khối code có tên ngôn ngữ.",
-  "version": 2,
+  "version": 3,
 }
 `;
 
@@ -319,14 +411,14 @@ NHIỆM VỤ: Giải chi tiết TỪNG câu của mọi đề trong tài liệu,
 - "title" dạng "Lời giải <tên đề / môn học>"; "summary" là một câu nói bài gồm bao nhiêu đề, bao nhiêu câu;
   "tags" gồm 2–5 thẻ (tên môn, "đề thi"…).
 
-ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v1, là Markdown có front matter, đặt trong MỘT khối
+ĐỊNH DẠNG ĐẦU RA: StudyVault Lesson Format (SVLF) v2, là Markdown có front matter, đặt trong MỘT khối
 markdown mở bằng dòng \`\`\`\`markdown (BỐN dấu \`) và đóng bằng dòng chỉ có \`\`\`\` (BỐN dấu \`), để các khối \`\`\`
 bên trong (code, mermaid) không làm đứt khối ngoài.
 
 \`\`\`\`markdown
 ---
 format: studyvault.lesson
-version: 1
+version: 2
 title: <tiêu đề bài học>
 summary: <một câu mô tả bài học>
 tags: [<thẻ 1>, <thẻ 2>]
@@ -342,7 +434,7 @@ tags: [<thẻ 1>, <thẻ 2>]
 \`\`\`\`
 
 FRONT MATTER (giữa hai dòng "---"):
-- Bắt buộc: "format: studyvault.lesson", "version: 1", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
+- Bắt buộc: "format: studyvault.lesson", "version: 2", "title". Tuỳ chọn: "summary", "tags", "layout" (flow hoặc paged).
   Không thêm khoá nào khác.
 - Mỗi khoá một dòng "khoá: giá trị", viết sát lề trái, không thụt đầu dòng, không có khoá con lồng bên trong.
 - "title" tối đa 200 ký tự, "summary" tối đa 500 ký tự, mỗi giá trị viết trên MỘT dòng, không cần nháy.
@@ -375,6 +467,36 @@ THÂN BÀI (sau dòng "---" thứ hai):
   bằng bảng hay Mermaid thì chèn đúng chỗ: ![Hình N: mô tả ngắn](asset:hinh-N.png). Tên sau "asset:" chỉ gồm chữ
   thường không dấu, số, "-", "_", "." (tối đa 120 ký tự), N đánh liên tục từ 1 trong cả bài (kể cả qua các lô),
   không trùng. Người soạn sẽ tải ảnh lên với đúng tên đó.
+- Câu hỏi nhúng (người học chọn đáp án ngay trong bài, web chấm và hiện giải thích): CHỈ thêm khi nhiệm vụ ở trên
+  hoặc người dùng yêu cầu. Mỗi câu là một khối riêng: dòng ":::quiz", MỘT câu hỏi dạng JSON object, rồi dòng ":::".
+  Ví dụ:
+
+:::quiz
+{
+  "stem": "Số $45_{10}$ viết trong hệ nhị phân là số nào?",
+  "options": ["$101011_2$", "$101101_2$", "$110101_2$"],
+  "answer": "B",
+  "explanation": "$45 = 1 \\\\cdot 2^5 + 1 \\\\cdot 2^3 + 1 \\\\cdot 2^2 + 1 \\\\cdot 2^0$, nên $45_{10} = 101101_2$."
+}
+:::
+
+  Quy tắc của khối:
+  - Dòng ":::quiz" và dòng ":::" viết sát lề trái, mỗi dòng đứng riêng; trước và sau khối có một dòng trống. Không đặt
+    khối trong danh sách, callout, bảng hay khối code; trong khối chỉ có JSON (không heading, không chữ khác, không bọc
+    trong \`\`\`json).
+  - Trường của câu: "type" ("single" là mặc định, có thể bỏ; "multiple"; "true_false"; "short_text"), "stem" (đề,
+    Markdown), "options", "answer", "explanation" (giải thích ngắn, Markdown, nên có). Không thêm trường khác.
+  - "single" / "multiple": "options" có 2–10 phương án, không ghi tiền tố "A.", "B)" trong phương án; chữ cái
+    A, B, C… ứng với phương án thứ 1, 2, 3…; "single": "answer" là MỘT chữ cái, "multiple": mảng chữ cái không trùng.
+    Phương án hiện đúng thứ tự đã viết (không bị trộn). "true_false": không có "options", "answer" là true hoặc false.
+    "short_text": không có "options", "answer" là mảng mọi cách viết đúng được chấp nhận, ví dụ ["8", "tám"].
+  - JSON chuẩn: nháy kép, không dấu phẩy thừa, không chú thích. Trong chuỗi JSON mỗi dấu \\ viết thành \\\\ (LaTeX:
+    "$\\\\frac{1}{2}$", "$a \\\\cdot b$"), dấu " viết \\", dấu $ không phải công thức viết \\\\$.
+  - Đề, phương án, đáp án, giải thích chỉ dựa trên nội dung bài. "stem" tối đa 5000 ký tự, mỗi phương án 2000,
+    "explanation" 10000.
+  - Câu của một quiz có sẵn trên web (CHỈ khi người dùng cho slug của quiz và số câu): một dòng
+    :::quiz item="<slug quiz>" ref="<mã phần>/<số câu>, <mã phần>/<số câu>", ví dụ :::quiz item="trac-nghiem" ref="p1/12, p1/13".
+  - Bài có khối :::quiz phải ghi "version: 2" trong front matter.
 - Cả bài (mọi lô cộng lại) tối đa 500.000 ký tự.
 
 CHIA LÔ VÀ TRẠNG THÁI:

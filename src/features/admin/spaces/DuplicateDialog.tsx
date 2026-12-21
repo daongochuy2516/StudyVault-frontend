@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { copySlug, useDuplicateItem, useDuplicateSpace } from '../../../api/duplicate';
 import { ApiError, errorMessage } from '../../../api/errors';
 import { useCopyFiles, type FailedFileCopy, type FileCopyPair } from '../../../api/files';
-import { useAdminSpaces } from '../../../api/spaces';
+import { useAdminSpaces, useSpaceRights } from '../../../api/spaces';
 import {
   Button,
   Field,
@@ -69,8 +69,11 @@ export function DuplicateDialog({ open, onClose, source, onDone }: DuplicateDial
   const dupItem = useDuplicateItem();
   const dupSpace = useDuplicateSpace();
   const copy = useCopyFiles();
-  // Không gian đích (chỉ khi nhân bản mục): những không gian người gọi sửa được.
+  // Không gian đích (chỉ khi nhân bản mục): những không gian người gọi sửa được. Chép sang không
+  // gian khác cần quyền quản lý không gian nguồn (022_lockdown); người cùng sửa chỉ chép tại chỗ.
   const spaces = useAdminSpaces();
+  const rights = useSpaceRights(isItem ? source.spaceId : '');
+  const copyOutAllowed = isItem && rights.data?.canManage === true;
 
   const [title, setTitle] = useState(() => copyTitle(orig.title, titleMax));
   const [slug, setSlug] = useState(() => copySlug(orig.slug, slugMax));
@@ -96,7 +99,7 @@ export function DuplicateDialog({ open, onClose, source, onDone }: DuplicateDial
 
   const spaceList = spaces.data ?? [];
   const targetTitle = (id: string) => spaceList.find((s) => s.id === id)?.title ?? '';
-  const targetOptions: SelectOption<string>[] = isItem
+  const targetOptions: SelectOption<string>[] = copyOutAllowed
     ? spaceList.map((s) => ({
         value: s.id,
         label: s.id === source.spaceId ? t('duplicate.targetCurrent', { title: s.title }) : s.title,
@@ -110,11 +113,14 @@ export function DuplicateDialog({ open, onClose, source, onDone }: DuplicateDial
       value: source.spaceId,
       label: spaces.isPending ? t('duplicate.targetLoading') : t('duplicate.targetThis'),
     });
-  const targetHint = spaces.isError
-    ? t('duplicate.targetLoadFailed', { message: errorMessage(spaces.error) })
-    : spaces.isPending
-      ? t('duplicate.targetLoading')
-      : t('duplicate.targetHint');
+  const targetHint =
+    isItem && rights.data !== undefined && !copyOutAllowed
+      ? t('duplicate.targetManageOnly')
+      : spaces.isError
+        ? t('duplicate.targetLoadFailed', { message: errorMessage(spaces.error) })
+        : spaces.isPending
+          ? t('duplicate.targetLoading')
+          : t('duplicate.targetHint');
 
   const finish = (d: DuplicateDone) => {
     if (d.kind === 'space') notify.success(t('duplicate.done.space', { title: trimmedTitle }));

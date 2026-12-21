@@ -1,6 +1,8 @@
-import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -66,6 +68,50 @@ function pdfjsAssets(): Plugin {
           source: readFileSync(file.path),
         });
       }
+    },
+  };
+}
+
+/*
+  Module ảo 'virtual:sv-migrations' cho trang /admin/status (P6-23, D-47): tên các file migration
+  mà bản build này đi kèm (chỉ tên, không chở SQL) để so với app_migrations trên server, cùng
+  commit và giờ build. Migration nằm ở repo backend (submodule ../backend); build chỉ có repo
+  frontend (Netlify) thì không đọc được → migrations = null, trang chỉ hiện danh sách đã chạy.
+  Đổi chỗ bằng biến môi trường SV_MIGRATIONS_DIR.
+*/
+const MIGRATIONS_MODULE = 'virtual:sv-migrations';
+
+function svMigrations(): Plugin {
+  const resolved = `\0${MIGRATIONS_MODULE}`;
+  const dir =
+    process.env.SV_MIGRATIONS_DIR ??
+    fileURLToPath(new URL('../backend/supabase/migrations', import.meta.url));
+  const commit = () => {
+    const ref = process.env.COMMIT_REF;
+    if (ref) return ref.slice(0, 7);
+    try {
+      return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString()
+        .trim();
+    } catch {
+      return null;
+    }
+  };
+  return {
+    name: 'studyvault-migrations',
+    resolveId: (id) => (id === MIGRATIONS_MODULE ? resolved : null),
+    load(id) {
+      if (id !== resolved) return null;
+      const migrations = existsSync(dir)
+        ? readdirSync(dir)
+            .filter((f) => /^\d{3}_[a-z0-9_]+\.sql$/.test(f))
+            .map((f) => f.slice(0, -4))
+            .sort()
+        : null;
+      return [
+        `export const migrations = ${JSON.stringify(migrations)};`,
+        `export const build = ${JSON.stringify({ commit: commit(), builtAt: new Date().toISOString() })};`,
+      ].join('\n');
     },
   };
 }
@@ -240,7 +286,15 @@ function pwa() {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), pdfjsAssets(), pwaPrecacheSelection(), pwaHeadTags(), pwa()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    pdfjsAssets(),
+    svMigrations(),
+    pwaPrecacheSelection(),
+    pwaHeadTags(),
+    pwa(),
+  ],
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

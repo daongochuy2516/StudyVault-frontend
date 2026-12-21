@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { errorKey } from './errors';
 import {
-  deleteItemWithFiles,
   findItemFilesBySha256,
   getItemFile,
   itemFileKind,
@@ -247,32 +246,12 @@ describe('uploadItemFile', () => {
   });
 });
 
-describe('setAllowDownload / deleteItemWithFiles', () => {
+describe('setAllowDownload', () => {
   it('setAllowDownload chỉ gửi allow_download', async () => {
     const f = setup({
       rpc: () => ({ data: { item_file: fileRow({ allow_download: false }), previous_path: null } }),
     });
     expect((await setAllowDownload(ITEM, false)).allow_download).toBe(false);
     expect(f.rpcCalls[0]?.args).toEqual({ p_item_id: ITEM, p_file: { allow_download: false } });
-  });
-
-  it('gom đường dẫn trước, xoá mục, rồi dọn R2', async () => {
-    const order: string[] = [];
-    setup({
-      from: (q) => {
-        const op = q.ops[0]?.[0];
-        order.push(`${q.table}:${op}`);
-        if (q.table === 'item_files') return { data: [{ storage_path: 'p/file' }] };
-        if (q.table === 'assets') return { data: [{ storage_path: 'p/img' }] };
-        return { count: 1 };
-      },
-    });
-    files.deleteFilesQuietly.mockImplementationOnce(async () => {
-      order.push('r2');
-      return true;
-    });
-    expect(await deleteItemWithFiles(ITEM)).toEqual({ cleaned: true });
-    expect(order).toEqual(['item_files:select', 'assets:select', 'items:delete', 'r2']);
-    expect(files.deleteFilesQuietly).toHaveBeenCalledWith('content', ['p/file', 'p/img']);
   });
 });

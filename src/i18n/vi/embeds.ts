@@ -21,6 +21,10 @@ export const embeds = {
     'Câu hỏi trong khối :::quiz không phải JSON hợp lệ (thiếu dấu phẩy, dấu nháy hay dấu ngoặc?).',
   'embeds.issue.W_QUIZ_QUESTION': 'Câu hỏi :::quiz: {message}',
   'embeds.issue.W_QUIZ_QUESTION_FIELD': 'Câu hỏi :::quiz, {field}: {message}',
+  'embeds.issue.W_QUIZ_ESCAPE':
+    'Câu hỏi :::quiz có “{seq}” với một dấu \\: trong chuỗi JSON, \\f, \\t, \\b, \\r, \\n là ký tự điều khiển nên công thức hiện sai. Viết hai dấu: “{fixed}”.',
+  'embeds.issue.W_QUIZ_PREFIX':
+    'Phương án của câu :::quiz còn tiền tố “A.”, “B)”: bỏ đi, web tự ghi chữ cái (để nguyên thì chữ cái hiện hai lần).',
 
   // Khung câu hỏi trong bài
   'embeds.label': 'Câu hỏi kiểm tra',
@@ -53,7 +57,7 @@ export const embeds = {
   'embeds.help.ref':
     'Lấy câu từ một quiz trong cùng không gian: một dòng :::quiz item="slug-quiz" ref="p1/12, p1/13" (khoá phần/số câu, tối đa 50 câu một khối).',
   'embeds.help.inline':
-    'Viết câu hỏi thẳng trong bài: dòng :::quiz, rồi một câu hỏi dạng JSON giống một câu trong file quiz (stem, options, answer, explanation…), rồi dòng :::.',
+    'Viết câu hỏi thẳng trong bài: dòng :::quiz, rồi một câu hỏi dạng JSON giống một câu trong file quiz (stem, options, answer, explanation…), rồi dòng :::. Nhập bằng AI với mẫu “Chuyển tài liệu thành bài học” và bật “Câu hỏi kiểm tra cuối mỗi mục” thì Claude viết sẵn các khối này.',
   'embeds.help.answer':
     'Đáp án và giải thích chỉ hiện sau khi bấm trả lời; “Làm lại” để thử lần nữa. Việc ẩn đáp án chỉ ở giao diện: ai xem được quiz là tải được đáp án, như khi làm quiz.',
   'embeds.help.noAttempts':

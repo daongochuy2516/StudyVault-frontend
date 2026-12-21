@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { svlfIssueMessage } from '../features/admin/lesson/svlfIssueText';
-import { parseInlineQuestion } from './quizEmbed';
+import { lintInlineQuestion, parseInlineQuestion } from './quizEmbed';
 import {
   collectSvlfWarnings,
   computeToc,
   listHeadings,
   parseSvlf,
   serializeSvlf,
+  SVLF_SUPPORTED_VERSIONS,
   SVLF_VERSION,
 } from './svlf';
 
@@ -27,8 +28,9 @@ const INLINE_OK = [
 ].join('\n');
 
 describe('parseSvlf v1 / v2', () => {
-  it('SVLF_VERSION vẫn là 1 cho tới bước 2 (mẫu prompt chưa đổi)', () => {
-    expect(SVLF_VERSION).toBe(1);
+  it('SVLF_VERSION là 2 từ bước 2 (mẫu prompt dạy :::quiz), parser vẫn nhận 1 và 2', () => {
+    expect(SVLF_VERSION).toBe(2);
+    expect(SVLF_SUPPORTED_VERSIONS).toEqual([1, 2]);
   });
 
   it('nhận version 2', () => {
@@ -178,9 +180,9 @@ describe('serializeSvlf', () => {
     expect(parseSvlf(text).warnings).toEqual([]);
   });
 
-  it('không có :::quiz → giữ version của tài liệu', () => {
+  it('không có :::quiz → vẫn ghi version mới nhất (SVLF_VERSION = 2, 07 §3)', () => {
     expect(serializeSvlf({ frontMatter: { ...fm, version: 1 }, body: 'x' })).toContain(
-      'version: 1',
+      'version: 2',
     );
     expect(serializeSvlf({ frontMatter: { ...fm, version: 2 }, body: 'x' })).toContain(
       'version: 2',
@@ -223,5 +225,80 @@ describe('parseInlineQuestion', () => {
     );
     expect(r.ok).toBe(true);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
+
+// Fix W10b: một dấu \ của LaTeX trong chuỗi JSON (`"\frac"`) là escape JSON hợp lệ → JSON.parse không
+// báo lỗi, công thức hỏng lặng lẽ. Trình soạn cảnh báo W_QUIZ_ESCAPE; phương án còn "A." → W_QUIZ_PREFIX.
+describe('W_QUIZ_ESCAPE / W_QUIZ_PREFIX', () => {
+  const block = (json: string) => doc(2, `## A\n\n:::quiz\n${json}\n:::\n`);
+  const q = (stem: string, extra = '') =>
+    `{"stem": ${JSON.stringify(stem).replaceAll('\\\\', '\\')}, "options": ["x", "y"], "answer": "A"${extra}}`;
+  const codes = (text: string) => parseSvlf(text).warnings.map((w) => w.code);
+
+  it.each(['frac', 'times', 'text', 'theta', 'beta', 'right', 'rho', 'neq', 'nabla', 'ne'])(
+    '"\\%s" (một dấu \\) → W_QUIZ_ESCAPE, không phải JSON hỏng',
+    (cmd) => {
+      const json = q(`Tính $a \\${cmd} b$`);
+      // JSON vẫn đọc được: đúng là lỗi lặng lẽ.
+      expect(parseInlineQuestion(json).ok).toBe(true);
+      expect(codes(block(json))).toEqual(['W_QUIZ_ESCAPE']);
+    },
+  );
+
+  it('báo đúng dòng và lệnh; thông điệp chỉ cách viết hai dấu', () => {
+    const json = [
+      '{',
+      '  "stem": "Rút gọn",',
+      '  "options": ["$\\frac{1}{2}$", "1"],',
+      '  "answer": "A"',
+      '}',
+    ].join('\n');
+    const r = parseSvlf(block(json));
+    // doc(): front matter 5 dòng + dòng trống + "## A" + dòng trống + ":::quiz" (dòng 9, từ 1) → JSON từ dòng 10.
+    expect(r.warnings).toEqual([
+      { code: 'W_QUIZ_ESCAPE', path: 'body', line: 12, params: { seq: '\\frac' } },
+    ]);
+    const message = svlfIssueMessage(r.warnings[0]!);
+    expect(message).toContain('“\\frac”');
+    expect(message).toContain('“\\\\frac”');
+  });
+
+  it('viết đúng \\\\ thì sạch; \\\\\\ (lẻ) vẫn bị bắt', () => {
+    expect(codes(block(q('Tính $a \\\\frac b$ và $\\\\neq$')))).toEqual([]);
+    expect(lintInlineQuestion('{"stem":"$\\\\\\frac12$"}', null)).toEqual([
+      { kind: 'escape', line: 0, seq: '\\frac' },
+    ]);
+  });
+
+  it('xuống dòng thật (\\n + chữ thường gặp, kể cả tiếng Việt NFD) và tab trước số không bị bắt', () => {
+    const nfd = 'nếu'.normalize('NFD');
+    expect(
+      lintInlineQuestion(`{"stem":"Dòng 1\\nDòng 2\\n${nfd} đúng\\nvới\\n1\\t2"}`, null),
+    ).toEqual([]);
+  });
+
+  it('escape không hợp lệ (\\cdot) vẫn chỉ là W_QUIZ_JSON', () => {
+    expect(codes(block(q('Tính $a \\cdot b$ và $\\frac12$')))).toEqual(['W_QUIZ_JSON']);
+  });
+
+  it('câu sai schema vẫn được nhắc escape cùng lỗi schema', () => {
+    const json = '{"stem": "$\\frac12$", "options": ["x", "y"], "answer": "C"}';
+    expect(codes(block(json))).toEqual(['W_QUIZ_ESCAPE', 'W_QUIZ_QUESTION']);
+  });
+
+  it('phương án còn tiền tố "A." / "B)" → W_QUIZ_PREFIX ở dòng "options"', () => {
+    const json = [
+      '{',
+      '  "stem": "Chọn",',
+      '  "options": ["A. x", "B. y", "C) z"],',
+      '  "answer": "A"',
+      '}',
+    ].join('\n');
+    const r = parseSvlf(block(json));
+    expect(r.warnings).toEqual([{ code: 'W_QUIZ_PREFIX', path: 'body', line: 12 }]);
+    expect(svlfIssueMessage(r.warnings[0]!)).toContain('tiền tố');
+    // Chỉ một phương án tình cờ bắt đầu bằng chữ cái của nó: không phải tiền tố.
+    expect(codes(block('{"stem":"s","options":["A. x","y","z"],"answer":"A"}'))).toEqual([]);
   });
 });

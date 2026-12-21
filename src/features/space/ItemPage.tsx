@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { isUnreachable, useOfflineItem } from '../../api/offline';
 import { useSpaceItems, type Item } from '../../api/items';
+import { useRecordView } from '../../api/views';
 import type { OfflineQuizContext } from '../../api/quizzes';
 import type { CachedItemMeta } from '../../lib/offline/quizCache';
 import { Badge, EmptyState, LoadError, PageSkeleton, cx } from '../../components/ui';
@@ -110,6 +111,8 @@ export function ItemPage({ access }: { access: GateAccess }) {
   const query = useSpaceItems(space.id);
   const recentScope = useRecentScope();
   const item = query.data?.find((i) => i.slug === itemSlug);
+  // Lượt xem mục (P6-24): khi đã tìm thấy mục, một lần mỗi phiên, không tính người sửa được.
+  useRecordView(space.id, item?.id ?? null, item !== undefined && access.can_edit !== true);
 
   // Ghi "gần đây" sau khi chắc chắn xem được mục (đã qua SpaceGate và tìm thấy).
   // Phụ thuộc vào giá trị nguyên thuỷ: refetch tạo object mới nhưng không phải lượt mở mới.

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { computeToc, readingMinutes } from '../../src/formats/svlf';
+import { purgeItemsWhere } from './support/trash';
 
 // P6-16 (W10): câu hỏi nhúng trong bài học (khối :::quiz, SVLF v2). Câu inline chấm ngay trên máy,
 // giải thích hiện sau khi trả lời, "Làm lại"; câu tham chiếu quiz `trac-nghiem` của seed tải bằng
@@ -115,9 +116,10 @@ async function createLesson(slug: string, title: string) {
   return id;
 }
 
+/** 022_lockdown: không xoá thẳng bảng items được nữa; tìm theo slug rồi trash_item → purge_item. */
 async function deleteLesson(slug: string) {
-  const admin = await token(ADMIN);
-  await rest(`items?slug=eq.${slug}&space_id=eq.${PUBLIC_SPACE}`, { method: 'DELETE' }, admin);
+  const target = { api: API, key: PUBLISHABLE_KEY, bearer: await token(ADMIN) };
+  await purgeItemsWhere(target, `slug=eq.${slug}&space_id=eq.${PUBLIC_SPACE}`);
 }
 
 async function login(page: Page, email: string, next: string) {

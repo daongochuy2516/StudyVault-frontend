@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Markdown, preloadMarkdownChunks } from './Markdown';
 import { mayContainMath } from './markdown/detectMath';
+import { FILES_IMAGE_ORIGIN } from './markdown/imageOrigin';
 
 // rehype-raw là chunk riêng (chỉ tải khi nguồn có thẻ HTML): tải trước để render đồng bộ.
 beforeAll(async () => {
@@ -151,9 +152,19 @@ describe('Markdown: ảnh', () => {
     expect(renderMd('![x](asset:a.png)').querySelector('img')).toBeNull();
   });
 
-  it('ảnh https được giữ', () => {
-    const img = renderMd('![x](https://a.vn/b.png)').querySelector('img');
-    expect(img?.getAttribute('src')).toBe('https://a.vn/b.png');
+  it('ảnh https ở máy chủ ngoài thành liên kết mở tab mới (CSP img-src chặn ảnh ngoài)', () => {
+    const c = renderMd('![x](https://a.vn/b.png)');
+    expect(c.querySelector('img')).toBeNull();
+    const a = c.querySelector('a[data-external-image]');
+    expect(a?.getAttribute('href')).toBe('https://a.vn/b.png');
+    expect(a?.getAttribute('target')).toBe('_blank');
+    expect(a?.getAttribute('rel')).toContain('noopener');
+    expect(a?.textContent).toContain('Ảnh ngoài: x');
+  });
+
+  it('ảnh từ Worker file (nguồn CSP cho phép) vẫn là <img>', () => {
+    const img = renderMd(`![x](${FILES_IMAGE_ORIGIN}/public/covers/a.png)`).querySelector('img');
+    expect(img?.getAttribute('src')).toBe(`${FILES_IMAGE_ORIGIN}/public/covers/a.png`);
   });
 
   it('ảnh đường dẫn tương đối không bắt đầu bằng / bị bỏ', () => {

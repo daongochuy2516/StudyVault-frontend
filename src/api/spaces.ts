@@ -232,16 +232,8 @@ export async function updateSpace(id: string, patch: SpaceUpdate): Promise<Space
   return data;
 }
 
-/**
- * Xoá cứng thẳng bảng (đường cũ, policy DELETE còn tới W16). Giao diện xoá = chuyển vào thùng rác
- * (`useSpaceMutations().remove` → trash_space).
- * @deprecated Dùng trashSpace / purgeSpace (src/api/trash.ts).
- */
-export async function deleteSpace(id: string): Promise<void> {
-  const { error, count } = await db().from('spaces').delete({ count: 'exact' }).eq('id', id);
-  if (error) throw fromPostgrest(error);
-  if (count === 0) throw new ApiError('forbidden');
-}
+// Không có hàm xoá thẳng bảng spaces: 022_lockdown thu quyền DELETE của client. Xoá ở giao diện =
+// chuyển vào thùng rác (`useSpaceMutations().remove` → trash_space); xoá vĩnh viễn = purge_space.
 
 export async function setSpacePassword(id: string, password: string | null): Promise<number> {
   const { data, error } = await db().rpc('set_space_password', {

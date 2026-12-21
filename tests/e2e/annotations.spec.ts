@@ -2,6 +2,7 @@
 // page.evaluate chạy trong trình duyệt: cần kiểu DOM (tsconfig.node chỉ có lib ES).
 import { expect, test, type Page } from '@playwright/test';
 import { computeToc, readingMinutes } from '../../src/formats/svlf';
+import { purgeItemsWhere } from './support/trash';
 
 // P6-14 (W9): tô sáng / ghi chú trên bài học còn sau khi tải lại (khách: localStorage; tài khoản:
 // bảng annotations của 014_annotations), và hiện ở /me. Chạy trên Supabase local có seed và
@@ -99,9 +100,10 @@ async function createLesson(slug: string, title: string) {
   return id;
 }
 
+/** 022_lockdown: không xoá thẳng bảng items được nữa; tìm theo slug rồi trash_item → purge_item. */
 async function deleteLesson(slug: string) {
-  const admin = await token(ADMIN);
-  await rest(`items?slug=eq.${slug}&space_id=eq.${PUBLIC_SPACE}`, { method: 'DELETE' }, admin);
+  const target = { api: API, key: PUBLISHABLE_KEY, bearer: await token(ADMIN) };
+  await purgeItemsWhere(target, `slug=eq.${slug}&space_id=eq.${PUBLIC_SPACE}`);
 }
 
 async function login(page: Page, email: string, next: string) {

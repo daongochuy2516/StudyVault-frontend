@@ -6,6 +6,12 @@ import { expect, test, type Page } from '@playwright/test';
 // được thì các ca cần đọc thư tự bỏ qua. Ca cần giao diện sau cờ VITE_EMAIL_AUTH_ENABLED (link
 // "Quên mật khẩu?", nút "Mời qua email") tự bỏ qua khi bản build tắt cờ.
 test.skip(!process.env.E2E_SUPABASE, 'Cần Supabase local có seed (E2E_SUPABASE=1)');
+// App chỉ đọc token trên URL (link mời / đặt lại) khi bản build bật cờ email (src/lib/supabase.ts,
+// chống login CSRF). Bản build tắt cờ thì các ca mở link tự bỏ qua; CI build bật cờ.
+const EMAIL_LINKS = ['true', '1', 'yes', 'on'].includes(
+  (process.env.VITE_EMAIL_AUTH_ENABLED ?? '').trim().toLowerCase(),
+);
+const LINKS_OFF = 'Bản build tắt VITE_EMAIL_AUTH_ENABLED: app không đọc token trên URL';
 
 const API = (
   process.env.E2E_SUPABASE_URL ??
@@ -128,6 +134,7 @@ test.beforeEach(async () => {
 test('mời bằng liên kết: mở link → /welcome bắt đặt mật khẩu → đăng nhập bằng mật khẩu mới', async ({
   page,
 }, info) => {
+  test.skip(!EMAIL_LINKS, LINKS_OFF);
   const email = uniqueEmail('invite-link', info.project.name);
   const r = await adminUsers({
     action: 'invite',
@@ -163,6 +170,7 @@ test('mời bằng liên kết: mở link → /welcome bắt đặt mật khẩu
 });
 
 test('mời qua email (mailpit): thư có liên kết về /welcome', async ({ page }, info) => {
+  test.skip(!EMAIL_LINKS, LINKS_OFF);
   const caps = await capabilities();
   test.skip(!caps?.smtp, 'Edge Function chưa có SMTP_CONFIGURED=true');
   test.skip(!(await mailpitUp()), `Không với tới mailpit ở ${MAILPIT}`);
@@ -243,6 +251,7 @@ test('send-link: chỉ cho người còn chờ kích hoạt, không cho tài kho
 test('người được mời chưa đặt mật khẩu: rời /welcome cũng bị đưa về lại', async ({
   page,
 }, info) => {
+  test.skip(!EMAIL_LINKS, LINKS_OFF);
   const email = uniqueEmail('invite-guard-ui', info.project.name);
   const r = await adminUsers({
     action: 'invite',

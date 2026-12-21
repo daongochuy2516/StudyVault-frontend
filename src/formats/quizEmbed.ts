@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { QuizQuestion } from '../features/quiz/types';
 import { type ErrorCode, type IssueParams, isErrorCode, pathToString } from './issues';
 import { svqfQuestionSchema, toImportQuestion } from './svqf';
+import { hasOptionPrefixes } from './warnings';
 
 export interface InlineQuestionIssue {
   code: ErrorCode;
@@ -132,4 +133,45 @@ export function parseInlineQuestion(json: string): InlineQuestionResult {
       flags: [],
     },
   };
+}
+
+/**
+ * Lệnh LaTeX mà một dấu `\` trong chuỗi JSON biến thành escape hợp lệ, nên JSON.parse không báo lỗi
+ * mà công thức hỏng lặng lẽ: `\b \f \r \t` + chữ (`\frac` → form feed + "rac", `\times`, `\beta`,
+ * `\right`…) và `\n` + tên lệnh LaTeX bắt đầu bằng n (`\neq`, `\nabla`; `\n` + chữ khác thường là
+ * xuống dòng thật nên chỉ bắt danh sách này). Escape không hợp lệ (`\cdot`, `\sqrt`) đã là W_QUIZ_JSON.
+ * Dãy `\` lẻ mới là escape (`\\frac` là đúng). Sau tên lệnh không được là chữ / dấu tổ hợp (tiếng Việt
+ * NFD như "\nếu" không bị bắt nhầm).
+ */
+const LATEX_ESCAPE_RE =
+  /(?<!\\)(?:\\\\)*\\([bfrt][A-Za-z]+|n(?:abla|eq|e|eg|u|i|ot|otin|leq|geq|less|gtr|mid|parallel|subseteq|supseteq|exists|ewline|cong|sim|olimits|earrow|warrow|atural|leftarrow|rightarrow|Leftarrow|Rightarrow|leftrightarrow|prec|succ|vdash)(?![\p{L}\p{M}]))/gu;
+
+/** Cảnh báo thêm cho một câu inline đã đọc được JSON (trình soạn; trình đọc không dùng). */
+export type InlineQuestionLint =
+  { kind: 'escape'; line: number; seq: string } | { kind: 'prefix'; line: number };
+
+/**
+ * Lỗi mà JSON.parse và schema không bắt: dấu `\` LaTeX viết một lần thành escape JSON (báo lần đầu
+ * trong khối, `seq` = lệnh như người soạn viết, vd. `\frac`), phương án còn tiền tố "A." / "B)" (như
+ * W_PREFIX của SVQF; trình đọc hiện chữ cái hai lần). `question`: kết quả của parseInlineQuestion nếu ok.
+ */
+export function lintInlineQuestion(
+  json: string,
+  question: QuizQuestion | null,
+): InlineQuestionLint[] {
+  const out: InlineQuestionLint[] = [];
+  LATEX_ESCAPE_RE.lastIndex = 0;
+  const hit = LATEX_ESCAPE_RE.exec(json);
+  if (hit) {
+    const seq = `\\${hit[1] ?? ''}`;
+    out.push({ kind: 'escape', line: lineAt(json, hit.index + hit[0].length - seq.length), seq });
+  }
+  if (
+    question &&
+    (question.type === 'single' || question.type === 'multiple') &&
+    hasOptionPrefixes(question.options)
+  ) {
+    out.push({ kind: 'prefix', line: keyLine(json, 'options') ?? 0 });
+  }
+  return out;
 }

@@ -4,6 +4,7 @@ import {
   SVLF_FORMAT,
   SVLF_KEYS,
   SVLF_LIMITS,
+  SVLF_QUIZ_VERSION,
   SVLF_VERSION,
   extractMarkdownBlocks,
   parseLessonInput,
@@ -15,6 +16,7 @@ import {
   BATCH_END,
   BATCH_MORE,
   LESSON_TEMPLATES,
+  QUIZ_EMBED_EXAMPLE,
   QUIZ_TEMPLATES,
   SPEC_SVLF,
   TEMPLATES,
@@ -82,6 +84,47 @@ describe('đặc tả SVLF', () => {
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual([]);
     expect(r.data?.body).toContain('Giá 5\\$ và 3\\$');
+  });
+
+  it('SVLF_VERSION là 2 (P6-16 bước 2), parser vẫn nhận bài v1', () => {
+    expect(SVLF_VERSION).toBe(2);
+    expect(SVLF_QUIZ_VERSION).toBe(2);
+    const v1 = parseSvlf(
+      `---\nformat: ${SVLF_FORMAT}\nversion: 1\ntitle: T\n---\n\n## Mục\n\nNội dung.`,
+    );
+    expect(v1.errors).toEqual([]);
+    expect(v1.warnings).toEqual([]);
+    expect(v1.data?.frontMatter.version).toBe(1);
+  });
+
+  it('câu hỏi nhúng :::quiz: ví dụ inline và dạng tham chiếu trong đặc tả qua parser không lỗi, không cảnh báo', () => {
+    expect(SPEC_SVLF).toContain(`\n\n${QUIZ_EMBED_EXAMPLE}\n\n`);
+    expect(SPEC_SVLF).toContain('CHỈ thêm khi nhiệm vụ ở trên');
+    expect(SPEC_SVLF).toContain(`"version: ${SVLF_QUIZ_VERSION}"`);
+    const ref = /ví dụ (:::quiz item="[^"]+" ref="[^"]+")/.exec(SPEC_SVLF)?.[1];
+    expect(ref).toBeTruthy();
+    const doc = `---\nformat: ${SVLF_FORMAT}\nversion: ${SVLF_VERSION}\ntitle: T\n---\n\n## Mục\n\nNội dung.\n\n${QUIZ_EMBED_EXAMPLE}\n\n${ref}\n`;
+    const r = parseSvlf(doc);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.toc.map((e) => e.text)).toEqual(['Mục']);
+    // Dấu \ của LaTeX viết \\ trong JSON → câu hỏi nhận đúng "\cdot"; viết một dấu là JSON hỏng.
+    const inline = QUIZ_EMBED_EXAMPLE.slice(
+      QUIZ_EMBED_EXAMPLE.indexOf('{'),
+      QUIZ_EMBED_EXAMPLE.lastIndexOf('}') + 1,
+    );
+    expect((JSON.parse(inline) as { explanation: string }).explanation).toContain('1 \\cdot 2^5');
+    const broken = parseSvlf(doc.replaceAll('\\\\cdot', '\\cdot'));
+    expect(broken.warnings.map((w) => w.code)).toEqual(['W_QUIZ_JSON']);
+    // \frac, \times… một dấu là escape JSON hợp lệ (form feed, tab): JSON đọc được nhưng công thức hỏng,
+    // trình soạn báo W_QUIZ_ESCAPE thay vì im lặng.
+    const silent = parseSvlf(doc.replaceAll('\\\\cdot', '\\frac'));
+    expect(silent.warnings.map((w) => w.code)).toEqual(['W_QUIZ_ESCAPE']);
+    expect(silent.warnings[0]?.params).toEqual({ seq: '\\frac' });
+    // Cùng bài mà ghi version 1: vẫn đọc được, chỉ nhắc nâng version.
+    const v1 = parseSvlf(doc.replace(`version: ${SVLF_VERSION}`, 'version: 1'));
+    expect(v1.errors).toEqual([]);
+    expect(v1.warnings.map((w) => w.code)).toEqual(['W_QUIZ_V1']);
   });
 
   it('chỉ còn một chỗ trống {{batchRule}}', () => {
@@ -157,7 +200,7 @@ describe('danh mục mẫu', () => {
 
 describe.each(LESSON_TEMPLATES.map((t) => [t.id, t] as const))('%s', (_, t) => {
   it('khai báo hợp lệ', () => {
-    expect(t.version).toBe(2);
+    expect(t.version).toBe(3);
     expect(t.output).toBe('svlf');
     expect(t.outputVersion).toBe(SVLF_VERSION);
     expect(t.title && t.description && t.attachHint).toBeTruthy();
@@ -270,12 +313,36 @@ describe('lesson-convert', () => {
     }
   });
 
-  it('snapshot biến thể: tóm tắt ôn thi, ngắn, có tự kiểm tra, tiếng Việt, 3 mục mỗi lô', () => {
+  it('câu hỏi nhúng (withQuiz): mặc định tắt; bật thì dạy khối :::quiz, đặt trước "### Tự kiểm tra"', () => {
+    const off = t.render();
+    expect(off).toContain('Câu hỏi nhúng: không thêm khối ":::quiz".');
+    expect(off).not.toContain('thêm 1–3 câu hỏi nhúng');
+    const on = t.render({ withQuiz: true });
+    expect(on).toContain('Câu hỏi nhúng: cuối mỗi mục "## " thêm 1–3 câu hỏi nhúng ":::quiz"');
+    expect(on).toContain('trước mục con "### Tự kiểm tra" (nếu có)');
+    expect(on).toContain(`Bài có khối :::quiz phải ghi "version: ${SVLF_QUIZ_VERSION}"`);
+    expect(on).toContain(QUIZ_EMBED_EXAMPLE);
+  });
+
+  it('làm đúng hướng dẫn withQuiz (khối cuối mỗi mục "## ") thì ví dụ vẫn hợp lệ, không cảnh báo', () => {
+    const src = extractMarkdownBlocks(t.example).blocks[0]!;
+    const withQuiz = src
+      .replace(/\n\n## 2\.2\./, `\n\n${QUIZ_EMBED_EXAMPLE}\n\n## 2.2.`)
+      .concat(`\n\n${QUIZ_EMBED_EXAMPLE}\n`);
+    expect(withQuiz.split(':::quiz')).toHaveLength(3);
+    const r = parseSvlf(withQuiz, { assets: ['hinh-1.png'] });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.toc).toEqual(parseSvlf(src).toc);
+  });
+
+  it('snapshot biến thể: tóm tắt ôn thi, ngắn, có tự kiểm tra và câu hỏi nhúng, tiếng Việt, 3 mục mỗi lô', () => {
     expect(
       t.render({
         style: 'summary',
         length: 'short',
         withSelfCheck: true,
+        withQuiz: true,
         language: 'vi',
         batchSize: 3,
       }),
@@ -294,6 +361,12 @@ describe('lesson-solve-exam', () => {
     expect(prompt).toContain('<!-- pagebreak -->');
     expect(prompt).toContain('KHÔNG ghi khoá "layout"');
     expect(prompt).not.toContain('<summary>Xem lời giải</summary>');
+  });
+
+  it('không tự thêm câu hỏi nhúng: đặc tả chỉ cho khi được yêu cầu', () => {
+    const prompt = t.render();
+    expect(prompt).toContain('CHỈ thêm khi nhiệm vụ ở trên');
+    expect(prompt).not.toContain('thêm 1–3 câu hỏi nhúng');
   });
 
   it('giấu lời giải, mỗi đề một trang', () => {

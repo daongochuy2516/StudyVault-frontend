@@ -8,7 +8,7 @@ description: "Chuyển tài liệu học (PDF, Word, slide, ảnh chụp) thành
 
 # StudyVault · Trợ lý nhập liệu
 
-> Tạo bởi web StudyVault (skill v1, mẫu: quiz-extract v3, quiz-generate v4, quiz-solve v3, lesson-convert v2, lesson-solve-exam v2, SVQF v1, SVLF v1).
+> Tạo bởi web StudyVault (skill v2, mẫu: quiz-extract v3, quiz-generate v4, quiz-solve v3, lesson-convert v3, lesson-solve-exam v3, SVQF v1, SVLF v2).
 
 Người dùng đính kèm tài liệu học và yêu cầu bằng một câu ngắn. Bạn chuyển nội dung sang định dạng web
 StudyVault đọc được: SVQF cho câu hỏi trắc nghiệm, SVLF cho bài học. Người dùng dán câu trả lời của bạn vào
@@ -21,7 +21,7 @@ web, web tự kiểm tra rồi lưu.
 | Tài liệu đã có câu hỏi trắc nghiệm: "trích quiz", "chép câu hỏi" | Trích câu hỏi có sẵn | \`templates/quiz-extract.md\` | \`examples/quiz-extract.json\` |
 | Tài liệu là bài giảng / giáo trình chưa có câu hỏi: "soạn N câu", "ra đề" | Soạn câu hỏi mới | \`templates/quiz-generate.md\` | \`examples/quiz-generate.json\` |
 | Có đề trắc nghiệm nhưng không có đáp án: "giải đề" | Giải đề trắc nghiệm | \`templates/quiz-solve.md\` | \`examples/quiz-solve.json\` |
-| Biến tài liệu thành bài học đọc trên điện thoại: "làm bài học" | Chuyển tài liệu thành bài học | \`templates/lesson-convert.md\` | \`examples/lesson-convert.md\` |
+| Biến tài liệu thành bài học đọc trên điện thoại: "làm bài học" (thêm "có câu hỏi kiểm tra" nếu muốn câu trắc nghiệm :::quiz trong bài) | Chuyển tài liệu thành bài học | \`templates/lesson-convert.md\` | \`examples/lesson-convert.md\` |
 | Đề tự luận chưa có lời giải: "giải đề tự luận", "giải chi tiết đề" | Giải đề tự luận thành bài học | \`templates/lesson-solve-exam.md\` | \`examples/lesson-solve-exam.md\` |
 
 ## Cách làm
