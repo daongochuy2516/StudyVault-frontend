@@ -21,6 +21,12 @@ export const common = {
   'notFound.title': 'Page not found',
   'notFound.body': 'This link does not exist or has changed.',
   'notFound.back': 'Back to home',
+  'routeError.title': 'Something went wrong',
+  'routeError.body': 'This page failed to display. Reloading usually fixes it.',
+  'routeError.updateTitle': 'StudyVault has been updated',
+  'routeError.updateBody':
+    'This tab is running an old version and is missing files. Reload to get the new one.',
+  'routeError.reload': 'Reload',
 } satisfies EnPart<typeof vi>;
 
 export const identical: SameAsVi<typeof vi> = ['app.name'];

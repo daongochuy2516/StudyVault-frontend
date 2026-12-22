@@ -119,6 +119,21 @@ export function reloadForChunkError(error: unknown): boolean {
   return true;
 }
 
+/**
+ * Tải lại chắc chắn lấy bản mới (nút "Tải lại" ở trang lỗi): gỡ service worker để lần tải này đi
+ * thẳng ra mạng thay vì lấy vỏ app cũ từ precache. PwaUpdater đăng ký lại sau khi trang mở.
+ */
+export async function hardReload(): Promise<void> {
+  try {
+    const regs =
+      'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistrations() : [];
+    await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+  } catch {
+    // bỏ qua: vẫn tải lại
+  }
+  window.location.reload();
+}
+
 /** Gắn một lần trong main.tsx: lỗi preload của Vite + promise bị từ chối không ai bắt. */
 export function installChunkReloadHandler(): void {
   window.addEventListener('vite:preloadError', (event) => {

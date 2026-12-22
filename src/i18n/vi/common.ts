@@ -19,4 +19,9 @@ export const common = {
   'notFound.title': 'Không tìm thấy trang',
   'notFound.body': 'Đường dẫn này không tồn tại hoặc đã bị đổi.',
   'notFound.back': 'Về trang chủ',
+  'routeError.title': 'Trang gặp lỗi',
+  'routeError.body': 'Có lỗi khi hiển thị trang này. Tải lại thường là hết.',
+  'routeError.updateTitle': 'StudyVault vừa có bản mới',
+  'routeError.updateBody': 'Trang đang mở là bản cũ nên thiếu tệp. Tải lại để dùng bản mới.',
+  'routeError.reload': 'Tải lại',
 } as const;

@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { RotateCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n/t';
 import { env } from '../lib/env';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -68,6 +70,10 @@ function TurnstileWidget({ onToken, action }: Omit<TurnstileProps, 'resetKey'>) 
   const ref = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const onTokenRef = useRef(onToken);
+  // Widget 'interaction-only' thường vô hình: báo trạng thái để người dùng biết đang đợi gì, và
+  // biết khi bị chặn (trình chặn quảng cáo, chống theo dõi của Edge) thay vì bấm mãi không được.
+  const [status, setStatus] = useState<'pending' | 'ok' | 'error'>('pending');
+  const idRef = useRef<string | null>(null);
   useEffect(() => {
     onTokenRef.current = onToken;
   }, [onToken]);
@@ -80,22 +86,71 @@ function TurnstileWidget({ onToken, action }: Omit<TurnstileProps, 'resetKey'>) 
     loadScript()
       .then((api) => {
         if (cancelled || !ref.current) return;
-        id = api.render(ref.current, {
+        id = idRef.current = api.render(ref.current, {
           sitekey: siteKey,
           theme: theme === 'dark' ? 'dark' : 'light',
           action,
           appearance: 'interaction-only',
-          callback: (token: string) => onTokenRef.current(token),
-          'expired-callback': () => onTokenRef.current(null),
-          'error-callback': () => onTokenRef.current(null),
+          callback: (token: string) => {
+            setStatus('ok');
+            onTokenRef.current(token);
+          },
+          'expired-callback': () => {
+            setStatus('pending');
+            onTokenRef.current(null);
+          },
+          'error-callback': () => {
+            setStatus('error');
+            onTokenRef.current(null);
+          },
+          'unsupported-callback': () => {
+            setStatus('error');
+            onTokenRef.current(null);
+          },
         });
       })
-      .catch(() => onTokenRef.current(null));
+      .catch(() => {
+        if (!cancelled) setStatus('error');
+        onTokenRef.current(null);
+      });
     return () => {
       cancelled = true;
+      idRef.current = null;
       if (id && window.turnstile) window.turnstile.remove(id);
     };
   }, [theme, action]);
 
-  return <div ref={ref} className="min-h-0" />;
+  function retry() {
+    setStatus('pending');
+    const api = readTurnstileApi();
+    if (api && idRef.current) api.reset(idRef.current);
+    else window.location.reload();
+  }
+
+  return (
+    <div className="space-y-2">
+      <div ref={ref} className="min-h-0" />
+      {status === 'pending' && (
+        <p className="text-center text-xs text-muted" aria-live="polite">
+          {t('auth.captcha.pending')}
+        </p>
+      )}
+      {status === 'error' && (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-2 text-center text-sm text-danger"
+        >
+          <p>{t('auth.captcha.failed')}</p>
+          <button
+            type="button"
+            onClick={retry}
+            className="inline-flex h-11 items-center gap-1.5 rounded-lg px-3 font-medium text-accent hover:bg-surface-2 sm:h-8"
+          >
+            <RotateCw className="size-4" aria-hidden="true" />
+            {t('auth.captcha.retry')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
