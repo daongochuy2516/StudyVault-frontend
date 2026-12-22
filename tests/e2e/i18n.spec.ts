@@ -1,10 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // W15 (P6-22, D-49): đổi giao diện sang tiếng Anh, lựa chọn còn sau khi tải lại, <html lang> đổi
-// theo; khách (nút ở chân trang) và người đã đăng nhập (menu tài khoản). Cần Supabase local có seed.
+// theo; khách (nhóm Ngôn ngữ trong menu giao diện trên header) và người đã đăng nhập (menu tài
+// khoản). Cần Supabase local có seed.
 test.skip(!process.env.E2E_SUPABASE, 'Cần Supabase local có seed (E2E_SUPABASE=1)');
 
 const PASSWORD = 'Matkhau123!';
+
+/** Khách chọn ngôn ngữ: mở menu giao diện trên header rồi bấm mục ngôn ngữ. */
+async function pickLanguage(page: Page, name: string) {
+  await page.getByRole('button', { name: /^(Giao diện|Theme):/ }).click();
+  await page.getByRole('menuitemradio', { name }).click();
+}
 
 async function login(page: Page, email: string, next = '/') {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
@@ -13,18 +20,19 @@ async function login(page: Page, email: string, next = '/') {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 }
 
-test('khách đổi sang English ở chân trang, tải lại vẫn English, đổi lại được', async ({ page }) => {
+test('khách đổi sang English trong menu giao diện, tải lại vẫn English, đổi lại được', async ({
+  page,
+}) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-  const footer = page.getByRole('contentinfo');
-  await footer.getByRole('button', { name: 'English' }).click();
+  await pickLanguage(page, 'English');
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(footer.getByRole('group', { name: 'Language' })).toBeVisible();
-  await expect(footer.getByRole('button', { name: 'English' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await page.getByRole('button', { name: /^Theme:/ }).click();
+  await expect(
+    page.getByRole('group', { name: 'Language' }).getByRole('menuitemradio', { name: 'English' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
   await expect(
     page.getByRole('link', { name: 'Sign in' }).filter({ visible: true }).first(),
   ).toBeVisible();
@@ -41,7 +49,7 @@ test('khách đổi sang English ở chân trang, tải lại vẫn English, đ�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Help');
   await expect(page.getByRole('heading', { level: 2, name: 'Import with AI' })).toBeVisible();
 
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Tiếng Việt' }).click();
+  await pickLanguage(page, 'Tiếng Việt');
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hướng dẫn');
   await page.reload();
@@ -56,7 +64,7 @@ test.describe('trình duyệt tiếng Anh, lần đầu vào', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     // Gợi ý không được lưu thành lựa chọn.
     expect(await page.evaluate(() => localStorage.getItem('sv.lang'))).toBeNull();
-    await page.getByRole('contentinfo').getByRole('button', { name: 'Tiếng Việt' }).click();
+    await pickLanguage(page, 'Tiếng Việt');
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi');

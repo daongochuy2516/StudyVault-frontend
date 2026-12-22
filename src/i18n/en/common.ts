@@ -9,6 +9,7 @@ export const common = {
   'nav.skipToContent': 'Skip to content',
   'theme.menu': 'Theme: {current}',
   'theme.menuLabel': 'Choose theme',
+  'theme.heading': 'Theme',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'theme.system': 'System',

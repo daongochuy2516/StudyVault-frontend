@@ -8,7 +8,6 @@ import { SearchButton } from '../features/search/SearchButton';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
 import { BottomNav } from './BottomNav';
-import { LanguageSwitcher } from './LanguageSwitcher';
 import { PwaUpdater } from './PwaUpdater';
 import { ThemeMenu } from './ThemeMenu';
 import { TooltipLayer } from './ui';
@@ -50,6 +49,15 @@ function MergePromptSlot() {
   );
 }
 
+/**
+ * Nút giao diện trên header. Khách chưa có menu tài khoản nên chọn ngôn ngữ cũng nằm ở đây (thay
+ * chân trang cũ, W15); tài khoản đổi ngôn ngữ trong menu avatar.
+ */
+function HeaderThemeMenu() {
+  const { isAccount } = useAuth();
+  return <ThemeMenu showLanguage={!isAccount} />;
+}
+
 /** Tên trang đặt trong /admin/settings; đang tải / trống thì dùng tên mặc định. */
 function useSiteName(): string {
   const settings = useSiteSettings().data;
@@ -82,7 +90,7 @@ export function AppLayout() {
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <SearchButton />
-            <ThemeMenu />
+            <HeaderThemeMenu />
             <AccountArea />
           </div>
         </div>
@@ -90,17 +98,11 @@ export function AppLayout() {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-8 pt-6 outline-none sm:pt-8 print:max-w-none print:p-0"
+        // Dưới 640px chừa chỗ cho BottomNav cố định (56px + vùng an toàn) ngoài 32px đệm thường.
+        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 outline-none sm:pb-8 sm:pt-8 print:max-w-none print:p-0"
       >
         <Outlet />
       </main>
-      {/* Chân trang: chọn ngôn ngữ cho cả khách (W15). Dưới 640px chừa chỗ cho BottomNav (56px + vùng an toàn). */}
-      <footer className="border-t border-border pb-[calc(3.5rem+env(safe-area-inset-bottom))] sm:pb-0 print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-sm text-muted">
-          <span className="min-w-0 truncate">{siteName}</span>
-          <LanguageSwitcher />
-        </div>
-      </footer>
       <BottomNav />
       <TooltipLayer />
       <MergePromptSlot />

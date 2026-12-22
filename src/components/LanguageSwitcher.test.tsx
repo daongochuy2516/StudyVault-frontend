@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,8 @@ import { LanguageProvider } from '../i18n/LanguageProvider';
 import { setLocale } from '../i18n/locale';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
-import { LanguageSwitcher } from './LanguageSwitcher';
+import { ThemeProvider } from '../theme/ThemeProvider';
+import { ThemeMenu } from './ThemeMenu';
 import { ToastProvider } from './ui';
 
 vi.mock('../api/auth', () => ({
@@ -40,42 +41,60 @@ function Counter() {
 function renderTree(children: React.ReactNode) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <LanguageProvider>
-        <ToastProvider>
-          <MemoryRouter>{children}</MemoryRouter>
-        </ToastProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <ToastProvider>
+            <MemoryRouter>{children}</MemoryRouter>
+          </ToastProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </QueryClientProvider>,
   );
 }
 
-describe('LanguageSwitcher (chân trang)', () => {
-  it('khách đổi sang English: chuỗi đổi, lưu lựa chọn, <html lang> = en; đổi lại được', async () => {
+/** Nút giao diện trên header (nhãn "Giao diện: …" / "Theme: …"). */
+const themeButton = () => screen.getByRole('button', { name: /^(Giao diện|Theme):/ });
+
+/** Khách chọn ngôn ngữ: mở menu giao diện rồi bấm mục ngôn ngữ. */
+async function pickLanguage(user: UserEvent, name: string) {
+  await user.click(themeButton());
+  await user.click(screen.getByRole('menuitemradio', { name }));
+}
+
+describe('ThemeMenu: khách chọn ngôn ngữ trong menu giao diện (W15, thay chân trang)', () => {
+  it('đổi sang English: chuỗi đổi, lưu lựa chọn, <html lang> = en, focus về nút; đổi lại được', async () => {
     const user = userEvent.setup();
     renderTree(
       <>
         <Plain />
-        <LanguageSwitcher />
+        <ThemeMenu showLanguage />
       </>,
     );
     expect(screen.getByRole('heading')).toHaveTextContent('Trang chủ');
+    await user.click(themeButton());
     const group = screen.getByRole('group', { name: 'Ngôn ngữ' });
-    const viButton = screen.getByRole('button', { name: 'Tiếng Việt' });
-    expect(group).toContainElement(viButton);
-    expect(viButton).toHaveAttribute('aria-pressed', 'true');
-    expect(viButton).toHaveClass('h-11');
+    const viItem = within(group).getByRole('menuitemradio', { name: 'Tiếng Việt' });
+    expect(viItem).toHaveAttribute('aria-checked', 'true');
+    expect(viItem).toHaveClass('h-11');
+    // Nhóm giao diện vẫn còn trong cùng menu.
+    expect(
+      within(screen.getByRole('group', { name: 'Giao diện' })).getAllByRole('menuitemradio'),
+    ).toHaveLength(3);
 
-    await user.click(screen.getByRole('button', { name: 'English' }));
+    await user.click(within(group).getByRole('menuitemradio', { name: 'English' }));
     await waitFor(() => expect(screen.getByRole('heading')).toHaveTextContent('Home'));
     expect(localStorage.getItem('sv.lang')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
-    expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('lang', 'en');
-    // Cây con dựng lại nhưng focus quay về đúng nút vừa bấm.
-    expect(screen.getByRole('button', { name: 'English' })).toHaveFocus();
+    // Cây con dựng lại nhưng focus quay về nút giao diện (data-focus-key).
+    expect(themeButton()).toHaveFocus();
+    await user.click(themeButton());
+    const en = within(screen.getByRole('group', { name: 'Language' })).getByRole('menuitemradio', {
+      name: 'English',
+    });
+    expect(en).toHaveAttribute('aria-checked', 'true');
+    expect(en).toHaveAttribute('lang', 'en');
 
-    await user.click(screen.getByRole('button', { name: 'Tiếng Việt' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Tiếng Việt' }));
     await waitFor(() => expect(screen.getByRole('heading')).toHaveTextContent('Trang chủ'));
     expect(localStorage.getItem('sv.lang')).toBe('vi');
   });
@@ -85,13 +104,22 @@ describe('LanguageSwitcher (chân trang)', () => {
     renderTree(
       <>
         <Counter />
-        <LanguageSwitcher />
+        <ThemeMenu showLanguage />
       </>,
     );
     await user.click(screen.getByRole('button', { name: 'n=0' }));
     expect(screen.getByRole('button', { name: 'n=1' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'English' }));
+    await pickLanguage(user, 'English');
     await waitFor(() => expect(screen.getByRole('button', { name: 'n=0' })).toBeInTheDocument());
+  });
+
+  it('tài khoản (không showLanguage): menu chỉ có giao diện, không có ngôn ngữ', async () => {
+    const user = userEvent.setup();
+    renderTree(<ThemeMenu />);
+    await user.click(themeButton());
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
+    expect(screen.queryByRole('menuitemradio', { name: 'English' })).toBeNull();
+    expect(screen.queryByRole('group')).toBeNull();
   });
 });
 
@@ -113,11 +141,11 @@ describe('đổi ngôn ngữ khi trang còn thay đổi chưa lưu', () => {
     renderTree(
       <>
         <DirtyEditor />
-        <LanguageSwitcher />
+        <ThemeMenu showLanguage />
       </>,
     );
     await user.type(screen.getByRole('textbox', { name: 'nháp' }), 'abc');
-    await user.click(screen.getByRole('button', { name: 'English' }));
+    await pickLanguage(user, 'English');
     const dialog = await screen.findByRole('dialog', { name: 'Đổi ngôn ngữ khi chưa lưu?' });
     await user.click(within(dialog).getByRole('button', { name: 'Ở lại' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -125,7 +153,7 @@ describe('đổi ngôn ngữ khi trang còn thay đổi chưa lưu', () => {
     expect(localStorage.getItem('sv.lang')).toBe('vi');
     expect(document.documentElement.lang).toBe('vi');
 
-    await user.click(screen.getByRole('button', { name: 'English' }));
+    await pickLanguage(user, 'English');
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Vẫn đổi' }),
     );
@@ -139,10 +167,10 @@ describe('đổi ngôn ngữ khi trang còn thay đổi chưa lưu', () => {
     renderTree(
       <>
         <DirtyEditor />
-        <LanguageSwitcher />
+        <ThemeMenu showLanguage />
       </>,
     );
-    await user.click(screen.getByRole('button', { name: 'English' }));
+    await pickLanguage(user, 'English');
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
