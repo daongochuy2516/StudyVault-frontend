@@ -39,6 +39,19 @@ export const ops = {
   'ops.backup.diskHigh': 'The VPS disk is almost full ({pct}%).',
   'ops.backup.containers': 'Containers',
   'ops.backup.containersValue': '{up}/{total} running',
+  'ops.r2.title': 'Back up to R2',
+  'ops.r2.body':
+    'Packs the database and Storage, encrypts them and uploads to R2 (studyvault/backups/). The server picks the request up within about a minute.',
+  'ops.r2.button': 'Back up to R2',
+  'ops.r2.requested': 'Backup requested.',
+  'ops.r2.wait': 'A backup just ran. Wait {s} more seconds and try again.',
+  'ops.r2.empty': 'No R2 backups yet.',
+  'ops.r2.status.pending': 'Waiting for server',
+  'ops.r2.status.running': 'Backing up',
+  'ops.r2.status.done': 'Done',
+  'ops.r2.status.failed': 'Failed',
+  'ops.r2.by': 'by {name}',
+  'ops.r2.recent': 'Recent backups',
   'ops.backup.containersBad': 'Problems: {names}',
 
   // Services

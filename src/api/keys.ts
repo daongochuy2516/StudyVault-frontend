@@ -148,6 +148,8 @@ export const queryKeys = {
     all: ['sv', 'ops'] as const,
     status: ['sv', 'ops', 'status'] as const,
     health: (fn: string) => ['sv', 'ops', 'health', fn] as const,
+    // 027_backup_requests: các lần sao lưu lên R2 (list_backups, chỉ admin).
+    backups: ['sv', 'ops', 'backups'] as const,
   },
   // Lượt xem (021_ops_stats): space_view_stats theo (không gian, số ngày), site_view_top.
   views: {

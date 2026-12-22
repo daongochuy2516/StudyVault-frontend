@@ -3,10 +3,13 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminStatus } from '../../../api/ops';
+import { ApiError } from '../../../api/errors';
+import type { AdminStatus, BackupRequest } from '../../../api/ops';
+import { ToastProvider } from '../../../components/ui';
 import type { SpaceViewStats } from '../../../api/views';
 import type { Space } from '../../../api/spaces';
 import { ViewsTab } from '../spaces/ViewsTab';
+import { requestBackupError } from './R2BackupSection';
 import StatusPage from './StatusPage';
 
 const h = vi.hoisted(() => ({
@@ -14,6 +17,8 @@ const h = vi.hoisted(() => ({
   health: {} as Record<string, unknown>,
   stats: null as unknown,
   statsCalls: [] as number[],
+  backups: [] as BackupRequest[],
+  requestBackup: vi.fn<() => void>(),
 }));
 
 // Danh sách đi kèm bản build: CI frontend không có ../backend, nên cố định ở đây.
@@ -34,6 +39,14 @@ vi.mock('../../../api/ops', async (importOriginal) => {
       dataUpdatedAt: Date.parse('2026-12-21T12:00:00Z'),
       refetch: vi.fn<() => void>(),
     }),
+    useBackups: () => ({
+      data: h.backups,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn<() => void>(),
+    }),
+    useRequestBackup: () => ({ mutate: h.requestBackup, isPending: false }),
     useFunctionHealth: (name: string) => ({
       data: h.health[name],
       isPending: false,
@@ -99,7 +112,9 @@ function wrap(ui: React.ReactNode, path = '/admin/status') {
   const qc = new QueryClient();
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -111,6 +126,8 @@ beforeEach(() => {
     'admin-users': { ok: false, error: 'auth', smtp: false, roundTripMs: 80 },
   };
   h.statsCalls = [];
+  h.backups = [];
+  h.requestBackup.mockReset();
 });
 
 describe('StatusPage', () => {
@@ -143,6 +160,68 @@ describe('StatusPage', () => {
     h.status = status({ ops: {} });
     wrap(<StatusPage />);
     expect(screen.getByText(/Chưa có báo cáo sao lưu nào/)).toBeInTheDocument();
+  });
+
+  it('sao lưu lên R2: bấm gửi yêu cầu; danh sách hiện trạng thái, tệp, lỗi', async () => {
+    const base = {
+      requested_by_name: 'Huy',
+      started_at: null,
+      finished_at: null,
+      object_key: null,
+      size_bytes: null,
+      error: null,
+    };
+    h.backups = [
+      {
+        ...base,
+        id: 2,
+        requested_at: '2026-12-21T11:00:00Z',
+        status: 'done',
+        finished_at: '2026-12-21T11:01:00Z',
+        object_key: 'studyvault/backups/studyvault-20261221-110030.tar.enc',
+        size_bytes: 1_400_000,
+      },
+      {
+        ...base,
+        id: 1,
+        requested_at: '2026-12-21T10:00:00Z',
+        status: 'failed',
+        error: 'R2 trả HTTP 403',
+      },
+    ];
+    wrap(<StatusPage />);
+    const backup = screen.getByRole('region', { name: 'Sao lưu và VPS' });
+    const list = within(backup).getByRole('list', { name: 'Các lần gần nhất' });
+    expect(within(list).getByText('studyvault-20261221-110030.tar.enc')).toBeInTheDocument();
+    expect(within(list).getByText('Xong')).toBeInTheDocument();
+    expect(within(list).getByText('R2 trả HTTP 403')).toBeInTheDocument();
+    await userEvent.click(within(backup).getByRole('button', { name: 'Sao lưu lên R2' }));
+    expect(h.requestBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it('sao lưu lên R2: đang có yêu cầu mở thì nút bị khoá', () => {
+    h.backups = [
+      {
+        id: 3,
+        requested_at: '2026-12-21T12:00:00Z',
+        requested_by_name: null,
+        status: 'pending',
+        started_at: null,
+        finished_at: null,
+        object_key: null,
+        size_bytes: null,
+        error: null,
+      },
+    ];
+    wrap(<StatusPage />);
+    expect(screen.getByRole('button', { name: 'Sao lưu lên R2' })).toBeDisabled();
+    expect(screen.getByText('Đang chờ máy chủ')).toBeInTheDocument();
+  });
+
+  it('sao lưu lên R2: rate_limited báo số giây phải đợi', () => {
+    expect(requestBackupError(new ApiError('rate_limited', 400, { detail: '120' }))).toBe(
+      'Vừa sao lưu. Đợi 120 giây nữa rồi bấm lại.',
+    );
   });
 });
 

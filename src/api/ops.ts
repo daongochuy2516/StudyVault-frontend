@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ApiError } from './errors';
 import { invokeFunction } from './functions';
@@ -109,6 +109,56 @@ export function parseBackupReport(value: unknown): BackupReport {
         containers_up: null,
         containers_bad: [],
       };
+}
+
+// Sao lưu lên R2 (027_backup_requests, P6-34, D-59) -----------------------------------------
+// Admin bấm → request_backup() tạo yêu cầu; cron trên VPS nhận trong khoảng 1 phút, gói + mã hoá
+// rồi đẩy lên studyvault/backups/. Đang có yêu cầu mở thì RPC trả lại chính nó.
+
+export const BACKUP_STATUSES = ['pending', 'running', 'done', 'failed'] as const;
+export type BackupStatus = (typeof BACKUP_STATUSES)[number];
+
+const backupRequestSchema = z.object({
+  id: num,
+  requested_at: z.string(),
+  requested_by_name: z.string().nullable(),
+  status: z.enum(BACKUP_STATUSES),
+  started_at: z.string().nullable(),
+  finished_at: z.string().nullable(),
+  object_key: z.string().nullable(),
+  size_bytes: num.nullable(),
+  error: z.string().nullable(),
+});
+
+export type BackupRequest = z.infer<typeof backupRequestSchema>;
+
+export function isBackupOpen(b: Pick<BackupRequest, 'status'>): boolean {
+  return b.status === 'pending' || b.status === 'running';
+}
+
+export async function listBackups(limit = 5): Promise<BackupRequest[]> {
+  return parse(z.array(backupRequestSchema), await callRpc('list_backups', { p_limit: limit }));
+}
+
+export async function requestBackup(): Promise<BackupRequest> {
+  return parse(backupRequestSchema, await callRpc('request_backup', {}));
+}
+
+/** Danh sách lần sao lưu; còn yêu cầu chờ / đang chạy thì hỏi lại mỗi 5 giây. */
+export function useBackups() {
+  return useQuery({
+    queryKey: queryKeys.ops.backups,
+    queryFn: () => listBackups(5),
+    refetchInterval: (query) => (query.state.data?.some(isBackupOpen) ? 5000 : false),
+  });
+}
+
+export function useRequestBackup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: requestBackup,
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.ops.backups }),
+  });
 }
 
 // Edge Function ---------------------------------------------------------------------------

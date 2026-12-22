@@ -267,6 +267,51 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_requests: {
+        Row: {
+          error: string | null
+          finished_at: string | null
+          id: number
+          object_key: string | null
+          requested_at: string
+          requested_by: string | null
+          size_bytes: number | null
+          started_at: string | null
+          status: string
+          backup_row: Json | null
+        }
+        ComputedFields: "backup_row"
+        Insert: {
+          error?: string | null
+          finished_at?: string | null
+          id?: never
+          object_key?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          size_bytes?: number | null
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          error?: string | null
+          finished_at?: string | null
+          id?: never
+          object_key?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          size_bytes?: number | null
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "backup_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exam_rate: {
         Row: {
           key: string
@@ -1585,6 +1630,26 @@ export type Database = {
       }
       audit_pick: { Args: { p_keys: string[]; p_row: Json }; Returns: Json }
       audit_retention: { Args: Record<PropertyKey, never>; Returns: string }
+      backup_claim: { Args: Record<PropertyKey, never>; Returns: number }
+      backup_finish: {
+        Args: {
+          p_error?: string
+          p_id: number
+          p_object_key?: string
+          p_ok: boolean
+          p_size_bytes?: number
+        }
+        Returns: undefined
+      }
+      backup_row: {
+        Args: {
+          p: Omit<
+            Database["public"]["Tables"]["backup_requests"]["Row"],
+            Database["public"]["Tables"]["backup_requests"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
       can_create_space: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_delete_content_object: { Args: { p_path: string }; Returns: boolean }
       can_duplicate_from: { Args: { p_space: string }; Returns: boolean }
@@ -1848,6 +1913,7 @@ export type Database = {
         Args: { p_edit: boolean; p_item_id: string }
         Returns: undefined
       }
+      list_backups: { Args: { p_limit?: number }; Returns: Json }
       list_editable_spaces: {
         Args: { p_include_trashed?: boolean }
         Returns: {
@@ -2023,6 +2089,7 @@ export type Database = {
         Returns: undefined
       }
       reorder_spaces: { Args: { p_ids: string[] }; Returns: undefined }
+      request_backup: { Args: Record<PropertyKey, never>; Returns: Json }
       reset_my_wrong: { Args: { p_quiz_id?: string }; Returns: number }
       restore_item: {
         Args: { p_item_id: string; p_new_slug?: string }

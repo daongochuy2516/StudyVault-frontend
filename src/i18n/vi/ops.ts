@@ -40,6 +40,19 @@ export const ops = {
   'ops.backup.containers': 'Container',
   'ops.backup.containersValue': '{up}/{total} đang chạy',
   'ops.backup.containersBad': 'Có vấn đề: {names}',
+  'ops.r2.title': 'Sao lưu lên R2',
+  'ops.r2.body':
+    'Đóng gói database và Storage, mã hoá rồi đẩy lên R2 (studyvault/backups/). Máy chủ nhận yêu cầu trong khoảng 1 phút.',
+  'ops.r2.button': 'Sao lưu lên R2',
+  'ops.r2.requested': 'Đã gửi yêu cầu sao lưu.',
+  'ops.r2.wait': 'Vừa sao lưu. Đợi {s} giây nữa rồi bấm lại.',
+  'ops.r2.empty': 'Chưa có lần sao lưu lên R2 nào.',
+  'ops.r2.status.pending': 'Đang chờ máy chủ',
+  'ops.r2.status.running': 'Đang sao lưu',
+  'ops.r2.status.done': 'Xong',
+  'ops.r2.status.failed': 'Lỗi',
+  'ops.r2.by': 'bởi {name}',
+  'ops.r2.recent': 'Các lần gần nhất',
 
   // Dịch vụ
   'ops.services.title': 'Dịch vụ',

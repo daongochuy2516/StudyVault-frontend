@@ -16,6 +16,7 @@ import { t } from '../../../i18n/t';
 import { env } from '../../../lib/env';
 import { formatBytes, formatCount, formatRelative } from '../../../lib/format';
 import { PageHeader } from '../people/PageHeader';
+import { R2BackupSection } from './R2BackupSection';
 import {
   backupHealth,
   clockSkewSeconds,
@@ -237,6 +238,7 @@ function BackupCard({ data, now }: { data: AdminStatus; now: number }) {
           )}
         </>
       )}
+      <R2BackupSection />
     </Card>
   );
 }
