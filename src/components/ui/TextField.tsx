@@ -10,6 +10,8 @@ export interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id'> {
   id?: string;
   /** Phần tử đè lên mép phải ô (nút hiện mật khẩu, nút xoá…). */
   trailing?: ReactNode;
+  /** Link / nút nhỏ cuối hàng nhãn (xem Field). */
+  labelAction?: ReactNode;
   fieldClassName?: string;
 }
 
@@ -20,6 +22,7 @@ export function TextField({
   id,
   required,
   trailing,
+  labelAction,
   className,
   fieldClassName,
   ...rest
@@ -32,6 +35,7 @@ export function TextField({
       required={required}
       id={id}
       className={fieldClassName}
+      labelAction={labelAction}
     >
       {(control) => (
         <div className="relative">

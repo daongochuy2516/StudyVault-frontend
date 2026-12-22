@@ -129,7 +129,7 @@ export function LoginPage() {
             if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
           }}
         />
-        <div className="space-y-1">
+        <div className="space-y-2">
           <PasswordField
             label={t('auth.field.password')}
             name="password"
@@ -140,31 +140,33 @@ export function LoginPage() {
               setPassword(e.target.value);
               if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
             }}
-          />
-          {isEmailAuthEnabled() ? (
-            // Có SMTP (D-48): tự đặt lại qua email. Email đã gõ đi theo state, không lên URL.
-            <div className="flex justify-end">
-              <Link
-                to="/forgot-password"
-                state={email.trim() ? { email: email.trim() } : undefined}
-                className={inlineLinkClass + ' text-sm'}
-              >
-                {t('auth.login.forgot')}
-              </Link>
-            </div>
-          ) : (
-            <>
-              <div className="flex justify-end">
+            // "Quên mật khẩu?" cùng hàng với nhãn Mật khẩu. Dưới 640px link vẫn cao 44px (vùng chạm)
+            // nhưng margin âm để hàng nhãn không cao hơn hàng nhãn Email.
+            labelAction={
+              isEmailAuthEnabled() ? (
+                // Có SMTP (D-48): tự đặt lại qua email. Email đã gõ đi theo state, không lên URL.
+                <Link
+                  to="/forgot-password"
+                  state={email.trim() ? { email: email.trim() } : undefined}
+                  className={inlineLinkClass + ' -my-2.5 sm:my-0'}
+                >
+                  {t('auth.login.forgot')}
+                </Link>
+              ) : (
                 <button
                   type="button"
-                  className={inlineLinkClass + ' text-sm'}
+                  className={inlineLinkClass + ' -my-2.5 sm:my-0'}
                   aria-expanded={showForgot}
                   aria-controls="login-forgot-help"
                   onClick={() => setShowForgot((v) => !v)}
                 >
                   {t('auth.login.forgot')}
                 </button>
-              </div>
+              )
+            }
+          />
+          {!isEmailAuthEnabled() && (
+            <>
               {/* Vùng live luôn có trong DOM (aria-controls trỏ tới được, trình đọc màn hình đọc khi nội dung xuất hiện). */}
               <div id="login-forgot-help" role="status">
                 {showForgot && (
