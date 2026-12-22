@@ -23,7 +23,6 @@ export const auth = {
   'auth.field.passwordMin': 'Password must be at least 8 characters.',
   'auth.field.displayNameMax': 'Name can be at most 80 characters.',
   'auth.captcha.required': 'Wait for the spam check to finish, then try again.',
-  'auth.captcha.pending': 'Running spam check…',
   'auth.captcha.failed':
     'The spam check failed. Turn off ad / tracking blockers for this site or try again.',
   'auth.captcha.retry': 'Try again',

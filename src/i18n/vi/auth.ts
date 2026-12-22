@@ -21,7 +21,6 @@ export const auth = {
   'auth.field.passwordMin': 'Mật khẩu cần ít nhất 8 ký tự.',
   'auth.field.displayNameMax': 'Tên tối đa 80 ký tự.',
   'auth.captcha.required': 'Đợi xác minh chống spam xong rồi thử lại.',
-  'auth.captcha.pending': 'Đang xác minh chống spam…',
   'auth.captcha.failed':
     'Không xác minh chống spam được. Tắt chặn quảng cáo / chống theo dõi cho trang này hoặc thử lại.',
   'auth.captcha.retry': 'Thử lại',

@@ -70,8 +70,9 @@ function TurnstileWidget({ onToken, action }: Omit<TurnstileProps, 'resetKey'>) 
   const ref = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const onTokenRef = useRef(onToken);
-  // Widget 'interaction-only' thường vô hình: báo trạng thái để người dùng biết đang đợi gì, và
-  // biết khi bị chặn (trình chặn quảng cáo, chống theo dõi của Edge) thay vì bấm mãi không được.
+  // Widget luôn hiện (ô "Xác minh bạn là người" quen thuộc của Cloudflare, chủ dự án chọn 2026-12):
+  // tự nó báo đang kiểm / đã xong. Chỉ còn báo lỗi khi bị chặn (trình chặn quảng cáo, chống theo dõi
+  // của Edge, tên miền chưa có trong widget) để người dùng không bấm mãi không được.
   const [status, setStatus] = useState<'pending' | 'ok' | 'error'>('pending');
   const idRef = useRef<string | null>(null);
   useEffect(() => {
@@ -90,7 +91,9 @@ function TurnstileWidget({ onToken, action }: Omit<TurnstileProps, 'resetKey'>) 
           sitekey: siteKey,
           theme: theme === 'dark' ? 'dark' : 'light',
           action,
-          appearance: 'interaction-only',
+          appearance: 'always',
+          // Giãn theo bề ngang form (tối thiểu 300px; thẻ đăng nhập ở 375px còn 303px).
+          size: 'flexible',
           callback: (token: string) => {
             setStatus('ok');
             onTokenRef.current(token);
@@ -130,11 +133,6 @@ function TurnstileWidget({ onToken, action }: Omit<TurnstileProps, 'resetKey'>) 
   return (
     <div className="space-y-2">
       <div ref={ref} className="min-h-0" />
-      {status === 'pending' && (
-        <p className="text-center text-xs text-muted" aria-live="polite">
-          {t('auth.captcha.pending')}
-        </p>
-      )}
       {status === 'error' && (
         <div
           role="alert"
