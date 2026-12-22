@@ -36,7 +36,7 @@ test('đăng ký bằng link mời', async ({ page }, info) => {
   await page.getByLabel('Email').fill(email);
   await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Tạo tài khoản' }).click();
-  await expect(page.getByText('Tạo tài khoản xong. Chào mừng bạn!')).toBeVisible();
+  await expect(page.getByText('Đã tạo tài khoản.')).toBeVisible();
   await expect(page).toHaveURL('/');
 });
 

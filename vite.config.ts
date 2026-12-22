@@ -125,8 +125,8 @@ function svMigrations(): Plugin {
   khi dùng (CacheFirst, có giới hạn). Không cache bất kỳ URL khác origin nào (stvapi, stvfiles,
   sandbox, Turnstile): dữ liệu người dùng offline chỉ nằm trong IndexedDB (src/lib/offline).
 */
-const THEME_COLOR = '#4f46e5'; // --accent (indigo), src/index.css
-const BACKGROUND_COLOR = '#f7f7fb'; // --bg sáng
+const THEME_COLOR = '#2b55c6'; // --accent (xanh mực), src/index.css
+const BACKGROUND_COLOR = '#fafafa'; // --bg sáng
 
 /** Module không precache (và không đi tiếp vào các chunk chỉ chúng kéo theo). */
 const NOT_PRECACHED =

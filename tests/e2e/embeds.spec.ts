@@ -173,13 +173,13 @@ test.describe('bài học: câu hỏi nhúng :::quiz', () => {
     await inline.getByRole('button', { name: 'Làm lại' }).click();
     await expect(inline.getByText(INLINE_EXPLANATION)).toHaveCount(0);
     await inline.getByRole('radio', { name: /Hà Nội/ }).click();
-    await expect(inline.getByText('Chính xác!', { exact: true }).first()).toBeVisible();
+    await expect(inline.getByText('Chính xác', { exact: true }).first()).toBeVisible();
 
     const ref = page.locator('[data-quiz-embed="question"]', { hasText: REF_STEM });
     await expect(ref).toBeVisible();
     await expect(ref.getByText(/Câu 1 · Phần 1/)).toBeVisible();
     await ref.getByRole('radio', { name: /Không gian, thời gian/ }).click();
-    await expect(ref.getByText('Chính xác!', { exact: true }).first()).toBeVisible();
+    await expect(ref.getByText('Chính xác', { exact: true }).first()).toBeVisible();
 
     // p1/99 không có: khách không thấy gì (kể cả khung lỗi).
     await expect(page.locator('[data-quiz-embed="error"]')).toHaveCount(0);

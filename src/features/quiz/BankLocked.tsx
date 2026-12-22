@@ -20,7 +20,7 @@ export function BankLocked({ onResume, onBack }: BankLockedProps) {
         >
           {t('quiz.bank.back')}
         </Button>
-        <h1 className="text-xl font-bold">{t('quiz.bank.title')}</h1>
+        <h1 className="text-xl font-semibold">{t('quiz.bank.title')}</h1>
       </div>
       <EmptyState
         icon={<Lock className="size-6" aria-hidden="true" />}

@@ -184,10 +184,10 @@ test('mời bằng liên kết: mở link → /welcome bắt đặt mật khẩu
 
   await openLink(page, link, 'Tiếp tục đặt mật khẩu');
   await expect(page).toHaveURL(/\/welcome/);
-  await expect(page.getByRole('heading', { name: 'Chào mừng đến StudyVault' })).toBeVisible();
-  await expect(page.getByText('Xin chào Người được mời!')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kích hoạt tài khoản' })).toBeVisible();
+  await expect(page.getByText('Tài khoản: Người được mời')).toBeVisible();
   await setPassword(page, 'Đặt mật khẩu và bắt đầu');
-  await expect(page.getByText('Đã đặt mật khẩu. Chào mừng bạn!')).toBeVisible();
+  await expect(page.getByText('Đã đặt mật khẩu.')).toBeVisible();
   await expect(page).toHaveURL('/');
   expect(await token(email, NEW_PASSWORD)).toBeTruthy();
 
@@ -305,7 +305,7 @@ test('người được mời chưa đặt mật khẩu: rời /welcome cũng b�
   created.push(r.json.id!);
   await openLink(page, r.json.link!, 'Tiếp tục đặt mật khẩu');
   await expect(page).toHaveURL(/\/welcome/);
-  await expect(page.getByRole('heading', { name: 'Chào mừng đến StudyVault' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kích hoạt tài khoản' })).toBeVisible();
 
   await page.goto('/help');
   await expect(page).toHaveURL(/\/welcome$/);

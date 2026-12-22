@@ -34,7 +34,7 @@ function Tile({
 }) {
   return (
     <div className="rounded-xl border border-border bg-surface p-3 sm:p-4">
-      <div className="text-2xl font-bold tabular-nums text-text">{value}</div>
+      <div className="text-2xl font-semibold tabular-nums text-text">{value}</div>
       {shortLabel ? (
         <div className="text-sm text-muted">
           <span className="sm:hidden">{shortLabel}</span>

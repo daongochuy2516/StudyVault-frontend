@@ -146,7 +146,7 @@ test('khách: luyện tập short_text (không dấu, NBSP, hoa thường), xem 
         if (stem === CAPITAL) {
           await input.fill('  HA\u00a0NOI ');
           await input.press('Enter');
-          await expect(page.getByTestId('quiz-feedback-live')).toHaveText('Chính xác!');
+          await expect(page.getByTestId('quiz-feedback-live')).toHaveText('Chính xác');
         } else {
           await input.fill('Nguyễn Tất Thành');
           await input.press('Enter');
@@ -206,7 +206,7 @@ test('tài khoản: server chấm short_text giống client, màn kết quả b�
     await page.getByLabel('Email').fill(email);
     await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Tạo tài khoản' }).click();
-    await expect(page.getByText('Tạo tài khoản xong. Chào mừng bạn!')).toBeVisible();
+    await expect(page.getByText('Đã tạo tài khoản.')).toBeVisible();
 
     await openSetup(page, slug, 'Thi thử');
     // Tài khoản mới: chưa có câu đến hạn nên không có thẻ ôn tập.

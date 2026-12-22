@@ -35,12 +35,12 @@ export const emailAuth = {
   'emailAuth.reset.toAccount': 'Mở trang Tài khoản',
 
   // /welcome
-  'emailAuth.welcome.title': 'Chào mừng đến StudyVault',
+  'emailAuth.welcome.title': 'Kích hoạt tài khoản',
   'emailAuth.welcome.subtitle':
     'Đặt mật khẩu để lần sau đăng nhập bằng email và mật khẩu. Bước này bắt buộc.',
-  'emailAuth.welcome.hello': 'Xin chào {name}!',
+  'emailAuth.welcome.hello': 'Tài khoản: {name}',
   'emailAuth.welcome.submit': 'Đặt mật khẩu và bắt đầu',
-  'emailAuth.welcome.success': 'Đã đặt mật khẩu. Chào mừng bạn!',
+  'emailAuth.welcome.success': 'Đã đặt mật khẩu.',
   'emailAuth.welcome.readyTitle': 'Tài khoản đã sẵn sàng',
   'emailAuth.welcome.readyBody': 'Bạn đã đăng nhập. Đổi mật khẩu bất cứ lúc nào ở trang Tài khoản.',
   'emailAuth.welcome.toHome': 'Về trang chủ',
@@ -156,7 +156,7 @@ export const emailAuth = {
     'Quên mật khẩu: bấm "Quên mật khẩu?" ở trang đăng nhập, nhập email, mở liên kết trong thư (dùng được một lần, trong 1 giờ) rồi đặt mật khẩu mới.',
   'emailAuth.help.forgotOff': 'Quên mật khẩu: liên hệ admin, admin đặt lại mật khẩu tạm cho bạn.',
   'emailAuth.help.invite':
-    'Được mời qua email: mở liên kết trong thư (hoặc tin nhắn admin gửi), đặt mật khẩu ở trang Chào mừng. Liên kết hết hạn thì nhờ admin gửi lại.',
+    'Được mời qua email: mở liên kết trong thư (hoặc tin nhắn admin gửi), đặt mật khẩu ở trang Kích hoạt tài khoản. Liên kết hết hạn thì nhờ admin gửi lại.',
   'emailAuth.help.safety':
     'Liên kết trong thư như một chiếc chìa khoá: đừng chuyển tiếp cho người khác. StudyVault không bao giờ hỏi mật khẩu qua email.',
   'emailAuth.help.toForgot': 'Mở trang Quên mật khẩu',

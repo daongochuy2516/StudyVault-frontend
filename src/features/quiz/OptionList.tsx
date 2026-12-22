@@ -17,12 +17,14 @@ const CARD: Record<OptionState, string> = {
   dim: 'border-border bg-surface',
 };
 
+// Chữ cái là ô tô của phiếu trả lời trắc nghiệm (dấu riêng của StudyVault, giống paper/AnswerRow):
+// tròn rỗng, chọn thì tô kín. Câu nhiều đáp án dùng ô vuông bo góc để vẫn đọc là checkbox.
 const LETTER: Record<OptionState, string> = {
-  idle: 'border-border bg-surface-2 text-muted',
+  idle: 'border-muted/40 bg-surface text-muted',
   selected: 'border-accent bg-accent text-accent-fg',
   correct: 'border-success bg-success text-bg',
   wrong: 'border-danger bg-danger text-bg',
-  dim: 'border-border bg-surface-2 text-muted',
+  dim: 'border-muted/30 bg-surface text-muted',
 };
 
 export interface OptionListProps {
@@ -92,7 +94,8 @@ export function OptionList({
             <span
               aria-hidden="true"
               className={cx(
-                'flex size-8 shrink-0 items-center justify-center rounded-lg border text-sm font-semibold',
+                'flex size-8 shrink-0 items-center justify-center border-2 text-sm font-semibold transition-colors',
+                multiple ? 'rounded-md' : 'rounded-full',
                 LETTER[state],
               )}
             >

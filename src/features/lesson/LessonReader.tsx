@@ -444,7 +444,7 @@ export default function LessonReader({ itemId, title, summary, isDraft }: Lesson
   const header = (
     <header className="mb-6 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold sm:text-3xl">{lessonTitle}</h1>
+        <h1 className="text-2xl font-semibold sm:text-3xl">{lessonTitle}</h1>
         {isDraft && <Badge tone="warning">{t('space.draft')}</Badge>}
       </div>
       {lessonSummary && <p className="text-muted">{lessonSummary}</p>}

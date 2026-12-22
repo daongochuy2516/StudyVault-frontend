@@ -98,18 +98,22 @@ function ScoreRing({ pct }: { pct: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-bold tabular-nums">{pct}%</span>
+        <span className="text-3xl font-semibold tabular-nums">{pct}%</span>
         <span className="text-xs text-muted">{t('quiz.result.score')}</span>
       </div>
     </div>
   );
 }
 
-function Tile({ label, value, tone }: { label: string; value: ReactNode; tone: string }) {
+/** Ô số liệu: nhãn trên, số dưới. Màu chỉ nằm ở chấm cạnh nhãn (đúng / sai / bỏ trống), số giữ màu chữ. */
+function Tile({ label, value, dot }: { label: string; value: ReactNode; dot?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-3 text-center">
-      <div className={cx('text-2xl font-bold tabular-nums', tone)}>{value}</div>
-      <div className="text-sm text-muted">{label}</div>
+    <div className="space-y-1 rounded-xl border border-border bg-surface p-3">
+      <div className="flex items-center gap-2 text-sm text-muted">
+        {dot && <span className={cx('size-2 shrink-0 rounded-full', dot)} aria-hidden="true" />}
+        {label}
+      </div>
+      <div className="text-2xl font-medium tabular-nums text-text">{value}</div>
     </div>
   );
 }
@@ -138,7 +142,7 @@ export function ResultScreen({
         <div className="flex flex-col items-center gap-5 sm:flex-row">
           <ScoreRing pct={summary.scorePct} />
           <div className="space-y-2 text-center sm:text-left">
-            <h1 id="quiz-result-title" className="text-2xl font-bold">
+            <h1 id="quiz-result-title" className="text-2xl font-semibold">
               {t('quiz.result.title')}
             </h1>
             <p className="text-muted">
@@ -170,18 +174,17 @@ export function ResultScreen({
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Tile label={t('quiz.result.correct')} value={summary.correct} tone="text-success" />
-          <Tile label={t('quiz.result.wrong')} value={summary.wrong} tone="text-danger" />
-          <Tile label={t('quiz.result.blank')} value={summary.blank} tone="text-warning" />
+          <Tile label={t('quiz.result.correct')} value={summary.correct} dot="bg-success" />
+          <Tile label={t('quiz.result.wrong')} value={summary.wrong} dot="bg-danger" />
+          <Tile label={t('quiz.result.blank')} value={summary.blank} dot="bg-warning" />
           <Tile
             label={t('quiz.result.duration')}
             value={
-              <span className="inline-flex items-center gap-1">
-                <Clock className="size-5 text-muted" aria-hidden="true" />
+              <span className="inline-flex items-center gap-2">
+                <Clock className="size-4 text-muted" aria-hidden="true" />
                 {formatDuration(summary.durationSec)}
               </span>
             }
-            tone="text-text"
           />
         </div>
         {!summary.detail && (

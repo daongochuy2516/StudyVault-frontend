@@ -250,7 +250,7 @@ describe('short_text với tài khoản (P6-11)', () => {
     expect(input).toHaveAttribute('maxLength', '500');
     await user.type(input, '  ho\u00a0chi   MINH ');
     await user.click(screen.getByRole('button', { name: /Kiểm tra/ }));
-    expect(screen.getAllByText('Chính xác!').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Chính xác').length).toBeGreaterThan(0);
     await waitFor(() => expect(server.stats.get('q3')).toMatchObject({ correct: 1, lastOk: true }));
   });
 });

@@ -316,7 +316,7 @@ describe('QuizPage', () => {
     expect(screen.getByText('Vật chất là gì?')).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: /Phạm trù triết học/ }));
-    expect(screen.getByTestId('quiz-feedback-live')).toHaveTextContent('Chính xác!');
+    expect(screen.getByTestId('quiz-feedback-live')).toHaveTextContent('Chính xác');
     expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Câu tiếp/ }));
@@ -347,7 +347,7 @@ describe('QuizPage', () => {
       'true',
     );
     await user.click(screen.getByRole('button', { name: /Kiểm tra/ }));
-    expect(screen.getByTestId('quiz-feedback-live')).toHaveTextContent('Chính xác!');
+    expect(screen.getByTestId('quiz-feedback-live')).toHaveTextContent('Chính xác');
   });
 
   it('thi thử hết giờ thì tự nộp (đồng hồ giả), chấm trên máy chủ', async () => {
@@ -359,7 +359,7 @@ describe('QuizPage', () => {
 
     expect(screen.getByTestId('quiz-timer')).toHaveTextContent('01:00');
     // Thi thử: chọn rồi không lộ đúng / sai
-    expect(screen.queryByText('Chính xác!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chính xác')).not.toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(61_000);
@@ -386,7 +386,7 @@ describe('QuizPage', () => {
     expect(screen.getByText(/đã làm 1\/4 câu/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
     expect(urlParams().get('view')).toBe('play');
-    expect(screen.getByTestId('quiz-feedback-live')).toHaveTextContent('Chính xác!');
+    expect(screen.getByTestId('quiz-feedback-live')).toHaveTextContent('Chính xác');
 
     await user.click(screen.getByRole('button', { name: 'Thoát' }));
     const dialog = screen.getByRole('dialog');
@@ -1049,7 +1049,7 @@ describe('Chấm thi trên máy chủ', () => {
     expect(payload.question_ids).toHaveLength(4);
     // Phiếu thi: chọn không lộ đúng / sai.
     await user.click(screen.getByRole('radio', { name: /Phạm trù triết học/ }));
-    expect(screen.queryByText('Chính xác!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chính xác')).not.toBeInTheDocument();
 
     await user.click(screen.getAllByRole('button', { name: /Nộp bài/ })[0]!);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Nộp bài' }));

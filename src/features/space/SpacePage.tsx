@@ -156,10 +156,7 @@ function SpaceItems({ access, canEdit }: { access: GateAccess; canEdit: boolean 
           aria-labelledby={showHeadings ? `space-group-${i}` : undefined}
         >
           {showHeadings && (
-            <h2
-              id={`space-group-${i}`}
-              className="mb-2 px-3 text-sm font-semibold uppercase tracking-wide text-muted"
-            >
+            <h2 id={`space-group-${i}`} className="mb-2 px-3 text-sm font-medium text-muted">
               {g.label ?? t('space.ungrouped')}
             </h2>
           )}
@@ -197,10 +194,10 @@ export function SpacePage({ access }: { access: GateAccess }) {
         {space.cover_path ? (
           <SpaceCover space={space} className="aspect-[2/1] w-full sm:aspect-[3/1]" />
         ) : (
-          // Không có bìa: dải màu nhấn mỏng, icon đã nằm cạnh tiêu đề nên không lặp ở đây.
+          // Không có bìa: dải nền nhạt màu không gian, icon đã nằm cạnh tiêu đề nên không lặp ở đây.
           <div
             aria-hidden="true"
-            className={cx('h-16 w-full sm:h-20', accentClasses(toAccent(space.accent)).gradient)}
+            className={cx('h-12 w-full sm:h-16', accentClasses(toAccent(space.accent)).soft)}
           />
         )}
         <div className="space-y-3 p-5 sm:p-6">
@@ -209,7 +206,7 @@ export function SpacePage({ access }: { access: GateAccess }) {
               <SpaceIcon space={space} />
             </span>
             <div className="min-w-0 flex-1 space-y-1">
-              <h1 className="text-2xl font-bold break-words sm:text-3xl">{space.title}</h1>
+              <h1 className="text-2xl font-semibold break-words sm:text-3xl">{space.title}</h1>
               <div className="flex flex-wrap gap-2">
                 <AccessBadge visibility={space.visibility} />
                 {space.status === 'draft' && <Badge tone="warning">{t('space.draft')}</Badge>}

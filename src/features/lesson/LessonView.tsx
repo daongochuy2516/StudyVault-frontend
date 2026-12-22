@@ -98,9 +98,7 @@ export function LessonView({
             tocClassName ?? 'top-20 max-h-[calc(100dvh-6rem)]',
           )}
         >
-          <p className="mb-2 px-3 text-xs font-semibold tracking-wide text-muted uppercase">
-            {t('lessonReader.toc.title')}
-          </p>
+          <p className="mb-2 px-3 text-sm font-medium text-muted">{t('lessonReader.toc.title')}</p>
           <LessonToc toc={toc} active={activeSlug} onNavigate={onNavigate} />
         </nav>
       )}

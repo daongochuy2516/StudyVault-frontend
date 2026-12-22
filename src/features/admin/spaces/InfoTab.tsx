@@ -353,7 +353,7 @@ function CoverSection({ space }: { space: Space }) {
           <div
             className={cx(
               'flex size-full items-center justify-center text-sm',
-              accentClasses(toAccent(space.accent)).gradient,
+              accentClasses(toAccent(space.accent)).soft,
             )}
           >
             <span className="rounded-full bg-bg/80 px-3 py-1 text-muted">

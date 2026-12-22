@@ -84,7 +84,7 @@ export function SpaceIcon({ space, className }: { space: SpaceLike; className?: 
   if (Icon) return <Icon aria-hidden="true" className={cx('size-[1em]', className)} />;
   const letter = Array.from(space.title.trim())[0]?.toUpperCase() ?? '?';
   return (
-    <span aria-hidden="true" className={cx('font-bold leading-none', className)}>
+    <span aria-hidden="true" className={cx('font-semibold leading-none', className)}>
       {letter}
     </span>
   );
@@ -97,7 +97,7 @@ export function SpaceIcon({ space, className }: { space: SpaceLike; className?: 
 export function SpaceCover({
   space,
   className,
-  iconClassName = 'text-3xl',
+  iconClassName = 'text-4xl',
 }: {
   space: SpaceLike;
   /** Kích thước khung, ví dụ 'aspect-video w-full'. */
@@ -118,18 +118,14 @@ export function SpaceCover({
       />
     );
   }
+  // Không ảnh: nền nhạt của màu không gian + icon đậm cùng sắc, không nền chuyển màu.
+  const accent = accentClasses(toAccent(space.accent));
   return (
     <div
       aria-hidden="true"
-      className={cx(
-        'flex items-center justify-center',
-        accentClasses(toAccent(space.accent)).gradient,
-        className,
-      )}
+      className={cx('flex items-center justify-center', accent.soft, accent.text, className)}
     >
-      <span className="flex size-16 items-center justify-center rounded-2xl bg-surface/90 text-text shadow-sm">
-        <SpaceIcon space={space} className={iconClassName} />
-      </span>
+      <SpaceIcon space={space} className={iconClassName} />
     </div>
   );
 }

@@ -118,7 +118,7 @@ export function PaperSetup({
     <div className="mx-auto max-w-3xl space-y-5">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold break-words sm:text-3xl">{title}</h1>
+          <h1 className="text-2xl font-semibold break-words sm:text-3xl">{title}</h1>
           {isDraft && <Badge tone="warning">{t('space.draft')}</Badge>}
         </div>
         {summary && <p className="text-muted">{summary}</p>}

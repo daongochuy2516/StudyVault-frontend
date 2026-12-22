@@ -69,7 +69,7 @@ beforeEach(() => {
 describe('HomePage', () => {
   it('giữ tiêu đề chào mừng', () => {
     renderHome();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Chào mừng tới StudyVault');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tài liệu ôn thi');
   });
 
   it('rỗng: khách chỉ thấy thông báo, admin thấy nút tạo', () => {

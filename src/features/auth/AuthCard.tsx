@@ -15,7 +15,7 @@ export function AuthCard({
   return (
     <div className="mx-auto w-full max-w-sm sm:py-8">
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-        <h1 className="text-2xl font-bold text-text">{title}</h1>
+        <h1 className="text-2xl font-semibold text-text">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
         <div className="mt-6">{children}</div>
       </section>

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('trang chủ mở được và đổi theme không cần tải lại', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chào mừng tới StudyVault');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tài liệu ôn thi');
 
   const html = page.locator('html');
   const before = await html.getAttribute('data-theme');

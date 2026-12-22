@@ -181,7 +181,7 @@ function StepHeading({ n, id, children }: { n: number; id: string; children: Rea
     <h2 id={id} className="flex items-center gap-2 font-semibold">
       <span
         aria-hidden="true"
-        className="flex size-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-fg"
+        className="flex size-6 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-fg"
       >
         {n}
       </span>
@@ -262,7 +262,7 @@ export function SetupScreen({
     <div className="mx-auto max-w-3xl space-y-5 pb-24 sm:pb-0">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold break-words sm:text-3xl">{title}</h1>
+          <h1 className="text-2xl font-semibold break-words sm:text-3xl">{title}</h1>
           {isDraft && <Badge tone="warning">{t('space.draft')}</Badge>}
         </div>
         {summary && <p className="text-muted">{summary}</p>}

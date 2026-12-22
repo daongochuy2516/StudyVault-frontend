@@ -4,7 +4,7 @@ import type { EnPart } from './types';
 export const auth = {
   // Sign in
   'auth.login.title': 'Sign in',
-  'auth.login.subtitle': 'Welcome back to StudyVault.',
+  'auth.login.subtitle': 'Keep your progress and notes with your account',
   'auth.login.submit': 'Sign in',
   'auth.login.success': 'Signed in',
   'auth.login.disabled': 'This account has been locked',
@@ -32,7 +32,7 @@ export const auth = {
   'auth.signup.title': 'Sign up',
   'auth.signup.subtitle': 'You need an invite code from an admin to create an account.',
   'auth.signup.submit': 'Create account',
-  'auth.signup.success': 'Account created. Welcome!',
+  'auth.signup.success': 'Account created.',
   'auth.signup.passwordHint': 'At least 8 characters.',
   'auth.signup.inviteHint': '12 characters, included in your invite link.',
   'auth.signup.privacy': 'Admins can see your quiz history.',

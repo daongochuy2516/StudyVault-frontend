@@ -54,7 +54,7 @@ export default function MePage() {
   return (
     <article className="mx-auto flex max-w-4xl flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold text-text sm:text-3xl">{t('progress.me.title')}</h1>
+        <h1 className="text-2xl font-semibold text-text sm:text-3xl">{t('progress.me.title')}</h1>
         <p className="text-muted">{t('progress.me.subtitle')}</p>
       </header>
 

@@ -10,7 +10,7 @@ export const common = {
   'theme.light': 'Sáng',
   'theme.dark': 'Tối',
   'theme.system': 'Theo hệ thống',
-  'home.title': 'Chào mừng tới StudyVault',
+  'home.title': 'Tài liệu ôn thi',
   'home.empty': 'Chưa có tài liệu công khai.',
   'home.notConfigured':
     'Chưa nối Supabase. Chép .env.example thành .env.local và điền URL cùng publishable key.',

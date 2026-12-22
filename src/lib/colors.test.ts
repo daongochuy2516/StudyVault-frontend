@@ -9,9 +9,8 @@ describe('accentClasses', () => {
     expect(c.soft).toBe(`bg-${accent}-500/15`);
     expect(c.text).toMatch(new RegExp(`^text-${accent}-(500|600)$`));
     expect(c.ring).toBe(`ring-${accent}-500`);
-    expect(c.gradient).toMatch(
-      new RegExp(`^bg-linear-to-br from-${accent}-\\d00 to-[a-z]+-\\d00$`),
-    );
+    // Bìa không ảnh dùng soft + text: không có nền chuyển hai sắc (unslop, 2026-12).
+    expect(Object.values(c).join(' ')).not.toMatch(/gradient|bg-linear|from-|to-/);
   });
 
   it('không có dark: trong class', () => {

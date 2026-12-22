@@ -272,7 +272,7 @@ function InviteCard({
               </Badge>
             )}
           </div>
-          <p className={invite.note ? 'text-sm text-text' : 'text-sm text-muted italic'}>
+          <p className={invite.note ? 'text-sm text-text' : 'text-sm text-muted'}>
             {invite.note ?? t('people.invites.noNote')}
           </p>
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">

@@ -14,7 +14,7 @@ export function LinkCard({ item }: { item: Item }) {
     <article className="space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-6">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold">{item.title}</h1>
+          <h1 className="text-2xl font-semibold">{item.title}</h1>
           {item.status === 'draft' && <Badge tone="warning">{t('space.draft')}</Badge>}
         </div>
         {item.summary && <p className="text-muted">{item.summary}</p>}

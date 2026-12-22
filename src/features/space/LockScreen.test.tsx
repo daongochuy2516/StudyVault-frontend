@@ -152,7 +152,7 @@ describe('LockScreen · mật khẩu', () => {
     h.mutateAsync.mockResolvedValue({ ok: true, reason: 'ok' });
     renderLock(access('need_password'));
     await submitPassword('dung');
-    expect(await screen.findByText('Đã mở khoá. Chúc bạn học tốt!')).toBeInTheDocument();
+    expect(await screen.findByText('Đã mở khoá.')).toBeInTheDocument();
   });
 
   it('lỗi mạng: toast thông điệp đã dịch', async () => {

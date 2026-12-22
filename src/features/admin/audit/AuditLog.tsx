@@ -79,7 +79,7 @@ function Value({ value }: { value: DiffValue }) {
     case 'none':
       return <span className="text-muted">—</span>;
     case 'null':
-      return <span className="text-muted italic">{t('audit.diff.null')}</span>;
+      return <span className="text-muted">{t('audit.diff.null')}</span>;
     case 'boolean':
       return <span>{t(value.value ? 'audit.diff.yes' : 'audit.diff.no')}</span>;
     case 'text':

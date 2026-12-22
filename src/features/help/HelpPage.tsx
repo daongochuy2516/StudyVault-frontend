@@ -20,7 +20,7 @@ export default function HelpPage() {
   return (
     <article className="mx-auto flex max-w-3xl flex-col gap-8">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold text-text">{t('help.title')}</h1>
+        <h1 className="text-2xl font-semibold text-text">{t('help.title')}</h1>
         <p className="text-sm text-muted">{t('help.intro')}</p>
         <nav aria-label={t('help.toc')}>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">

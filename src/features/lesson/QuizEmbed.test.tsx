@@ -115,11 +115,11 @@ describe('QuizEmbed: câu inline', () => {
     expect(await screen.findByText('Từ 1010.')).toBeTruthy();
     // Đã chấm: bấm phương án khác không đổi kết quả.
     await user.click(screen.getByRole('radio', { name: /Hà Nội/ }));
-    expect(screen.queryByText('Chính xác!')).toBeNull();
+    expect(screen.queryByText('Chính xác')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Làm lại' }));
     expect(screen.queryByText('Từ 1010.')).toBeNull();
     await user.click(screen.getByRole('radio', { name: /Hà Nội/ }));
-    expect(screen.getAllByText('Chính xác!').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Chính xác').length).toBeGreaterThan(0);
     // Câu inline: nội dung nằm trong bài, không gọi máy chủ.
     expect(rpc.call).not.toHaveBeenCalled();
   });
@@ -145,7 +145,7 @@ describe('QuizEmbed: câu inline', () => {
     await user.click(screen.getByRole('checkbox', { name: /^A/ }));
     await user.click(screen.getByRole('checkbox', { name: /^C/ }));
     await user.click(screen.getByRole('button', { name: 'Kiểm tra' }));
-    expect(screen.getAllByText('Chính xác!').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Chính xác').length).toBeGreaterThan(0);
   });
 
   it('điền đáp án ngắn: chấm không phân biệt dấu / hoa thường, hiện đáp án chấp nhận', async () => {
@@ -155,7 +155,7 @@ describe('QuizEmbed: câu inline', () => {
     );
     await user.type(screen.getByLabelText('Câu trả lời của bạn'), '  ha NOI ');
     await user.click(screen.getByRole('button', { name: 'Kiểm tra' }));
-    expect(screen.getAllByText('Chính xác!').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Chính xác').length).toBeGreaterThan(0);
     expect(screen.getByText('Đáp án chấp nhận: Hà Nội')).toBeTruthy();
   });
 
@@ -248,7 +248,7 @@ describe('QuizEmbed: câu tham chiếu quiz', () => {
       checked({ q: 'q12', checkable: true, ok: true, answer: 'a', explanation_md: null }),
     );
     await user.click(screen.getByRole('radio', { name: /Đúng/ }));
-    expect((await screen.findAllByText('Chính xác!')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Chính xác')).length).toBeGreaterThan(0);
     expect(rpc.call).toHaveBeenCalledWith('check_embedded_answers', {
       p_lesson_item_id: 'lesson1',
       p_answers: [{ q: 'q12', c: 'a' }],
@@ -333,7 +333,7 @@ describe('QuizEmbed: câu tham chiếu quiz', () => {
     await user.click(screen.getByRole('button', { name: 'Làm lại' }));
     expect(screen.queryByText('Giải thích')).toBeNull();
     await user.click(screen.getByRole('radio', { name: /Đúng/ }));
-    expect((await screen.findAllByText('Chính xác!')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Chính xác')).length).toBeGreaterThan(0);
     expect(rpc.call).toHaveBeenLastCalledWith('check_embedded_answers', {
       p_lesson_item_id: 'lesson1',
       p_answers: [{ q: 'q12', c: 'a' }],
@@ -379,7 +379,7 @@ describe('QuizEmbed: câu tham chiếu quiz', () => {
     wrap(<QuizEmbed item="qa" refs="p1/12" />, true);
     await user.click(screen.getByRole('radio', { name: /Đúng/ }));
     expect((await screen.findAllByText(/hiện không chấm được/)).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Chính xác!')).toBeNull();
+    expect(screen.queryByText('Chính xác')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Làm lại' }));
     expect(screen.queryByText(/hiện không chấm được/)).toBeNull();
   });
@@ -480,7 +480,7 @@ describe('QuizEmbed: câu tham chiếu quiz', () => {
     // Chọn chưa gửi: nhiều đáp án phải bấm Kiểm tra.
     expect(rpc.call).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Kiểm tra' }));
-    expect((await screen.findAllByText('Chính xác!')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Chính xác')).length).toBeGreaterThan(0);
     expect(rpc.call).toHaveBeenCalledWith('check_embedded_answers', {
       p_lesson_item_id: 'lesson1',
       p_answers: [{ q: 'q14', c: ['a', 'c'] }],

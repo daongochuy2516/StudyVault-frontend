@@ -122,7 +122,7 @@ function OfflineSpaceHome({ access, retry }: { access: GateAccess; retry: () => 
   return (
     <article className="space-y-6">
       <header className="space-y-2 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-        <h1 className="text-2xl font-bold break-words sm:text-3xl">{access.space.title}</h1>
+        <h1 className="text-2xl font-semibold break-words sm:text-3xl">{access.space.title}</h1>
         <p className="flex items-start gap-2 text-sm text-muted">
           <CloudOff className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
           <span>{t('pwa.offline.spaceNote')}</span>

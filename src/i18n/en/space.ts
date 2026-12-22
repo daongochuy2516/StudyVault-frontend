@@ -47,7 +47,7 @@ export const space = {
   'lock.rateLimited': 'Try again in 15 minutes',
   'lock.rateLimitedBody': 'Too many wrong attempts. You can try again at {time} ({relative}).',
   'lock.rateLimitedNoTime': 'Too many wrong attempts. Wait a while and try again.',
-  'lock.unlocked': 'Unlocked. Happy studying!',
+  'lock.unlocked': 'Unlocked.',
   'lock.captchaPending': 'Checking that you are not a robot. Wait a moment, then try again.',
   'lock.haveAccount': 'Have an account?',
   'lock.login': 'Sign in',

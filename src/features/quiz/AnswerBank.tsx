@@ -275,7 +275,7 @@ export function AnswerBank({
         >
           {t('quiz.bank.back')}
         </Button>
-        <h1 className="text-xl font-bold">{t('quiz.bank.title')}</h1>
+        <h1 className="text-xl font-semibold">{t('quiz.bank.title')}</h1>
       </div>
 
       {mode !== 'full' && (
@@ -393,11 +393,7 @@ export function AnswerBank({
             const open = revealed.has(question.id);
             return (
               <li key={question.id} className="space-y-3">
-                {heading && (
-                  <h2 className="px-1 pt-2 text-sm font-semibold uppercase tracking-wide text-muted">
-                    {heading}
-                  </h2>
-                )}
+                {heading && <h2 className="px-1 pt-2 text-sm font-medium text-muted">{heading}</h2>}
                 <article
                   id={`bank-q-${question.id}`}
                   tabIndex={-1}

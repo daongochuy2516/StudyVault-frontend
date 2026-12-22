@@ -53,9 +53,7 @@ beforeEach(() => {
 describe('router', () => {
   it('trang chủ có tiêu đề', async () => {
     renderAt('/');
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
-      'Chào mừng tới StudyVault',
-    );
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Tài liệu ôn thi');
   });
 
   it('đường dẫn lạ hiện 404', async () => {

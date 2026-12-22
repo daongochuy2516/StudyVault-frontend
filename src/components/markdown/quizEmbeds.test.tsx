@@ -148,7 +148,7 @@ describe('Markdown bài học: hiển thị câu hỏi nhúng', () => {
     expect(screen.queryByText('Bốn.')).toBeNull();
     await user.click(screen.getByRole('radio', { name: /4/ }));
     expect(await screen.findByText('Bốn.')).toBeTruthy();
-    expect(screen.getAllByText('Chính xác!').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Chính xác').length).toBeGreaterThan(0);
   });
 
   it('id heading sau khối vẫn khớp mục lục đã lưu', async () => {

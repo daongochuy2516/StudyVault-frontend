@@ -154,7 +154,7 @@ function PromptsWorkspace({ overrides }: { overrides: readonly PromptOverride[] 
       <nav aria-label={t('prompts.list')} className="flex flex-col gap-4">
         {GROUPS.map((group) => (
           <div key={group} className="flex flex-col gap-1">
-            <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">
+            <h3 className="px-1 text-sm font-medium text-muted">
               {t(group === 'svqf' ? 'prompts.group.svqf' : 'prompts.group.svlf')}
             </h3>
             <ul className="flex flex-col gap-1">

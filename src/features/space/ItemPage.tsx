@@ -217,7 +217,7 @@ function renderItem(access: GateAccess, item: Item): ReactNode {
           <header className="flex flex-wrap items-center gap-2">
             <ItemTypeIcon type={item.type} className="text-accent" />
             <span className="sr-only">{itemTypeLabel(item.type)}: </span>
-            <h1 className="text-2xl font-bold">{item.title}</h1>
+            <h1 className="text-2xl font-semibold">{item.title}</h1>
             {item.status === 'draft' && <Badge tone="warning">{t('space.draft')}</Badge>}
           </header>
           {item.summary && <p className="text-muted">{item.summary}</p>}
@@ -234,7 +234,7 @@ function renderItem(access: GateAccess, item: Item): ReactNode {
           <header className="flex flex-wrap items-center gap-2">
             <ItemTypeIcon type={item.type} className="text-accent" />
             <span className="sr-only">{itemTypeLabel(item.type)}: </span>
-            <h1 className="text-2xl font-bold">{item.title}</h1>
+            <h1 className="text-2xl font-semibold">{item.title}</h1>
             {item.status === 'draft' && <Badge tone="warning">{t('space.draft')}</Badge>}
           </header>
           {item.summary && <p className="text-muted">{item.summary}</p>}

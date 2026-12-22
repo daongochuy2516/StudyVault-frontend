@@ -12,7 +12,7 @@ export const common = {
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'theme.system': 'System',
-  'home.title': 'Welcome to StudyVault',
+  'home.title': 'Study materials',
   'home.empty': 'No public materials yet.',
   'home.notConfigured':
     'Supabase is not connected. Copy .env.example to .env.local and fill in the URL and publishable key.',

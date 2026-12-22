@@ -394,7 +394,7 @@ function PaperCore({
   } else if (quiz.questions.length === 0) {
     content = (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold break-words">{title}</h1>
+        <h1 className="text-2xl font-semibold break-words">{title}</h1>
         <EmptyState
           icon={<Inbox className="size-6" aria-hidden="true" />}
           title={t('paperExam.setup.noQuestions')}
@@ -519,7 +519,7 @@ function PaperCore({
               >
                 {t('paperExam.review.back')}
               </Button>
-              <h1 className="text-xl font-bold">{t('paperExam.review.title')}</h1>
+              <h1 className="text-xl font-semibold">{t('paperExam.review.title')}</h1>
             </div>
             {isServerExam(session) && !isAccount && <GuestRetentionNote />}
             {!result.detail && (

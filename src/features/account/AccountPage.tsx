@@ -249,7 +249,7 @@ export function AccountPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 sm:space-y-6">
-      <h1 className="text-2xl font-bold text-text sm:text-3xl">{t('account.title')}</h1>
+      <h1 className="text-2xl font-semibold text-text sm:text-3xl">{t('account.title')}</h1>
       <ProfileSection key={profile.id} profile={profile} email={email} />
       <PasswordSection email={email} />
       <ThemeSection />

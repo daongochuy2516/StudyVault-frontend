@@ -36,12 +36,12 @@ export const emailAuth = {
   'emailAuth.reset.toAccount': 'Open Account',
 
   // /welcome
-  'emailAuth.welcome.title': 'Welcome to StudyVault',
+  'emailAuth.welcome.title': 'Activate your account',
   'emailAuth.welcome.subtitle':
     'Set a password so you can sign in with your email and password next time. This step is required.',
-  'emailAuth.welcome.hello': 'Hello {name}!',
+  'emailAuth.welcome.hello': 'Account: {name}',
   'emailAuth.welcome.submit': 'Set password and start',
-  'emailAuth.welcome.success': 'Password set. Welcome!',
+  'emailAuth.welcome.success': 'Password set.',
   'emailAuth.welcome.readyTitle': 'Your account is ready',
   'emailAuth.welcome.readyBody':
     'You are signed in. You can change your password any time on the Account page.',
@@ -162,7 +162,7 @@ export const emailAuth = {
   'emailAuth.help.forgotOff':
     'Forgot your password: contact an admin, who will set a temporary password for you.',
   'emailAuth.help.invite':
-    'Invited by email: open the link in the email (or in the message an admin sent you) and set your password on the Welcome page. If the link has expired, ask an admin to send it again.',
+    'Invited by email: open the link in the email (or in the message an admin sent you) and set your password on the Activate your account page. If the link has expired, ask an admin to send it again.',
   'emailAuth.help.safety':
     'A link in an email works like a key: do not forward it to anyone. StudyVault never asks for your password by email.',
   'emailAuth.help.toForgot': 'Open Forgot password',

@@ -66,7 +66,7 @@ export const quiz = {
   'quiz.play.submitBody': 'Bạn đã làm hết các câu. Nộp để xem kết quả nhé.',
   'quiz.play.submitUnanswered': 'Còn {n} câu chưa làm, sẽ tính là bỏ trống.',
   'quiz.play.timeUp': 'Hết giờ. Bài đã được nộp tự động.',
-  'quiz.play.correct': 'Chính xác!',
+  'quiz.play.correct': 'Chính xác',
   'quiz.play.wrongAnswer': 'Chưa đúng. Đáp án đúng: {answer}',
   'quiz.play.skippedAnswer': 'Đã bỏ qua. Đáp án đúng: {answer}',
   'quiz.play.explanation': 'Giải thích',

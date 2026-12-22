@@ -33,7 +33,7 @@ export const embeds = {
   'embeds.check': 'Kiểm tra',
   'embeds.retry': 'Làm lại',
   'embeds.reload': 'Thử lại',
-  'embeds.correct': 'Chính xác!',
+  'embeds.correct': 'Chính xác',
   'embeds.wrong': 'Chưa đúng.',
   'embeds.shortTextLabel': 'Câu trả lời của bạn',
   'embeds.acceptedAnswers': 'Đáp án chấp nhận: {answers}',

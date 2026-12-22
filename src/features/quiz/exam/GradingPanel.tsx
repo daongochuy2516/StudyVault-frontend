@@ -111,7 +111,7 @@ export function GradingPanel({
       >
         {icon}
         <div className="space-y-2">
-          <h1 id="exam-grading-title" className="text-xl font-bold">
+          <h1 id="exam-grading-title" className="text-xl font-semibold">
             {title}
           </h1>
           <p role="status" className="text-muted">

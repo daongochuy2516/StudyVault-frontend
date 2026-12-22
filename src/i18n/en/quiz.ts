@@ -75,7 +75,7 @@ export const quiz = {
   'quiz.play.submitUnanswered':
     '{n|# question is|# questions are} still unanswered and will count as blank.',
   'quiz.play.timeUp': 'Time is up. Your answers were submitted automatically.',
-  'quiz.play.correct': 'Correct!',
+  'quiz.play.correct': 'Correct',
   'quiz.play.wrongAnswer': 'Not quite. Correct answer: {answer}',
   'quiz.play.skippedAnswer': 'Skipped. Correct answer: {answer}',
   'quiz.play.explanation': 'Explanation',

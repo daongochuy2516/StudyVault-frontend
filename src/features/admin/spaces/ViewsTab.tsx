@@ -141,7 +141,7 @@ export function ViewsTab({ space }: SpaceTabProps) {
                       <tr key={it.item_id}>
                         <td className="w-full max-w-0 px-4 py-2">
                           {it.deleted || !it.slug ? (
-                            <span className="block truncate text-muted italic">
+                            <span className="block truncate text-muted">
                               {it.title ?? t('ops.views.deletedItem')}
                             </span>
                           ) : (

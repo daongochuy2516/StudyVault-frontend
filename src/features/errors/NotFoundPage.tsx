@@ -4,8 +4,8 @@ import { t } from '../../i18n/t';
 export function NotFoundPage() {
   return (
     <section className="mx-auto max-w-md space-y-4 py-12 text-center">
-      <p className="text-5xl font-bold text-accent">404</p>
-      <h1 className="text-xl font-bold">{t('notFound.title')}</h1>
+      <p className="font-mono text-5xl font-medium tabular-nums text-muted">404</p>
+      <h1 className="text-xl font-semibold">{t('notFound.title')}</h1>
       <p className="text-muted">{t('notFound.body')}</p>
       <Link
         to="/"

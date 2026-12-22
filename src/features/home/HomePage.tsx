@@ -124,7 +124,7 @@ export function HomePage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold sm:text-3xl">{t('home.title')}</h1>
+          <h1 className="text-2xl font-semibold sm:text-3xl">{t('home.title')}</h1>
           <p className="text-muted">{tagline}</p>
         </div>
         {canCreateSpace && (

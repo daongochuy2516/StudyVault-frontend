@@ -247,9 +247,7 @@ export function OfflineQuizList({
         return (
           <section key={space.slug} aria-label={space.title}>
             {showSpaceTitles && (
-              <h3 className="mb-2 px-3 text-sm font-semibold uppercase tracking-wide text-muted">
-                {space.title}
-              </h3>
+              <h3 className="mb-2 px-3 text-sm font-medium text-muted">{space.title}</h3>
             )}
             <ul className="divide-y divide-border rounded-2xl border border-border bg-surface p-1">
               {items.map((item) => (

@@ -5,40 +5,44 @@
   không dùng tiền tố dark: (luật từ shiftboard, xem docs/project/baseline/09-ui-ux.md §5).
 */
 :root {
-  --bg: #f7f7fb;
+  /*
+    Bàn làm bài: nền xám than trung tính (không ám tím), màu nhấn xanh mực bút bi, đỏ bút chấm
+    cho sai / nguy hiểm. Xem quyết định unslop 2026-12 trong 12-decisions.
+  */
+  --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f1f1f7;
-  --border: #e2e2ec;
-  --text: #17172b;
-  --muted: #5d5d78;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
+  --surface-2: #f4f4f5;
+  --border: #e4e4e7;
+  --text: #171717;
+  --muted: #5c5c63;
+  --accent: #2b55c6;
+  --accent-hover: #2347a8;
   --accent-fg: #ffffff;
-  --accent-soft: #eef0ff;
+  --accent-soft: #ebf0fb;
   --success: #15803d;
-  --danger: #b91c1c;
+  --danger: #c4302b;
   --warning: #b45309;
-  --ring: #6366f1;
+  --ring: #2b55c6;
   /* Nền trang PDF / trang in: luôn sáng như giấy, kể cả theme tối. */
   --paper: #ffffff;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg: #0f1020;
-  --surface: #17182b;
-  --surface-2: #1f2037;
-  --border: #2d2e4a;
-  --text: #ececf6;
-  --muted: #a2a3c0;
-  --accent: #818cf8;
-  --accent-hover: #a5b4fc;
-  --accent-fg: #0f1020;
-  --accent-soft: #23244a;
-  --success: #4ade80;
-  --danger: #f87171;
-  --warning: #fbbf24;
-  --ring: #a5b4fc;
+  --bg: #141415;
+  --surface: #19191b;
+  --surface-2: #232325;
+  --border: #2e2e31;
+  --text: #ededed;
+  --muted: #a1a1a6;
+  --accent: #8aa8ff;
+  --accent-hover: #a7bdff;
+  --accent-fg: #141415;
+  --accent-soft: #1e2639;
+  --success: #4cc38a;
+  --danger: #ef6467;
+  --warning: #f0b43c;
+  --ring: #8aa8ff;
   --paper: #f4f4f6;
   color-scheme: dark;
 }
@@ -324,14 +328,14 @@
   [data-theme='dark'] {
     --bg: #ffffff;
     --surface: #ffffff;
-    --surface-2: #f3f3f6;
-    --border: #d4d4dc;
+    --surface-2: #f3f3f4;
+    --border: #d4d4d8;
     --text: #000000;
-    --muted: #44445a;
-    --accent: #3730a3;
-    --accent-hover: #3730a3;
+    --muted: #45454b;
+    --accent: #1e3f99;
+    --accent-hover: #1e3f99;
     --accent-fg: #ffffff;
-    --accent-soft: #eef0ff;
+    --accent-soft: #ebf0fb;
     --success: #166534;
     --danger: #991b1b;
     --warning: #92400e;

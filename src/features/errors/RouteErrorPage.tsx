@@ -26,7 +26,7 @@ export function RouteErrorPage() {
         className={chunk ? 'mx-auto size-10 text-accent' : 'mx-auto size-10 text-danger'}
         aria-hidden="true"
       />
-      <h1 className="text-xl font-bold">
+      <h1 className="text-xl font-semibold">
         {chunk ? t('routeError.updateTitle') : t('routeError.title')}
       </h1>
       <p className="text-muted">{chunk ? t('routeError.updateBody') : t('routeError.body')}</p>

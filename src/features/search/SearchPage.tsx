@@ -374,7 +374,7 @@ export default function SearchPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-bold text-text">{t('search.title')}</h1>
+      <h1 className="text-2xl font-semibold text-text">{t('search.title')}</h1>
 
       <form role="search" onSubmit={onSubmit} className="flex flex-col gap-3">
         <div className="relative">

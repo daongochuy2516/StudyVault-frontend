@@ -283,7 +283,7 @@ export function LockScreen({ access }: { access: GateAccess }) {
       <SpaceCover space={space} className="aspect-video w-full" />
       <div className="space-y-5 p-5 sm:p-6">
         <header className="space-y-2">
-          <h1 className="text-2xl font-bold">{space.title}</h1>
+          <h1 className="text-2xl font-semibold">{space.title}</h1>
           {space.description_md && (
             <MarkdownView className="text-muted">{space.description_md}</MarkdownView>
           )}

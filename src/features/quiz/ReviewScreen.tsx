@@ -110,7 +110,7 @@ export function ReviewScreen({
         >
           {t('quiz.review.back')}
         </Button>
-        <h1 className="text-xl font-bold">{t('quiz.review.title')}</h1>
+        <h1 className="text-xl font-semibold">{t('quiz.review.title')}</h1>
       </div>
 
       {guestRetention && <GuestRetentionNote />}

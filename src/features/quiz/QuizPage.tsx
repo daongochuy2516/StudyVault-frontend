@@ -979,7 +979,7 @@ export default function QuizPage({ offline, ...props }: QuizPageEntryProps) {
   if (data.questions.length === 0) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
-        <h1 className="text-2xl font-bold">{props.title}</h1>
+        <h1 className="text-2xl font-semibold">{props.title}</h1>
         <EmptyState
           icon={<Inbox className="size-6" aria-hidden="true" />}
           title={t('quiz.empty')}

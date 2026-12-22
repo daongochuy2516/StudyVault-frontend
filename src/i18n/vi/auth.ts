@@ -2,7 +2,7 @@
 export const auth = {
   // Đăng nhập
   'auth.login.title': 'Đăng nhập',
-  'auth.login.subtitle': 'Chào bạn quay lại StudyVault.',
+  'auth.login.subtitle': 'Lưu tiến độ và ghi chú theo tài khoản',
   'auth.login.submit': 'Đăng nhập',
   'auth.login.success': 'Đăng nhập thành công',
   'auth.login.disabled': 'Tài khoản đã bị khoá',
@@ -30,7 +30,7 @@ export const auth = {
   'auth.signup.title': 'Đăng ký',
   'auth.signup.subtitle': 'Bạn cần mã mời từ admin để tạo tài khoản.',
   'auth.signup.submit': 'Tạo tài khoản',
-  'auth.signup.success': 'Tạo tài khoản xong. Chào mừng bạn!',
+  'auth.signup.success': 'Đã tạo tài khoản.',
   'auth.signup.passwordHint': 'Ít nhất 8 ký tự.',
   'auth.signup.inviteHint': '12 ký tự, có trong link mời.',
   'auth.signup.privacy': 'Admin xem được lịch sử làm bài của bạn.',

@@ -45,7 +45,7 @@ export const space = {
   'lock.rateLimited': 'Thử lại sau 15 phút',
   'lock.rateLimitedBody': 'Bạn đã nhập sai quá nhiều lần. Có thể thử lại lúc {time} ({relative}).',
   'lock.rateLimitedNoTime': 'Bạn đã nhập sai quá nhiều lần. Đợi một lúc rồi thử lại nhé.',
-  'lock.unlocked': 'Đã mở khoá. Chúc bạn học tốt!',
+  'lock.unlocked': 'Đã mở khoá.',
   'lock.captchaPending': 'Đang xác minh bạn không phải robot, đợi chút rồi bấm lại.',
   'lock.haveAccount': 'Có tài khoản?',
   'lock.login': 'Đăng nhập',

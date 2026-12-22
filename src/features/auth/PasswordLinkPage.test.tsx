@@ -98,8 +98,8 @@ describe('WelcomePage / ResetPasswordPage', () => {
     const user = userEvent.setup();
     api.setNewPassword.mockResolvedValue(undefined);
     renderAt('/welcome');
-    expect(screen.getByRole('heading', { name: 'Chào mừng đến StudyVault' })).toBeInTheDocument();
-    expect(screen.getByText('Xin chào Lan Anh!')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kích hoạt tài khoản' })).toBeInTheDocument();
+    expect(screen.getByText('Tài khoản: Lan Anh')).toBeInTheDocument();
     expect(screen.getByText('Tài khoản: moi@vidu.vn')).toBeInTheDocument();
 
     const submit = screen.getByRole('button', { name: 'Đặt mật khẩu và bắt đầu' });
@@ -170,7 +170,7 @@ describe('WelcomePage / ResetPasswordPage', () => {
     };
     api.getAuthLanding.mockReturnValue(null);
     const { container } = renderAt('/welcome');
-    expect(screen.getByRole('heading', { name: 'Chào mừng đến StudyVault' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kích hoạt tài khoản' })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Mật khẩu mới/)).toBeInTheDocument();
     // Ô username ẩn để trình quản lý mật khẩu lưu kèm email.
     const username = container.querySelector('input[autocomplete="username"]');

@@ -35,7 +35,7 @@ export const embeds = {
   'embeds.check': 'Check',
   'embeds.retry': 'Try again',
   'embeds.reload': 'Retry',
-  'embeds.correct': 'Correct!',
+  'embeds.correct': 'Correct',
   'embeds.wrong': 'Not quite.',
   'embeds.shortTextLabel': 'Your answer',
   'embeds.acceptedAnswers': 'Accepted answers: {answers}',
