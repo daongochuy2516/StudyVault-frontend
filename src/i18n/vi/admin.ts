@@ -198,4 +198,9 @@ export const admin = {
   'admin.password.removed': 'Đã gỡ mật khẩu.',
   'admin.password.removeBlocked':
     'Không gỡ được khi không gian đang xuất bản ở mức Mật khẩu. Đổi mức truy cập hoặc chuyển về nháp trước.',
+  'admin.itemInfo.open': 'Sửa tên và thông tin',
+  'admin.itemInfo.title': 'Thông tin mục',
+  'admin.itemInfo.slugChanged':
+    'Mục đang xuất bản: đổi đường dẫn thì link cũ tới mục này sẽ không mở được nữa.',
+  'admin.itemInfo.saved': 'Đã lưu “{title}”.',
 } as const;

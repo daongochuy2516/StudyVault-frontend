@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, FileX, Sparkles } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileX, Pencil, Sparkles } from 'lucide-react';
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { assetsUsableBy, useAssetUrls, useSpaceAssets } from '../../../api/assets';
@@ -12,6 +12,7 @@ import {
   Button,
   ButtonLink,
   EmptyState,
+  IconButton,
   LoadError,
   PageSkeleton,
   cx,
@@ -21,6 +22,7 @@ import { t } from '../../../i18n/t';
 import type { TranslationKey } from '../../../i18n/vi';
 import { formatCount } from '../../../lib/format';
 import type { QuizData } from '../../quiz/types';
+import { ItemInfoForm } from '../spaces/ItemInfoForm';
 import { statusLabelKey, statusTone, toStatus } from '../spaces/spaceMeta';
 import { EditorAssetsProvider, explanationOnlyNames, type EditorAssetContext } from './InsertImage';
 import { PaperTab } from '../paper/PaperTab';
@@ -172,6 +174,9 @@ function Editor({
   const notify = useNotify();
   const space = useAdminSpace(spaceId);
   const { update } = useItemMutations(spaceId);
+  // Hộp sửa tên / đường dẫn / nhóm; đổi key mỗi lần mở để form lấy giá trị đang lưu.
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [infoSession, setInfoSession] = useState(0);
   const [params, setParams] = useSearchParams();
   const tabCtx = { item, quiz, spaceId };
   const tabs = EDITOR_TABS.filter((d) => d.visible?.(tabCtx) ?? true);
@@ -267,6 +272,15 @@ function Editor({
             <h2 className="min-w-0 break-words text-lg font-semibold text-text sm:text-xl">
               {item.title}
             </h2>
+            <IconButton
+              size="sm"
+              label={t('admin.itemInfo.open')}
+              icon={<Pencil className="size-4" aria-hidden="true" />}
+              onClick={() => {
+                setInfoSession((n) => n + 1);
+                setInfoOpen(true);
+              }}
+            />
             <Badge tone={statusTone(status)}>{t(statusLabelKey(status))}</Badge>
           </div>
           <p className="truncate text-xs text-muted">
@@ -308,6 +322,13 @@ function Editor({
           </Button>
         </div>
       </header>
+      <ItemInfoForm
+        key={infoSession}
+        open={infoOpen}
+        onClose={() => setInfoOpen(false)}
+        spaceId={spaceId}
+        item={item}
+      />
 
       <div className="-mx-4 overflow-x-auto px-4">
         <div

@@ -46,7 +46,14 @@ vi.mock('../../../api/items', async (importOriginal) => {
   return {
     ...actual,
     useItem: () => ok(item),
-    useItemMutations: () => ({ update: { mutate: vi.fn<() => void>(), isPending: false } }),
+    useSpaceItems: () => ok([item]),
+    useItemMutations: () => ({
+      update: {
+        mutate: vi.fn<() => void>(),
+        mutateAsync: vi.fn<() => Promise<void>>(),
+        isPending: false,
+      },
+    }),
   };
 });
 

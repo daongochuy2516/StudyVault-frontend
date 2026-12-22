@@ -207,6 +207,11 @@ export const admin = {
   'admin.password.removed': 'Password removed.',
   'admin.password.removeBlocked':
     'Cannot remove the password while the space is published with Password access. Change the access level or unpublish it first.',
+  'admin.itemInfo.open': 'Edit name and details',
+  'admin.itemInfo.title': 'Item details',
+  'admin.itemInfo.slugChanged':
+    'This item is published: changing the slug breaks existing links to it.',
+  'admin.itemInfo.saved': 'Saved “{title}”.',
 } satisfies EnPart<typeof vi>;
 
 export const identical: SameAsVi<typeof vi> = ['admin.itemType.quiz', 'admin.itemType.link'];
