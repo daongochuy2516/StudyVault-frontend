@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RouteErrorPage } from './RouteErrorPage';
 
-const h = vi.hoisted(() => ({ reload: vi.fn() }));
+const h = vi.hoisted(() => ({ reload: vi.fn<(error: unknown) => boolean>() }));
 vi.mock('../../lib/offline/chunkReload', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/offline/chunkReload')>()),
   reloadForChunkError: h.reload,
