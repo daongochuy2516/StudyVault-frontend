@@ -53,8 +53,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [push],
   );
 
-  // Dưới 640px hộp thoại là bottom sheet: toast ở đáy sẽ che đúng nút chính của nó (vd. lời mời
-  // gộp tiến độ hiện ngay sau toast "Đăng nhập thành công"), nên khi có hộp thoại thì dời lên trên.
+  // Dưới 640px nút chính của trang nằm cuối trang hoặc ở thanh dính đáy, hộp thoại cũng là bottom
+  // sheet: toast ở đáy che đúng nút bấm tiếp. Nên trên màn hẹp toast nằm dưới thanh trên; có hộp
+  // thoại (cao gần hết màn hình) thì lên sát mép trên. Từ 640px: góc dưới phải.
   const modalOpen = useSyncExternalStore(subscribeModals, anyModalOpen, () => false);
 
   return (
@@ -63,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <section
         aria-label={t('ui.toast.region')}
         data-modal-open={modalOpen ? 'true' : undefined}
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[70] p-4 data-[modal-open=true]:max-sm:top-0 data-[modal-open=true]:max-sm:bottom-auto data-[modal-open=true]:max-sm:pt-[max(1rem,env(safe-area-inset-top))] sm:bottom-0 sm:left-auto sm:w-96 sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="pointer-events-none fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-[70] p-4 data-[modal-open=true]:max-sm:top-0 data-[modal-open=true]:max-sm:pt-[max(1rem,env(safe-area-inset-top))] sm:top-auto sm:bottom-0 sm:left-auto sm:w-96 sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         {/* Vùng live luôn có sẵn trong DOM: trình đọc màn hình chỉ báo nội dung thêm vào vùng đã tồn tại. */}
         <ol aria-live="polite" aria-relevant="additions" className="flex flex-col gap-2">

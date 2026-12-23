@@ -121,8 +121,9 @@ export default function AdminLayout() {
         <main
           id="main"
           tabIndex={-1}
-          // Dưới 640px chừa chỗ cho BottomNav cố định.
-          className="flex w-full flex-1 flex-col gap-4 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:pb-8 print:p-0"
+          // Đáy trang chừa chỗ cho BottomNav (dưới 640px) và cho toast ở góc phải (từ 640px), để cuộn
+          // hết trang thì nút cuối trang không bị che.
+          className="flex w-full flex-1 flex-col gap-4 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:pb-24 print:p-0"
         >
           {/* Thanh trên đã cho biết đang ở đâu; h1 giữ cho trình đọc màn hình, tiêu đề trang là h2. */}
           <h1 className="sr-only">{t('admin.title')}</h1>
