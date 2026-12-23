@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { vi as dict } from '../../i18n/vi';
 import { HELP_SECTIONS, visibleSections } from '../help/sections';
-import { ADMIN_NAV, visibleNav } from './nav';
+import { ADMIN_NAV, NAV_GROUPS, currentEntry, groupNav, visibleNav } from './nav';
 import { SPACE_TABS, resolveTab, visibleTabs } from './spaces/tabs';
 
 const ids = (xs: readonly { id: string }[]) => xs.map((x) => x.id);
@@ -41,6 +41,29 @@ describe('ADMIN_NAV', () => {
     expect(ids(visibleNav(fake, { isAdmin: false, isEditor: true }))).toEqual(['e']);
     expect(ids(visibleNav(fake, { isAdmin: true, isEditor: false }))).toEqual(['a', 'e']);
     expect(visibleNav(ADMIN_NAV, { isAdmin: false, isEditor: false })).toEqual([]);
+  });
+});
+
+describe('menu chia nhóm (D-62)', () => {
+  it('groupNav giữ đủ mục, đúng thứ tự; nhãn nhóm có trong từ điển', () => {
+    const sections = groupNav(ADMIN_NAV);
+    expect(ids(sections.flatMap((x) => x.entries))).toEqual(ids(ADMIN_NAV));
+    expect(sections[0]?.group).toBeUndefined();
+    expect(missingKeys(NAV_GROUPS.map((g) => g.labelKey))).toEqual([]);
+  });
+
+  it('biên tập viên không thấy nhóm rỗng', () => {
+    const editor = visibleNav(ADMIN_NAV, { isAdmin: false, isEditor: true });
+    expect(groupNav(editor).map((x) => x.group?.id)).toEqual(['content', 'ai']);
+  });
+
+  it('currentEntry: trang con thuộc mục cha, Tổng quan chỉ khớp đúng /admin', () => {
+    const at = (path: string) => currentEntry(ADMIN_NAV, path)?.id;
+    expect(at('/admin')).toBe('overview');
+    expect(at('/admin/')).toBe('overview');
+    expect(at('/admin/spaces/abc/quiz/x')).toBe('spaces');
+    expect(at('/admin/import/paper')).toBe('import');
+    expect(at('/admin/khong-co')).toBeUndefined();
   });
 });
 

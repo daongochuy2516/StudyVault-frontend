@@ -414,7 +414,7 @@ function CronCard({ data }: { data: AdminStatus }) {
       ) : (
         <ScrollArea axis="x" className="overflow-x-auto">
           <table className="w-full min-w-[36rem] text-left text-sm">
-            <thead className="text-xs text-muted">
+            <thead className="bg-surface-2 text-xs text-muted">
               <tr>
                 <th scope="col" className="py-2 pr-3 font-medium">
                   {t('ops.cron.job')}
@@ -487,7 +487,7 @@ function DatabaseCard({ data }: { data: AdminStatus }) {
       <h4 className="text-sm font-medium text-text">{t('ops.db.tables')}</h4>
       <ScrollArea axis="x" className="overflow-x-auto">
         <table className="w-full min-w-[24rem] text-left text-sm">
-          <thead className="text-xs text-muted">
+          <thead className="bg-surface-2 text-xs text-muted">
             <tr>
               <th scope="col" className="py-2 pr-3 font-medium">
                 {t('ops.db.table')}

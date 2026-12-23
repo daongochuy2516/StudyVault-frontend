@@ -184,159 +184,167 @@ export const routes: RouteObject[] = [
             ),
             children: [
               {
-                index: true,
-                element: (
-                  <Lazy>
-                    <AdminHomePage />
-                  </Lazy>
-                ),
-              },
-              {
-                path: 'spaces',
-                element: (
-                  <Lazy>
-                    <AdminSpacesPage />
-                  </Lazy>
-                ),
-              },
-              {
-                path: 'spaces/new',
-                element: (
-                  <Lazy>
-                    <SpaceCreatePage />
-                  </Lazy>
-                ),
-              },
-              {
-                path: 'spaces/:spaceId',
-                element: (
-                  <Lazy>
-                    <SpaceEditorPage />
-                  </Lazy>
-                ),
-              },
-              {
-                path: 'spaces/:spaceId/quiz/:itemId',
-                element: (
-                  <Lazy>
-                    <QuizEditorPage />
-                  </Lazy>
-                ),
-              },
-              {
-                path: 'spaces/:spaceId/lesson/:itemId',
-                element: (
-                  <Lazy>
-                    <LessonEditorPage />
-                  </Lazy>
-                ),
-              },
-              {
-                path: 'import',
-                element: (
-                  <Lazy>
-                    <ImportWizardPage />
-                  </Lazy>
-                ),
-              },
-              {
-                // Đề thi PDF + bảng đáp án (D-53): như trình nhập, biên tập viên vào được.
-                path: 'import/paper',
-                element: (
-                  <Lazy>
-                    <PaperImportPage />
-                  </Lazy>
-                ),
-              },
-              {
-                // Tạo prompt cho AI của người dùng (Phase 7, D-54): như trình nhập.
-                path: 'agent',
-                element: (
-                  <Lazy>
-                    <OnboardingPage />
-                  </Lazy>
-                ),
-              },
-              {
-                path: 'users',
-                element: (
-                  <RequireRole need="admin">
-                    <Lazy>
-                      <AdminUsersPage />
-                    </Lazy>
-                  </RequireRole>
-                ),
-              },
-              {
-                path: 'users/:userId',
-                element: (
-                  <RequireRole need="admin">
-                    <Lazy>
-                      <AdminUserDetailPage />
-                    </Lazy>
-                  </RequireRole>
-                ),
-              },
-              {
-                path: 'invites',
-                element: (
-                  <RequireRole need="admin">
-                    <Lazy>
-                      <AdminInvitesPage />
-                    </Lazy>
-                  </RequireRole>
-                ),
-              },
-              {
-                path: 'settings',
-                element: (
-                  <RequireRole need="admin">
-                    <Lazy>
-                      <AdminSettingsPage />
-                    </Lazy>
-                  </RequireRole>
-                ),
-              },
-              {
-                path: 'prompts',
-                element: (
-                  <RequireRole need="admin">
-                    <Lazy>
-                      <PromptsPage />
-                    </Lazy>
-                  </RequireRole>
-                ),
-              },
-              {
-                // Thùng rác (015_trash): biên tập viên thấy nội dung của mình, admin thấy hết.
-                path: 'trash',
-                element: (
-                  <Lazy>
-                    <TrashPage />
-                  </Lazy>
-                ),
-              },
-              {
-                // Nhật ký thao tác (017_audit): toàn bộ chỉ admin; biên tập viên xem ở tab của không gian.
-                path: 'audit',
-                element: (
-                  <RequireRole need="admin">
-                    <Lazy>
-                      <AuditPage />
-                    </Lazy>
-                  </RequireRole>
-                ),
-              },
-              {
-                // Tình trạng hệ thống (021_ops_stats): chỉ admin (route + admin_status()).
-                path: 'status',
-                element: (
-                  <RequireRole need="admin">
-                    <Lazy>
-                      <StatusPage />
-                    </Lazy>
-                  </RequireRole>
-                ),
+                // Lỗi trong một trang quản trị: giữ menu trái và thanh trên.
+                errorElement: <RouteErrorPage />,
+                children: [
+                  {
+                    index: true,
+                    element: (
+                      <Lazy>
+                        <AdminHomePage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'spaces',
+                    element: (
+                      <Lazy>
+                        <AdminSpacesPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'spaces/new',
+                    element: (
+                      <Lazy>
+                        <SpaceCreatePage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'spaces/:spaceId',
+                    element: (
+                      <Lazy>
+                        <SpaceEditorPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'spaces/:spaceId/quiz/:itemId',
+                    element: (
+                      <Lazy>
+                        <QuizEditorPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'spaces/:spaceId/lesson/:itemId',
+                    element: (
+                      <Lazy>
+                        <LessonEditorPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'import',
+                    element: (
+                      <Lazy>
+                        <ImportWizardPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    // Đề thi PDF + bảng đáp án (D-53): như trình nhập, biên tập viên vào được.
+                    path: 'import/paper',
+                    element: (
+                      <Lazy>
+                        <PaperImportPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    // Tạo prompt cho AI của người dùng (Phase 7, D-54): như trình nhập.
+                    path: 'agent',
+                    element: (
+                      <Lazy>
+                        <OnboardingPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'users',
+                    element: (
+                      <RequireRole need="admin">
+                        <Lazy>
+                          <AdminUsersPage />
+                        </Lazy>
+                      </RequireRole>
+                    ),
+                  },
+                  {
+                    path: 'users/:userId',
+                    element: (
+                      <RequireRole need="admin">
+                        <Lazy>
+                          <AdminUserDetailPage />
+                        </Lazy>
+                      </RequireRole>
+                    ),
+                  },
+                  {
+                    path: 'invites',
+                    element: (
+                      <RequireRole need="admin">
+                        <Lazy>
+                          <AdminInvitesPage />
+                        </Lazy>
+                      </RequireRole>
+                    ),
+                  },
+                  {
+                    path: 'settings',
+                    element: (
+                      <RequireRole need="admin">
+                        <Lazy>
+                          <AdminSettingsPage />
+                        </Lazy>
+                      </RequireRole>
+                    ),
+                  },
+                  {
+                    path: 'prompts',
+                    element: (
+                      <RequireRole need="admin">
+                        <Lazy>
+                          <PromptsPage />
+                        </Lazy>
+                      </RequireRole>
+                    ),
+                  },
+                  {
+                    // Thùng rác (015_trash): biên tập viên thấy nội dung của mình, admin thấy hết.
+                    path: 'trash',
+                    element: (
+                      <Lazy>
+                        <TrashPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    // Nhật ký thao tác (017_audit): toàn bộ chỉ admin; biên tập viên xem ở tab của không gian.
+                    path: 'audit',
+                    element: (
+                      <RequireRole need="admin">
+                        <Lazy>
+                          <AuditPage />
+                        </Lazy>
+                      </RequireRole>
+                    ),
+                  },
+                  {
+                    // Tình trạng hệ thống (021_ops_stats): chỉ admin (route + admin_status()).
+                    path: 'status',
+                    element: (
+                      <RequireRole need="admin">
+                        <Lazy>
+                          <StatusPage />
+                        </Lazy>
+                      </RequireRole>
+                    ),
+                  },
+                  // Trong khung quản trị: địa chỉ lạ vẫn còn menu để đi tiếp.
+                  { path: '*', element: <NotFoundPage /> },
+                ],
               },
             ],
           },

@@ -521,7 +521,7 @@ function AnswerEditor({
                       accepted: d.accepted.map((x, j) => (j === i ? value : x)),
                     }));
                   }}
-                  className={cx(inputClass, 'h-11 sm:h-10')}
+                  className={cx(inputClass, 'h-11 sm:h-(--control-h)')}
                 />
                 {errors[`accepted.${i}`] && (
                   <p id={`${groupId}-acc-${i}`} className="text-sm text-danger">

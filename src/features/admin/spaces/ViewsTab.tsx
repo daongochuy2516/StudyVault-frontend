@@ -123,7 +123,7 @@ export function ViewsTab({ space }: SpaceTabProps) {
                 className="overflow-x-auto rounded-xl border border-border bg-surface"
               >
                 <table className="w-full text-left text-sm">
-                  <thead className="text-xs text-muted">
+                  <thead className="bg-surface-2 text-xs text-muted">
                     <tr className="border-b border-border">
                       <th scope="col" className="px-4 py-2 font-medium">
                         {t('ops.views.item')}

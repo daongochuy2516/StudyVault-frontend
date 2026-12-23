@@ -96,7 +96,7 @@ export function TagInput({ label, value, onChange, suggestions = [], hint, error
           [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(' ') ||
           undefined
         }
-        className={cx(inputClass, 'h-11 sm:h-10')}
+        className={cx(inputClass, 'h-11 sm:h-(--control-h)')}
       />
       {shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">

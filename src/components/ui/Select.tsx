@@ -345,7 +345,7 @@ export function Select<T extends string>({
         onClick={() => (open ? close() : openList('selected'))}
         onKeyDown={sheet && open ? undefined : handleKeyDown}
         className={cx(
-          'flex h-11 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-left text-base transition-colors hover:border-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-danger sm:h-10 sm:text-sm',
+          'flex h-11 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-left text-base transition-colors hover:border-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-danger sm:h-(--control-h) sm:text-sm',
           className,
         )}
       >

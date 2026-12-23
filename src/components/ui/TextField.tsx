@@ -42,7 +42,12 @@ export function TextField({
           <input
             {...control}
             {...rest}
-            className={cx(inputClass, 'h-11 sm:h-10', trailing ? 'pr-12' : null, className)}
+            className={cx(
+              inputClass,
+              'h-11 sm:h-(--control-h)',
+              trailing ? 'pr-12' : null,
+              className,
+            )}
           />
           {trailing && (
             <div className="absolute inset-y-0 right-0 flex items-center sm:right-1">

@@ -131,6 +131,9 @@ test('khôi phục ở /admin/trash với slug mới', async ({ page }) => {
   await page.getByRole('button', { name: `Chuyển “${LINK_A.title}” vào thùng rác` }).click();
   await expect(page.getByRole('region', { name: 'Hoàn tác xoá' })).toBeVisible();
 
+  // Dưới 1024px menu quản trị nằm trong hộp mở từ thanh trên (D-62).
+  const openMenu = page.getByRole('button', { name: 'Mở menu quản trị' });
+  if (await openMenu.isVisible()) await openMenu.click();
   await page.getByRole('link', { name: 'Thùng rác' }).click();
   await expect(page).toHaveURL(/\/admin\/trash$/);
   const trash = page.getByRole('list', { name: 'Mục trong thùng rác' });

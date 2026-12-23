@@ -35,7 +35,7 @@ export default function AdminSettingsPage() {
   else body = <SettingsForm settings={query.data} />;
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-3xl space-y-5">
       <PageHeader title={t('people.settings.title')} subtitle={t('people.settings.subtitle')} />
       {body}
     </div>

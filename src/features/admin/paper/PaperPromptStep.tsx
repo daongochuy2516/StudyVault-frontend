@@ -43,7 +43,7 @@ export function PaperPromptStep({
               href={CLAUDE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-surface-2 sm:h-10"
+              className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-surface-2 sm:h-(--control-h)"
             >
               <ExternalLink className="size-4" aria-hidden="true" />
               {t('import.prompt.openClaude')}

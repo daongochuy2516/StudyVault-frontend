@@ -9,10 +9,10 @@ import { formatCount } from '../../../lib/format';
 export function TopSpacesCard() {
   const top = useSiteViewTop(30, 5);
   return (
-    <section aria-labelledby="admin-top-views" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 id="admin-top-views" className="text-base font-semibold text-text">
+    <section aria-labelledby="admin-top-views" className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <h2 id="admin-top-views" className="text-sm font-semibold text-text">
             {t('ops.top.title')}
           </h2>
           <p className="text-xs text-muted">{t('ops.top.subtitle')}</p>
@@ -39,7 +39,7 @@ export function TopSpacesCard() {
             <li key={s.space_id}>
               <Link
                 to={`/admin/spaces/${s.space_id}?tab=views`}
-                className="flex min-h-11 items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2"
+                className="flex min-h-13 items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-2"
               >
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
                   {s.title}

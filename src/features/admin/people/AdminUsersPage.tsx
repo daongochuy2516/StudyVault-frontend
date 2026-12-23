@@ -415,7 +415,7 @@ function UsersTable({ users, meId, actions }: ListProps) {
   return (
     <ScrollArea axis="x" className="overflow-x-auto rounded-xl border border-border bg-surface">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-border text-xs text-muted">
+        <thead className="border-b border-border bg-surface-2 text-xs text-muted">
           <tr>
             <th scope="col" className="px-4 py-3 font-medium">
               {t('people.users.col.name')}

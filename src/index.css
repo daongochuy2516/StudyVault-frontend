@@ -25,6 +25,9 @@
   --ring: #2b55c6;
   /* Nền trang PDF / trang in: luôn sáng như giấy, kể cả theme tối. */
   --paper: #ffffff;
+  /* Cao của nút / ô nhập từ 640px và bo góc của Badge: khung quản trị thu nhỏ lại (D-62). */
+  --control-h: 2.5rem;
+  --radius-badge: 9999px;
   color-scheme: light;
 }
 
@@ -45,6 +48,34 @@
   --ring: #8aa8ff;
   --paper: #f4f4f6;
   color-scheme: dark;
+}
+
+/*
+  Khung quản trị (D-62, AdminLayout đặt data-shell="ops" lên <html>): góc gần vuông, ô thấp hơn,
+  nền ngả xanh đá để phân biệt với trang học. Chỉ trên màn hình: khi in dùng bảng màu in.
+*/
+@media screen {
+  [data-shell='ops'] {
+    --control-h: 2rem;
+    --radius-badge: 3px;
+    --radius-md: 3px;
+    --radius-lg: 4px;
+    --radius-xl: 4px;
+    --radius-2xl: 6px;
+    --bg: #f3f5f7;
+    --surface-2: #eaeef2;
+    --border: #d6dce3;
+    --muted: #54606c;
+  }
+  [data-shell='ops'][data-theme='dark'] {
+    --bg: #0f1317;
+    --surface: #161b21;
+    --surface-2: #202730;
+    --border: #2b333d;
+    --text: #e8ebee;
+    --muted: #9ca7b3;
+    --accent-soft: #1e2a40;
+  }
 }
 
 @theme inline {

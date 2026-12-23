@@ -1,7 +1,6 @@
 import { BookOpenCheck, LogIn } from 'lucide-react';
 import { lazy, Suspense, useEffect } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
-import { useSiteSettings } from '../api/settings';
+import { Link, Outlet, useLocation, useMatch } from 'react-router';
 import { useAccountIdentity, useAuth } from '../auth/AuthContext';
 import { loginHref } from '../features/auth/loginHref';
 import { SearchButton } from '../features/search/SearchButton';
@@ -11,6 +10,7 @@ import { BottomNav } from './BottomNav';
 import { PwaUpdater } from './PwaUpdater';
 import { ThemeMenu } from './ThemeMenu';
 import { PageScrollbar, TooltipLayer } from './ui';
+import { useSiteName } from './useSiteName';
 
 /** Khu tài khoản trên header: tài khoản thật → avatar + menu; còn lại (kể cả phiên ẩn danh mở khoá) → nút Đăng nhập. */
 function AccountArea() {
@@ -58,14 +58,19 @@ function HeaderThemeMenu() {
   return <ThemeMenu showLanguage={!isAccount} />;
 }
 
-/** Tên trang đặt trong /admin/settings; đang tải / trống thì dùng tên mặc định. */
-function useSiteName(): string {
-  const settings = useSiteSettings().data;
-  return settings?.site_name?.trim() || t('app.name');
+/**
+ * Khu quản trị có khung riêng (AdminLayout: menu trái, thanh trên, <main>, thanh cuộn; D-62). Người
+ * không có quyền vào /admin gặp trang 404 trong khung thường.
+ */
+function useOpsShell(): boolean {
+  const { isAdmin, isEditor } = useAuth();
+  const inAdmin = useMatch('/admin/*') !== null;
+  return inAdmin && (isAdmin || isEditor);
 }
 
 export function AppLayout() {
   const siteName = useSiteName();
+  const ops = useOpsShell();
   useEffect(() => {
     document.title = siteName;
   }, [siteName]);
@@ -78,36 +83,42 @@ export function AppLayout() {
       >
         {t('nav.skipToContent')}
       </a>
-      <header
-        data-scrollbar-avoid="top"
-        className="sticky top-0 z-40 border-b border-border bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden"
-      >
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Link
-            to="/"
-            className="flex min-h-11 min-w-0 items-center gap-2 font-semibold text-text sm:min-h-0"
-          >
-            <BookOpenCheck className="size-6 shrink-0 text-accent" aria-hidden="true" />
-            {/* Tên site tới 60 ký tự: cắt "…" để header h-14 không vỡ ở 375px. */}
-            <span className="truncate">{siteName}</span>
-          </Link>
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            <SearchButton />
-            <HeaderThemeMenu />
-            <AccountArea />
-          </div>
-        </div>
-      </header>
-      <main
-        id="main"
-        tabIndex={-1}
-        // Dưới 640px chừa chỗ cho BottomNav cố định (56px + vùng an toàn) ngoài 32px đệm thường.
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 outline-none sm:pb-8 sm:pt-8 print:max-w-none print:p-0"
-      >
+      {ops ? (
         <Outlet />
-      </main>
+      ) : (
+        <>
+          <header
+            data-scrollbar-avoid="top"
+            className="sticky top-0 z-40 border-b border-border bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden"
+          >
+            <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
+              <Link
+                to="/"
+                className="flex min-h-11 min-w-0 items-center gap-2 font-semibold text-text sm:min-h-0"
+              >
+                <BookOpenCheck className="size-6 shrink-0 text-accent" aria-hidden="true" />
+                {/* Tên site tới 60 ký tự: cắt "…" để header h-14 không vỡ ở 375px. */}
+                <span className="truncate">{siteName}</span>
+              </Link>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                <SearchButton />
+                <HeaderThemeMenu />
+                <AccountArea />
+              </div>
+            </div>
+          </header>
+          <main
+            id="main"
+            tabIndex={-1}
+            // Dưới 640px chừa chỗ cho BottomNav cố định (56px + vùng an toàn) ngoài 32px đệm thường.
+            className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 outline-none sm:pb-8 sm:pt-8 print:max-w-none print:p-0"
+          >
+            <Outlet />
+          </main>
+          <PageScrollbar />
+        </>
+      )}
       <BottomNav />
-      <PageScrollbar />
       <TooltipLayer />
       <MergePromptSlot />
       <PwaUpdater />

@@ -12,7 +12,7 @@ const base =
 // Dưới 640px mọi cỡ đều cao 44px (vùng chạm tối thiểu); cỡ chỉ khác nhau trên desktop.
 const sizes: Record<ButtonSize, string> = {
   sm: 'h-11 px-3 text-sm sm:h-8',
-  md: 'h-11 px-4 text-sm sm:h-10',
+  md: 'h-11 px-4 text-sm sm:h-(--control-h)',
 };
 
 const variants: Record<ButtonVariant, string> = {

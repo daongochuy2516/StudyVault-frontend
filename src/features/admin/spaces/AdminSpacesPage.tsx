@@ -117,7 +117,7 @@ export default function AdminSpacesPage() {
 
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold text-text">{t('admin.spaces.title')}</h2>
+      <h2 className="text-lg font-semibold text-text sm:text-xl">{t('admin.spaces.title')}</h2>
       <ButtonLink to="/admin/spaces/new" icon={<Plus className="size-4" aria-hidden="true" />}>
         {t('admin.spaces.create')}
       </ButtonLink>
@@ -207,7 +207,7 @@ export default function AdminSpacesPage() {
               }
             />
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
               {list.map((s) => (
                 <SpaceRow
                   key={s.id}
@@ -259,25 +259,27 @@ function SpaceRow({
   const visibility = toVisibility(space.visibility);
   const accent = accentClasses(toAccent(space.accent));
   return (
-    <li className="flex items-stretch gap-2">
+    <li className="flex items-stretch transition-colors hover:bg-surface-2">
       <Link
         to={`/admin/spaces/${space.id}`}
-        className="flex min-w-0 flex-1 items-start gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-2 sm:items-center sm:p-4"
+        className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 -outline-offset-2 sm:items-center sm:py-2"
       >
         <span
           aria-hidden="true"
           className={cx(
-            'flex size-10 shrink-0 items-center justify-center rounded-lg text-lg font-semibold',
+            'flex size-9 shrink-0 items-center justify-center rounded-lg text-base font-semibold',
             accent.soft,
             accent.text,
           )}
         >
           {space.icon || space.title.trim().charAt(0).toUpperCase() || '?'}
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="truncate font-medium text-text">{space.title}</p>
-          <p className="truncate font-mono text-xs text-muted">/s/{space.slug}</p>
-          <div className="flex flex-wrap gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-text">{space.title}</p>
+            <p className="truncate font-mono text-xs text-muted">/s/{space.slug}</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-1.5">
             <Badge tone={visibilityTone(visibility)}>{t(visibilityLabelKey(visibility))}</Badge>
             <Badge tone={statusTone(status)}>{t(statusLabelKey(status))}</Badge>
             {!space.listed && (
@@ -297,9 +299,9 @@ function SpaceRow({
         </span>
       </Link>
       {onDuplicate && (
-        <div className="flex items-center">
+        <div className="flex items-center pr-3">
           <IconButton
-            variant="secondary"
+            size="sm"
             label={t('duplicate.space.label', { title: space.title })}
             icon={<Copy className="size-4" aria-hidden="true" />}
             onClick={() => onDuplicate(space)}
