@@ -13,29 +13,22 @@ import { AccessBadge, ItemTypeIcon, SpaceCover, itemTypeLabel } from '../space/s
 
 const RECENT_SHOWN = 3;
 
-/** Thẻ nằm ngang: bìa bên trái, chữ bên phải. Thấp hơn thẻ bìa trên nên thấy được nhiều không gian. */
+/** Bìa lớn ở trên, chữ ở dưới (chủ dự án chọn kiểu này thay thẻ nằm ngang, D-63). */
 function SpaceCard({ space }: { space: HomeSpace }) {
   const description = markdownToPlainText(space.description_md);
   return (
     <li>
       <Link
         to={`/s/${space.slug}`}
-        className="group flex h-full min-h-28 overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-accent"
+        className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-accent"
       >
-        {/* Ảnh đặt tuyệt đối: chiều cao thẻ theo chữ, không theo tỉ lệ ảnh. */}
-        <span className="relative w-24 shrink-0 border-r border-border sm:w-28">
-          <SpaceCover
-            space={space}
-            className="absolute inset-0 size-full"
-            iconClassName="text-3xl"
-          />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
-          <h3 className="line-clamp-2 font-semibold break-words text-text group-hover:text-accent">
+        <SpaceCover space={space} className="aspect-video w-full" />
+        <div className="flex flex-1 flex-col gap-2 p-4">
+          <h3 className="font-semibold break-words text-text group-hover:text-accent">
             {space.title}
           </h3>
           {description && <p className="line-clamp-2 text-sm text-muted">{description}</p>}
-          <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5">
+          <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
             <AccessBadge visibility={space.visibility} />
             {space.item_count > 0 && (
               <span className="text-xs text-muted tabular-nums">
@@ -123,7 +116,7 @@ function SpaceGrid({ canCreate }: { canCreate: boolean }) {
     );
   }
   return (
-    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {query.data.map((s) => (
         <SpaceCard key={s.id} space={s} />
       ))}
