@@ -46,6 +46,11 @@ export interface QuizSettings {
    * quiz chỉ thi cho khách.
    */
   examAccountsOnly?: boolean;
+  /**
+   * Kho đáp án đầy đủ cho mọi người mở được quiz (D-66). Chỉ có nghĩa với quiz cho cả luyện tập và
+   * thi thử; thiếu = tắt.
+   */
+  openBank?: boolean;
 }
 
 export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {

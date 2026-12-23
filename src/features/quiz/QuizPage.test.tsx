@@ -1194,6 +1194,13 @@ describe('Kho đáp án', () => {
     expect(screen.queryByTestId('bank-mode-note')).not.toBeInTheDocument();
   });
 
+  it('quiz cả hai bật openBank: người học thấy đáp án mọi câu, không cần nộp bài', () => {
+    quizState = { ...quizState, data: withSettings({ openBank: true }) };
+    renderQuiz('?view=bank');
+    expect(screen.getByText('Theo định nghĩa của Lênin.')).toBeInTheDocument();
+    expect(screen.queryByTestId('bank-mode-note')).not.toBeInTheDocument();
+  });
+
   it('công tắc tắt: chỉ câu hỏi (questions)', () => {
     renderQuiz('?view=bank');
     expect(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeInTheDocument();

@@ -38,6 +38,8 @@ const settingsSchema = z.object({
   // không gửi. Thiếu thì để undefined (không đoán false): quizPolicy suy theo chế độ như server
   // (quiz_guest_allowed).
   examAccountsOnly: z.boolean().optional(),
+  // 028: thiếu = tắt.
+  openBank: z.boolean().optional(),
 });
 
 const sectionSchema = z.object({

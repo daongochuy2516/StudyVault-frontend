@@ -37,6 +37,7 @@ interface SettingsDraft {
   count: string;
   showExplanationInExam: boolean;
   examAccountsOnly: boolean;
+  openBank: boolean;
   /** Người soạn đã tự bấm công tắc "Chỉ tài khoản được thi" trong bản nháp này. */
   accountsTouched: boolean;
 }
@@ -56,6 +57,7 @@ function toDraft(s: QuizSettings): SettingsDraft {
     count: s.defaultCount === null ? '' : String(s.defaultCount),
     showExplanationInExam: s.showExplanationInExam,
     examAccountsOnly: accountsOnlyOf(s),
+    openBank: s.openBank ?? false,
     accountsTouched: false,
   };
 }
@@ -83,6 +85,12 @@ const KIND_HINT: Record<QuizKind, TranslationKey> = {
   exam: 'quizAdmin.settings.kind.examHint',
 };
 
+const OPEN_BANK_HINT: Record<QuizKind, TranslationKey> = {
+  both: 'quizAdmin.settings.openBankHint',
+  practice: 'quizAdmin.settings.openBankPracticeOnly',
+  exam: 'quizAdmin.settings.openBankExamOnly',
+};
+
 /**
  * Tab Cài đặt (P2-53, D-51). Chế độ của quiz là một lựa chọn: cả hai (mặc định) / chỉ luyện tập /
  * chỉ thi thử, lưu thành `settings.modes`. Postgres chặn theo chế độ (get_quiz_content `practice`
@@ -104,6 +112,8 @@ export function SettingsTab({ itemId, settings }: { itemId: string; settings: Qu
   const countError =
     count === 'invalid' ? t('quizAdmin.settings.range', { max: MAX_DEFAULT_COUNT }) : null;
   const hasExam = draft.kind !== 'practice';
+  // Chỉ luyện tập: kho luôn mở; chỉ thi: luôn kín. Công tắc chỉ có tác dụng với quiz cả hai.
+  const openBank = draft.kind === 'both' && draft.openBank;
   // So theo giá trị sẽ lưu ("030" = "30"), không theo chữ trong ô: sau khi lưu, cài đặt server không
   // đổi thì cha không đổi key, bản nháp phải tự hết "chưa lưu". Quiz chỉ luyện tập không có thi nên
   // "Chỉ tài khoản được thi" không tính (công tắc ẩn, không gửi).
@@ -112,6 +122,7 @@ export function SettingsTab({ itemId, settings }: { itemId: string; settings: Qu
     time !== settings.defaultTimeMin ||
     count !== settings.defaultCount ||
     draft.showExplanationInExam !== settings.showExplanationInExam ||
+    (draft.kind === 'both' && openBank !== (settings.openBank ?? false)) ||
     (hasExam && draft.examAccountsOnly !== accountsOnlyOf(settings));
   const invalid = Boolean(timeError || countError);
 
@@ -137,6 +148,7 @@ export function SettingsTab({ itemId, settings }: { itemId: string; settings: Qu
       defaultCount: count,
       showExplanationInExam: draft.showExplanationInExam,
       examAccountsOnly: accountsOnlyPatch(draft.kind, draft.examAccountsOnly),
+      openBank,
     };
     try {
       // saveQuizSettings (api/quizzes.ts) khai báo Partial<QuizSettings>, chưa có null; RPC nhận null.
@@ -212,6 +224,13 @@ export function SettingsTab({ itemId, settings }: { itemId: string; settings: Qu
             ? 'quizAdmin.settings.showExplanationHint'
             : 'quizAdmin.settings.showExplanationPracticeOnly',
         )}
+      />
+      <Switch
+        checked={draft.kind === 'practice' || openBank}
+        onChange={(on) => setDraft((d) => ({ ...d, openBank: on }))}
+        disabled={draft.kind !== 'both'}
+        label={t('quizAdmin.settings.openBank')}
+        description={t(OPEN_BANK_HINT[draft.kind])}
       />
       {hasExam && (
         <Switch

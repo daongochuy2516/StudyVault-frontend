@@ -58,6 +58,7 @@ describe('SettingsTab', () => {
       showExplanationInExam: false,
       // Trùng mặc định của "cả hai": gửi null (bỏ khoá), không ghim false.
       examAccountsOnly: null,
+      openBank: false,
     });
   });
 
@@ -103,6 +104,7 @@ describe('SettingsTab', () => {
         defaultCount: null,
         showExplanationInExam: false,
         examAccountsOnly: null,
+        openBank: false,
       });
     });
 
@@ -120,6 +122,7 @@ describe('SettingsTab', () => {
         showExplanationInExam: false,
         // Trùng mặc định của chỉ thi (chỉ tài khoản): không ghi rõ, server suy ra.
         examAccountsOnly: null,
+        openBank: false,
       });
     });
 
@@ -237,7 +240,30 @@ describe('SettingsTab', () => {
       defaultCount: null,
       showExplanationInExam: true,
       examAccountsOnly: null,
+      openBank: false,
     });
+  });
+
+  it('công tắc mở toàn bộ kho đáp án: chỉ quiz cả hai chỉnh được, lưu openBank', async () => {
+    const user = userEvent.setup();
+    renderTab();
+    const toggle = screen.getByRole('switch', { name: 'Cho người học xem toàn bộ kho đáp án' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.click(toggle);
+    await user.click(save());
+    expect(m.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ openBank: true }));
+
+    await user.click(screen.getByRole('radio', { name: /^Chỉ thi thử/ }));
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.click(save());
+    expect(m.saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ modes: ['exam'], openBank: false }),
+    );
+
+    await user.click(screen.getByRole('radio', { name: /^Chỉ luyện tập/ }));
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
 
   it('nói rõ tắt lại không thu hồi đáp án đã xem; giới hạn khách ghi chung theo mạng', () => {

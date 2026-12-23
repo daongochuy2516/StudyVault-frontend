@@ -99,6 +99,22 @@ describe('bankMode', () => {
     expect(bankMode(quizPolicy(settings(['exam']), { canEdit: true }), idle)).toBe('full');
   });
 
+  it('openBank: quiz cả hai mở đủ kho cho người học; quiz chỉ thi vẫn kín; đang thi dở vẫn khoá', () => {
+    const both = quizPolicy(settings(['practice', 'exam'], { openBank: true }));
+    expect(bankMode(both, idle)).toBe('full');
+    expect(bankMode(both, { examInProgress: true })).toBe('locked');
+    expect(bankMode(quizPolicy(settings(['exam'], { openBank: true })), idle)).toBe('questions');
+    expect(
+      bankMode(
+        quizPolicy(settings(['exam'], { openBank: true, showExplanationInExam: true })),
+        idle,
+      ),
+    ).toBe('reveals');
+    expect(bankMode(quizPolicy(settings(['practice', 'exam'], { openBank: false })), idle)).toBe(
+      'questions',
+    );
+  });
+
   it('chỉ thi và cả hai theo công tắc', () => {
     for (const modes of [['exam'], ['practice', 'exam']] as QuizMode[][]) {
       expect(bankMode(quizPolicy(settings(modes)), idle)).toBe('questions');

@@ -172,7 +172,7 @@ export const quizAdmin = {
   'quizAdmin.settings.kind.examHint':
     'Đáp án không gửi tới máy người học trước khi nộp, máy chủ chấm bài. Không có luyện tập, danh sách câu sai và ôn tập.',
   'quizAdmin.settings.bothNote':
-    'Quiz cho luyện tập thì ai mở được quiz cũng xem được đáp án qua chế độ Luyện tập, dù công tắc bên dưới tắt. Muốn giữ kín đáp án (đề thi thật), chọn Chỉ thi thử.',
+    'Quiz cho luyện tập thì ai mở được quiz cũng xem được đáp án qua chế độ Luyện tập, dù các công tắc bên dưới tắt. Muốn giữ kín đáp án (đề thi thật), chọn Chỉ thi thử.',
   'quizAdmin.settings.examSwitchNote':
     'Quiz này đang cho luyện tập: ai đã mở quiz có thể đã xem đáp án, và máy của họ có thể còn lưu đáp án để dùng ngoại tuyến. Đổi sang Chỉ thi thử không thu hồi được những đáp án đó. Cần đề thi kín thật thì tạo quiz mới.',
   'quizAdmin.settings.time': 'Thời gian mặc định (phút)',
@@ -182,9 +182,15 @@ export const quizAdmin = {
   'quizAdmin.settings.range': 'Nhập số từ 1 đến {max}, hoặc bỏ trống.',
   'quizAdmin.settings.showExplanation': 'Sau khi nộp bài thi: cho xem đáp án và giải thích',
   'quizAdmin.settings.showExplanationHint':
-    'Bật: sau khi nộp, người học thấy đúng / sai, đáp án đúng và giải thích của mọi câu trong lần nộp, kể cả câu bỏ trống; Kho đáp án chỉ hiện đáp án của các câu đã có trong một lần nộp. Tắt (mặc định): chỉ thấy điểm và lựa chọn của mình. Áp dụng cả cho bài đã nộp: tắt lại thì không hiện nữa, nhưng đáp án người học đã xem thì không thu hồi được.',
+    'Bật: sau khi nộp, người học thấy đúng / sai, đáp án đúng và giải thích của mọi câu trong lần nộp, kể cả câu bỏ trống; Kho đáp án hiện đáp án của các câu đã có trong một lần nộp. Tắt (mặc định): chỉ thấy điểm và lựa chọn của mình. Áp dụng cả cho bài đã nộp: tắt lại thì không hiện nữa, nhưng đáp án người học đã xem thì không thu hồi được.',
   'quizAdmin.settings.showExplanationPracticeOnly':
     'Quiz chỉ luyện tập không có thi thử. Luyện tập luôn hiện đáp án và giải thích.',
+  'quizAdmin.settings.openBank': 'Cho người học xem toàn bộ kho đáp án',
+  'quizAdmin.settings.openBankHint':
+    'Bật: ai mở được quiz cũng xem được đáp án và giải thích của mọi câu trong Kho đáp án, không cần nộp bài trước (trừ lúc đang thi dở). Tắt (mặc định): kho theo công tắc bên trên, chỉ hiện đáp án của câu đã nộp hoặc chỉ có câu hỏi.',
+  'quizAdmin.settings.openBankPracticeOnly': 'Quiz chỉ luyện tập luôn mở toàn bộ kho đáp án.',
+  'quizAdmin.settings.openBankExamOnly':
+    'Quiz chỉ thi thử giữ kín đáp án nên không mở toàn bộ kho được.',
   'quizAdmin.settings.accountsOnly': 'Chỉ tài khoản được thi',
   'quizAdmin.settings.accountsOnlyHint':
     'Bật: khách chưa đăng nhập không thi được. Mặc định bật với quiz chỉ thi thử để hạn chế dò đáp án. Tắt: khách cũng thi được, có giới hạn số lần thi theo mạng (10 bài thi trong 24 giờ, mọi quiz cộng chung); kết quả của khách chỉ giữ 12 giờ.',
