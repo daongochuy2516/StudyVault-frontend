@@ -12,7 +12,7 @@ import { VitePWA } from 'vite-plugin-pwa';
   Tài nguyên phụ của pdf.js (src/components/pdf/pdfjs.ts): CMap (PDF tiếng Trung/Nhật/Hàn),
   font chuẩn (PDF không nhúng font), bản JS dự phòng của bộ giải mã ảnh JBIG2 / JPEG 2000 (thay
   cho WebAssembly để khỏi nới CSP). Phục vụ tại /pdfjs/<phiên bản>/… ở dev và chép vào dist khi
-  build; đường dẫn có phiên bản nên cache dài được (netlify.toml).
+  build; đường dẫn có phiên bản nên cache dài được (public/_headers).
 */
 const PDFJS_DIRS: Record<string, (file: string) => boolean> = {
   cmaps: (f) => f.endsWith('.bcmap'),
@@ -76,7 +76,7 @@ function pdfjsAssets(): Plugin {
   Module ảo 'virtual:sv-migrations' cho trang /admin/status (P6-23, D-47): tên các file migration
   mà bản build này đi kèm (chỉ tên, không chở SQL) để so với app_migrations trên server, cùng
   commit và giờ build. Migration nằm ở repo backend (submodule ../backend); build chỉ có repo
-  frontend (Netlify) thì không đọc được → migrations = null, trang chỉ hiện danh sách đã chạy.
+  frontend (Netlify, CI) thì không đọc được → migrations = null, trang chỉ hiện danh sách đã chạy.
   Đổi chỗ bằng biến môi trường SV_MIGRATIONS_DIR.
 */
 const MIGRATIONS_MODULE = 'virtual:sv-migrations';
@@ -271,7 +271,7 @@ function pwa() {
             cacheableResponse: { statuses: [200] },
             plugins: [
               {
-                // Chunk cũ đã bị xoá sau deploy: Netlify trả index.html (200, text/html). Đừng
+                // Chunk cũ đã bị xoá sau deploy: máy chủ trả index.html (200, text/html). Đừng
                 // cache nó thành file JS.
                 cacheWillUpdate: async ({ response }) =>
                   /text\/html/i.test(response.headers.get('content-type') ?? '') ? null : response,

@@ -8,7 +8,8 @@ export default defineConfig({
     name: 'studyvault-web',
     entrypoint: './src/index.ts',
     compatibilityDate: '2026-12-01',
-    workersDev: true,
+    workersDev: false,
+    domains: ['studyvault.daongochuy.qzz.io'],
     observability: { enabled: true, redactQueryString: true },
     assets: {
       // SPA: đường dẫn không phải file trả index.html (200). 'none': /index.html và
