@@ -79,7 +79,7 @@ function ProfileSection({ profile, email }: { profile: Profile; email: string })
           label={t('auth.field.email')}
           type="email"
           value={email}
-          readOnly
+          disabled
           hint={t('account.profile.emailHint')}
         />
         <TextField
