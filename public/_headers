@@ -1,9 +1,10 @@
 # Header của bản chạy trên Cloudflare Workers (D-64). netlify.toml giữ cùng nội dung cho bản dự
-# phòng: sửa một nơi thì sửa cả hai (src/lib/headers.test.ts so CSP).
+# phòng: sửa một nơi thì sửa cả hai (src/lib/headers.test.ts so CSP). HSTS chỉ cần ở đây.
 # Bảo mật: docs/project/baseline/10-security-and-privacy.md §2 (repo StudyVault). Sửa CSP thì chạy
 # lại smoke e2e (KaTeX, Mermaid, pdf.js worker, Turnstile, iframe HTML).
 /*
   X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()

@@ -14,6 +14,10 @@ describe('header bảo mật', () => {
     expect(squash(a!)).toBe(squash(b!));
   });
 
+  it('có HSTS (Netlify tự thêm, Cloudflare thì không)', () => {
+    expect(cloudflare).toContain('\n  Strict-Transport-Security: max-age=31536000\n');
+  });
+
   it('không dòng nào quá 2000 ký tự (giới hạn của Cloudflare)', () => {
     expect(Math.max(...cloudflare.split('\n').map((l) => l.length))).toBeLessThan(2000);
   });
