@@ -44,6 +44,7 @@ import {
 import { PSEUDO_FULLSCREEN_CLASS, useFullscreen } from '../useFullscreen';
 import { Spinner } from '../ui/Spinner';
 import { DESKTOP_QUERY, useMediaQuery } from '../ui/useMediaQuery';
+import { FILL_CLASS, PdfFillFrame, PdfFillHeading, type PdfFill } from './PdfFillFrame';
 import { PdfOutline } from './PdfOutline';
 import { PdfPage } from './PdfPage';
 import { PdfThumbnails } from './PdfThumbnails';
@@ -116,6 +117,11 @@ export interface PdfViewerProps {
    * (P6-17). Không truyền (xem trước khi soạn) thì không có dấu trang.
    */
   itemId?: string;
+  /**
+   * Phủ cả cửa sổ (trang mục PDF, D-65): không viền, tiêu đề và nút quay lại nằm trên thanh công
+   * cụ, phím tắt chạy ngay không cần bấm vào trình xem. Nơi gọi phải là khung flex dọc có chiều cao.
+   */
+  fill?: PdfFill;
 }
 
 export interface PdfPageRequest {
@@ -177,6 +183,7 @@ function LoadingViewer({
   onRetry,
   onLoadError,
   itemId,
+  fill,
 }: PdfViewerProps & { onRetry: () => void }) {
   const [status, setStatus] = useState<Status>({ kind: 'loading', loaded: 0, total: 0 });
   const onLoadErrorRef = useRef(onLoadError);
@@ -209,23 +216,28 @@ function LoadingViewer({
 
   if (status.kind === 'loading') {
     const percent = status.total > 0 ? Math.round((status.loaded / status.total) * 100) : null;
-    return (
-      <div className={rootClass}>
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-muted">
-          <Spinner size="lg" label={t('reader.pdf.loading')} />
-          {percent !== null && (
-            <div className="w-48">
-              <div className="h-1.5 overflow-hidden rounded-full bg-border">
-                <div
-                  className="h-full bg-accent transition-[width]"
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-              <p className="mt-1 text-center">{t('reader.pdf.loadingPercent', { percent })}</p>
+    const progress = (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-muted">
+        <Spinner size="lg" label={t('reader.pdf.loading')} />
+        {percent !== null && (
+          <div className="w-48">
+            <div className="h-1.5 overflow-hidden rounded-full bg-border">
+              <div
+                className="h-full bg-accent transition-[width]"
+                style={{ width: `${percent}%` }}
+              />
             </div>
-          )}
-        </div>
+            <p className="mt-1 text-center">{t('reader.pdf.loadingPercent', { percent })}</p>
+          </div>
+        )}
       </div>
+    );
+    return fill ? (
+      <PdfFillFrame fill={fill} title={title}>
+        {progress}
+      </PdfFillFrame>
+    ) : (
+      <div className={rootClass}>{progress}</div>
     );
   }
   if (status.kind === 'error') {
@@ -237,10 +249,13 @@ function LoadingViewer({
           : status.error === 'network'
             ? t('reader.pdf.errorNetwork')
             : undefined;
-    return (
-      <div className={cx(rootClass, 'items-center justify-center p-4')}>
-        <LoadError message={message} onRetry={onRetry} className="w-full max-w-md" />
-      </div>
+    const failure = <LoadError message={message} onRetry={onRetry} className="w-full max-w-md" />;
+    return fill ? (
+      <PdfFillFrame fill={fill} title={title}>
+        {failure}
+      </PdfFillFrame>
+    ) : (
+      <div className={cx(rootClass, 'items-center justify-center p-4')}>{failure}</div>
     );
   }
   return (
@@ -253,6 +268,7 @@ function LoadingViewer({
       onPageChange={onPageChange}
       className={className}
       itemId={itemId}
+      fill={fill}
     />
   );
 }
@@ -269,6 +285,7 @@ interface ReadyViewerProps {
   onPageChange?: (page: number) => void;
   className?: string;
   itemId?: string;
+  fill?: PdfFill;
 }
 
 type Panel = 'outline' | 'thumbs' | null;
@@ -310,6 +327,7 @@ function ReadyViewerImpl({
   onPageChange,
   className,
   itemId,
+  fill,
   annotState,
 }: ReadyViewerProps & { annotState: PdfAnnotationState | null }) {
   const numPages = doc.numPages;
@@ -395,7 +413,7 @@ function ReadyViewerImpl({
 
   // ---- Khung nhìn, zoom, bố cục -------------------------------------------------------------
   const [box, setBox] = useState<Size>({ width: 0, height: 0 });
-  const [mode, setMode] = useState<ZoomMode>('fit-width');
+  const [mode, setMode] = useState<ZoomMode>(fill ? 'auto' : 'fit-width');
   const [scrollTop, setScrollTop] = useState(0);
 
   useLayoutEffect(() => {
@@ -855,13 +873,26 @@ function ReadyViewerImpl({
   useLayoutEffect(() => {
     keyHandler.current = onKeyDown;
   });
+  // Phủ cả cửa sổ: trình xem là cả trang, nên phím tắt chạy cả khi chưa bấm vào đâu (focus ở body /
+  // <main>). Phím trong hộp thoại, bảng nổi ngoài trình xem vẫn thuộc về chúng.
+  const filled = fill !== undefined;
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const handler = (e: KeyboardEvent) => keyHandler.current(e);
-    el.addEventListener('keydown', handler);
-    return () => el.removeEventListener('keydown', handler);
-  }, []);
+    const host: HTMLElement | Document = filled ? document : el;
+    const outside = (target: EventTarget | null) =>
+      !(target instanceof Node) || !(el.contains(target) || target.contains(el));
+    const handler = (e: Event) => {
+      if (!outside(e.target)) keyHandler.current(e as KeyboardEvent);
+    };
+    host.addEventListener('keydown', handler);
+    // ↑ ↓ và phím cách cuộn được ngay khi mở, trừ khi người dùng đang đứng ở một điều khiển khác.
+    const focused = document.activeElement;
+    if (filled && (focused === null || focused.contains(el))) {
+      scrollerRef.current?.focus({ preventScroll: true });
+    }
+    return () => host.removeEventListener('keydown', handler);
+  }, [filled]);
 
   // ---- Ô số trang -------------------------------------------------------------------------
   const [pageDraft, setPageDraft] = useState<string | null>(null);
@@ -936,121 +967,148 @@ function ReadyViewerImpl({
           ? cx('flex flex-col overflow-hidden bg-surface-2', PSEUDO_FULLSCREEN_CLASS)
           : nativeFs
             ? 'flex h-full flex-col overflow-hidden bg-surface-2'
-            : cx(FRAME_CLASS, className)
+            : fill
+              ? FILL_CLASS
+              : cx(FRAME_CLASS, className)
       }
     >
       {/*
         Thanh công cụ: dưới 640px chỉ giữ thứ cần cho ngón tay (zoom bằng chụm). Đủ 7 nút + ô số
         trang ở 375px (6×44 + ô 44 + "/ 999" + khe 2px ≈ 355px trong 367px) nên khe hẹp lại.
       */}
-      <div className="flex items-center gap-0.5 border-b border-border bg-surface px-1 py-1 sm:gap-1 sm:px-2">
+      <div
+        data-toast-avoid=""
+        className={cx(
+          'flex items-center gap-0.5 border-b border-border bg-surface px-1 py-1 sm:gap-1 sm:px-2',
+          fill && 'flex-wrap lg:flex-nowrap',
+        )}
+      >
+        {fill && (
+          <PdfFillHeading
+            fill={fullscreen ? { ...fill, back: null } : fill}
+            title={title}
+            className={fullscreen ? 'max-lg:hidden' : undefined}
+          />
+        )}
         <IconButton
           label={t('reader.pdf.sidebarToggle')}
           icon={<PanelLeft className="size-5" aria-hidden="true" />}
           aria-pressed={panel !== null}
           onClick={() => setPanel((p) => (p ? null : 'outline'))}
         />
-        <p className="hidden min-w-0 flex-1 truncate px-1 text-sm font-medium text-text sm:block">
-          {title}
-        </p>
-        <div className="flex flex-1 items-center justify-center gap-0.5 sm:flex-none sm:gap-1">
-          <span className="hidden sm:inline-flex">
-            <IconButton
-              label={t('reader.pdf.prevPage')}
-              icon={<ChevronLeft className="size-5" aria-hidden="true" />}
-              disabled={current <= 0}
-              onClick={() => goTo(current - 1)}
-            />
-          </span>
-          <div className="flex items-center gap-1 text-sm text-muted">
-            <input
-              aria-label={t('reader.pdf.pageInput', { total: numPages })}
-              inputMode="numeric"
-              value={pageDraft ?? String(current + 1)}
-              onChange={(e) => setPageDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              onFocus={(e) => e.currentTarget.select()}
-              onBlur={commitPage}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  commitPage();
-                }
-              }}
-              className="h-11 w-11 rounded-lg border border-border bg-surface text-center text-text sm:h-8 sm:w-12"
-            />
-            <span aria-hidden="true">/ {numPages}</span>
+        {!fill && (
+          <p className="hidden min-w-0 flex-1 truncate px-1 text-sm font-medium text-text sm:block">
+            {title}
+          </p>
+        )}
+        <div
+          className={cx(
+            'flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1',
+            fill ? 'sm:justify-end lg:order-1 lg:flex-none' : 'sm:flex-none',
+          )}
+        >
+          <div className="flex flex-1 items-center justify-center gap-0.5 sm:flex-none sm:gap-1">
+            <span className="hidden sm:inline-flex">
+              <IconButton
+                label={t('reader.pdf.prevPage')}
+                icon={<ChevronLeft className="size-5" aria-hidden="true" />}
+                disabled={current <= 0}
+                onClick={() => goTo(current - 1)}
+              />
+            </span>
+            <div className="flex items-center gap-1 text-sm text-muted">
+              <input
+                aria-label={t('reader.pdf.pageInput', { total: numPages })}
+                inputMode="numeric"
+                value={pageDraft ?? String(current + 1)}
+                onChange={(e) => setPageDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onFocus={(e) => e.currentTarget.select()}
+                onBlur={commitPage}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitPage();
+                  }
+                }}
+                className="h-11 w-11 rounded-lg border border-border bg-surface text-center text-text sm:h-8 sm:w-12"
+              />
+              <span aria-hidden="true">/ {numPages}</span>
+            </div>
+            <span className="hidden sm:inline-flex">
+              <IconButton
+                label={t('reader.pdf.nextPage')}
+                icon={<ChevronRight className="size-5" aria-hidden="true" />}
+                disabled={current >= numPages - 1}
+                onClick={() => goTo(current + 1)}
+              />
+            </span>
           </div>
-          <span className="hidden sm:inline-flex">
+          <div className="hidden items-center gap-1 sm:flex">
             <IconButton
-              label={t('reader.pdf.nextPage')}
-              icon={<ChevronRight className="size-5" aria-hidden="true" />}
-              disabled={current >= numPages - 1}
-              onClick={() => goTo(current + 1)}
+              label={t('reader.pdf.zoomOut')}
+              icon={<ZoomOut className="size-5" aria-hidden="true" />}
+              onClick={() => setZoom(zoomOut(zoom))}
             />
-          </span>
+            <span
+              className="hidden w-12 text-center text-sm tabular-nums text-muted md:block"
+              aria-live="polite"
+            >
+              {t('reader.pdf.zoomValue', { percent: zoomPercent(zoom) })}
+            </span>
+            <IconButton
+              label={t('reader.pdf.zoomIn')}
+              icon={<ZoomIn className="size-5" aria-hidden="true" />}
+              onClick={() => setZoom(zoomIn(zoom))}
+            />
+            <IconButton
+              label={t('reader.pdf.fitWidth')}
+              icon={<MoveHorizontal className="size-5" aria-hidden="true" />}
+              aria-pressed={mode === 'fit-width'}
+              onClick={() => setZoom('fit-width')}
+            />
+            <IconButton
+              label={t('reader.pdf.fitPage')}
+              icon={<Scan className="size-5" aria-hidden="true" />}
+              aria-pressed={mode === 'fit-page'}
+              onClick={() => setZoom('fit-page')}
+            />
+          </div>
+          {itemId && (
+            <PdfBookmarks
+              itemId={itemId}
+              page={current + 1}
+              numPages={numPages}
+              onGoTo={(page) => goTo(page - 1)}
+            />
+          )}
+          {annot && <PdfAnnotationsToggle ctl={annot} controls={annotBarId} />}
+          <IconButton
+            label={t('reader.pdf.search')}
+            icon={<Search className="size-5" aria-hidden="true" />}
+            aria-pressed={searchOpen}
+            aria-controls={searchOpen ? searchId : undefined}
+            onClick={() => (searchOpen ? closeSearch() : openSearch())}
+          />
+          <IconButton
+            label={fullscreen ? t('reader.pdf.exitFullscreen') : t('reader.pdf.fullscreen')}
+            icon={
+              fullscreen ? (
+                <Minimize className="size-5" aria-hidden="true" />
+              ) : (
+                <Maximize className="size-5" aria-hidden="true" />
+              )
+            }
+            onClick={() => void fs.toggle()}
+          />
+          {allowDownload && (
+            <IconButton
+              label={t('reader.pdf.download')}
+              icon={<Download className="size-5" aria-hidden="true" />}
+              loading={downloading}
+              onClick={() => void download()}
+            />
+          )}
         </div>
-        <div className="hidden items-center gap-1 sm:flex">
-          <IconButton
-            label={t('reader.pdf.zoomOut')}
-            icon={<ZoomOut className="size-5" aria-hidden="true" />}
-            onClick={() => setZoom(zoomOut(zoom))}
-          />
-          <span className="w-12 text-center text-sm tabular-nums text-muted" aria-live="polite">
-            {t('reader.pdf.zoomValue', { percent: zoomPercent(zoom) })}
-          </span>
-          <IconButton
-            label={t('reader.pdf.zoomIn')}
-            icon={<ZoomIn className="size-5" aria-hidden="true" />}
-            onClick={() => setZoom(zoomIn(zoom))}
-          />
-          <IconButton
-            label={t('reader.pdf.fitWidth')}
-            icon={<MoveHorizontal className="size-5" aria-hidden="true" />}
-            aria-pressed={mode === 'fit-width'}
-            onClick={() => setZoom('fit-width')}
-          />
-          <IconButton
-            label={t('reader.pdf.fitPage')}
-            icon={<Scan className="size-5" aria-hidden="true" />}
-            aria-pressed={mode === 'fit-page'}
-            onClick={() => setZoom('fit-page')}
-          />
-        </div>
-        {itemId && (
-          <PdfBookmarks
-            itemId={itemId}
-            page={current + 1}
-            numPages={numPages}
-            onGoTo={(page) => goTo(page - 1)}
-          />
-        )}
-        {annot && <PdfAnnotationsToggle ctl={annot} controls={annotBarId} />}
-        <IconButton
-          label={t('reader.pdf.search')}
-          icon={<Search className="size-5" aria-hidden="true" />}
-          aria-pressed={searchOpen}
-          aria-controls={searchOpen ? searchId : undefined}
-          onClick={() => (searchOpen ? closeSearch() : openSearch())}
-        />
-        <IconButton
-          label={fullscreen ? t('reader.pdf.exitFullscreen') : t('reader.pdf.fullscreen')}
-          icon={
-            fullscreen ? (
-              <Minimize className="size-5" aria-hidden="true" />
-            ) : (
-              <Maximize className="size-5" aria-hidden="true" />
-            )
-          }
-          onClick={() => void fs.toggle()}
-        />
-        {allowDownload && (
-          <IconButton
-            label={t('reader.pdf.download')}
-            icon={<Download className="size-5" aria-hidden="true" />}
-            loading={downloading}
-            onClick={() => void download()}
-          />
-        )}
       </div>
 
       {annot?.barOpen && <PdfAnnotationsBar ctl={annot} id={annotBarId} />}
@@ -1059,6 +1117,7 @@ function ReadyViewerImpl({
         <div
           id={searchId}
           role="search"
+          data-toast-avoid=""
           className="flex items-center gap-1 border-b border-border bg-surface px-2 py-1"
         >
           <input
@@ -1162,7 +1221,11 @@ function ReadyViewerImpl({
           aria-label={t('reader.pdf.pages')}
           onScroll={onScroll}
           data-pdf-scroller=""
-          className="relative min-w-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          // Phủ cả cửa sổ thì vùng này là cả trang và nhận focus sẵn: không vẽ viền focus quanh nó.
+          className={cx(
+            'relative min-w-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-contain outline-none',
+            !fill && 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+          )}
         >
           <div
             ref={contentRef}

@@ -5,8 +5,9 @@ import { errorMessage } from '../../api/errors';
 import { useSignedFileUrl } from '../../api/files';
 import { useItemFile } from '../../api/itemFiles';
 import { PdfViewerLazy } from '../../components/pdf';
+import { PdfFillFrame, type PdfFill } from '../../components/pdf/PdfFillFrame';
 import type { PdfErrorKind } from '../../components/pdf/types';
-import { EmptyState, LoadError, PageSkeleton } from '../../components/ui';
+import { EmptyState, LoadError, Spinner } from '../../components/ui';
 import { t } from '../../i18n/t';
 
 /** Ký lại URL khi lỗi mạng, nhưng không quá một lần mỗi chừng này (tránh vòng lặp khi mất mạng). */
@@ -22,6 +23,8 @@ export function pageFromSearch(value: string | null): number {
 export interface PdfItemViewProps {
   itemId: string;
   title: string;
+  /** Trình xem phủ cả cửa sổ (D-65): nút quay lại và nhãn nằm trên thanh công cụ. */
+  fill: PdfFill;
 }
 
 /**
@@ -29,7 +32,7 @@ export interface PdfItemViewProps {
  * suốt lượt xem (trình xem dựng lại khi `src` đổi); chỉ ký lại khi mở file lỗi mạng (hết hạn).
  * Trang hiện tại nằm trên URL (`?page=`, thay thế, không thêm lịch sử).
  */
-export default function PdfItemView({ itemId, title }: PdfItemViewProps) {
+export default function PdfItemView({ itemId, title, fill }: PdfItemViewProps) {
   const file = useItemFile(itemId);
   const path = file.data?.storage_path;
   const signed = useSignedFileUrl(path);
@@ -64,7 +67,11 @@ export default function PdfItemView({ itemId, title }: PdfItemViewProps) {
   }, []);
 
   if (file.isPending || (path && signed.isPending)) {
-    return <PageSkeleton variant="detail" />;
+    return (
+      <PdfFillFrame fill={fill} title={title}>
+        <Spinner size="lg" label={t('reader.pdf.loading')} />
+      </PdfFillFrame>
+    );
   }
   // Đọc lại item_files nền lỗi (mạng chập chờn) mà đã có dữ liệu: giữ trình xem đang mở. URL ký
   // chỉ ký lại khi trình xem đã mở file lỗi, nên ký lại lỗi thì hiện màn lỗi có nút thử lại.
@@ -73,29 +80,36 @@ export default function PdfItemView({ itemId, title }: PdfItemViewProps) {
   if (fileFailed || signedFailed) {
     const error = fileFailed ? file.error : signed.error;
     return (
-      <LoadError
-        message={errorMessage(error)}
-        onRetry={() => void (fileFailed ? file.refetch() : signed.refetch())}
-        retrying={file.isFetching || signed.isFetching}
-      />
+      <PdfFillFrame fill={fill} title={title}>
+        <LoadError
+          className="w-full max-w-md"
+          message={errorMessage(error)}
+          onRetry={() => void (fileFailed ? file.refetch() : signed.refetch())}
+          retrying={file.isFetching || signed.isFetching}
+        />
+      </PdfFillFrame>
     );
   }
   if (!file.data) {
     return (
-      <EmptyState
-        icon={<FileQuestion className="size-6" aria-hidden="true" />}
-        title={t('fileView.missing')}
-        body={t('fileView.missingBody')}
-      />
+      <PdfFillFrame fill={fill} title={title}>
+        <EmptyState
+          icon={<FileQuestion className="size-6" aria-hidden="true" />}
+          title={t('fileView.missing')}
+          body={t('fileView.missingBody')}
+        />
+      </PdfFillFrame>
     );
   }
   if (!signed.data) {
     return (
-      <EmptyState
-        icon={<FileX className="size-6" aria-hidden="true" />}
-        title={t('fileView.noAccess')}
-        body={t('fileView.noAccessBody')}
-      />
+      <PdfFillFrame fill={fill} title={title}>
+        <EmptyState
+          icon={<FileX className="size-6" aria-hidden="true" />}
+          title={t('fileView.noAccess')}
+          body={t('fileView.noAccessBody')}
+        />
+      </PdfFillFrame>
     );
   }
   return (
@@ -107,6 +121,7 @@ export default function PdfItemView({ itemId, title }: PdfItemViewProps) {
       initialPage={initialPage}
       onPageChange={onPageChange}
       onLoadError={onLoadError}
+      fill={fill}
     />
   );
 }

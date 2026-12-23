@@ -6,6 +6,7 @@ import { loginHref } from '../features/auth/loginHref';
 import { SearchButton } from '../features/search/SearchButton';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
+import { useIsBareShell } from './bareShell';
 import { BottomNav } from './BottomNav';
 import { LanguageButton } from './LanguageButton';
 import { PwaUpdater } from './PwaUpdater';
@@ -67,6 +68,7 @@ function useOpsShell(): boolean {
 export function AppLayout() {
   const siteName = useSiteName();
   const ops = useOpsShell();
+  const bare = useIsBareShell();
   useEffect(() => {
     document.title = siteName;
   }, [siteName]);
@@ -83,38 +85,44 @@ export function AppLayout() {
         <Outlet />
       ) : (
         <>
-          <header
-            data-scrollbar-avoid="top"
-            className="sticky top-0 z-40 border-b border-border bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden"
-          >
-            <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-              <Link
-                to="/"
-                className="flex min-h-11 min-w-0 items-center gap-2 font-semibold text-text sm:min-h-0"
-              >
-                <BookOpenCheck className="size-6 shrink-0 text-accent" aria-hidden="true" />
-                {/* Tên site tới 60 ký tự: cắt "…" để header h-14 không vỡ ở 375px. */}
-                <span className="truncate">{siteName}</span>
-              </Link>
-              <div className="ml-auto flex shrink-0 items-center gap-1">
-                <SearchButton />
-                <ThemeMenu />
-                <AccountArea />
+          {!bare && (
+            <header
+              data-scrollbar-avoid="top"
+              className="sticky top-0 z-40 border-b border-border bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden"
+            >
+              <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
+                <Link
+                  to="/"
+                  className="flex min-h-11 min-w-0 items-center gap-2 font-semibold text-text sm:min-h-0"
+                >
+                  <BookOpenCheck className="size-6 shrink-0 text-accent" aria-hidden="true" />
+                  {/* Tên site tới 60 ký tự: cắt "…" để header h-14 không vỡ ở 375px. */}
+                  <span className="truncate">{siteName}</span>
+                </Link>
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  <SearchButton />
+                  <ThemeMenu />
+                  <AccountArea />
+                </div>
               </div>
-            </div>
-          </header>
+            </header>
+          )}
           <main
             id="main"
             tabIndex={-1}
             // Dưới 640px chừa chỗ cho BottomNav cố định (56px + vùng an toàn) ngoài 32px đệm thường.
-            className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 outline-none sm:pb-8 sm:pt-8 print:max-w-none print:p-0"
+            className={
+              bare
+                ? 'flex h-dvh flex-col bg-surface pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none'
+                : 'mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 outline-none sm:pb-8 sm:pt-8 print:max-w-none print:p-0'
+            }
           >
             <Outlet />
           </main>
-          <PageScrollbar />
+          {!bare && <PageScrollbar />}
         </>
       )}
-      <BottomNav />
+      {!bare && <BottomNav />}
       <TooltipLayer />
       <MergePromptSlot />
       <PwaUpdater />

@@ -111,7 +111,7 @@ describe('PdfItemView', () => {
   function renderPdf(path = '/s/triet/de') {
     return render(
       <MemoryRouter initialEntries={[path]}>
-        <PdfItemView itemId="it1" title="Đề thi" />
+        <PdfItemView itemId="it1" title="Đề thi" fill={{ back: <a href="/s/triet">Quay lại</a> }} />
         <Where />
       </MemoryRouter>,
     );

@@ -1,4 +1,4 @@
-import { ChevronLeft, Hammer } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, Hammer } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { isUnreachable, useOfflineItem } from '../../api/offline';
@@ -6,7 +6,9 @@ import { useSpaceItems, type Item } from '../../api/items';
 import { useRecordView } from '../../api/views';
 import type { OfflineQuizContext } from '../../api/quizzes';
 import type { CachedItemMeta } from '../../lib/offline/quizCache';
-import { Badge, EmptyState, LoadError, PageSkeleton, cx } from '../../components/ui';
+import { useBareShell } from '../../components/bareShell';
+import { PdfFillFrame, type PdfFill } from '../../components/pdf/PdfFillFrame';
+import { Badge, EmptyState, LoadError, PageSkeleton, Spinner, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { NotFoundPage } from '../errors/NotFoundPage';
 import { LinkCard } from './LinkCard';
@@ -32,6 +34,40 @@ function BackLink({ space }: { space: GateAccess['space'] }) {
         <span className="truncate">{space.title}</span>
       </Link>
     </nav>
+  );
+}
+
+/**
+ * Mục PDF phủ cả cửa sổ như trình xem của trình duyệt (D-65): không header, không lề; quay lại
+ * không gian bằng nút đầu thanh công cụ. Tóm tắt của mục đã có ở trang không gian.
+ */
+function PdfItem({ space, item }: { space: GateAccess['space']; item: Item }) {
+  useBareShell();
+  const fill: PdfFill = {
+    back: (
+      <nav aria-label={t('item.breadcrumb')} className="shrink-0">
+        <Link
+          to={`/s/${space.slug}`}
+          aria-label={t('item.backTo', { space: space.title })}
+          data-tooltip={t('item.backTo', { space: space.title })}
+          className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-text sm:size-9"
+        >
+          <ArrowLeft className="size-5" aria-hidden="true" />
+        </Link>
+      </nav>
+    ),
+    badge: item.status === 'draft' && <Badge tone="warning">{t('space.draft')}</Badge>,
+  };
+  return (
+    <Suspense
+      fallback={
+        <PdfFillFrame fill={fill} title={item.title}>
+          <Spinner size="lg" label={t('reader.pdf.loading')} />
+        </PdfFillFrame>
+      }
+    >
+      <PdfItemView itemId={item.id} title={item.title} fill={fill} />
+    </Suspense>
   );
 }
 
@@ -196,8 +232,10 @@ function renderItem(access: GateAccess, item: Item): ReactNode {
       />
     );
   }
+  // key: sang PDF khác là một lượt xem mới (trang, zoom, ô tìm đặt lại).
+  if (item.type === 'pdf') return <PdfItem key={item.id} space={space} item={item} />;
   return (
-    // Quiz / bài học / PDF / HTML rộng hơn: cột lưới câu, mục lục + công cụ đọc, khung tài liệu.
+    // Quiz / bài học / HTML rộng hơn: cột lưới câu, mục lục + công cụ đọc, khung tài liệu.
     <div className={cx('mx-auto space-y-4', item.type === 'link' ? 'max-w-3xl' : 'max-w-6xl')}>
       <BackLink space={space} />
 
@@ -212,7 +250,7 @@ function renderItem(access: GateAccess, item: Item): ReactNode {
             isDraft={item.status === 'draft'}
           />
         </Suspense>
-      ) : item.type === 'pdf' || item.type === 'html' ? (
+      ) : item.type === 'html' ? (
         <article className="space-y-4">
           <header className="flex flex-wrap items-center gap-2">
             <ItemTypeIcon type={item.type} className="text-accent" />
@@ -222,11 +260,7 @@ function renderItem(access: GateAccess, item: Item): ReactNode {
           </header>
           {item.summary && <p className="text-muted">{item.summary}</p>}
           <Suspense fallback={<PageSkeleton variant="detail" />}>
-            {item.type === 'pdf' ? (
-              <PdfItemView itemId={item.id} title={item.title} />
-            ) : (
-              <HtmlItemView itemId={item.id} title={item.title} />
-            )}
+            <HtmlItemView itemId={item.id} title={item.title} />
           </Suspense>
         </article>
       ) : (

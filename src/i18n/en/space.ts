@@ -31,6 +31,7 @@ export const space = {
   'item.type.html': 'HTML page',
   'item.type.link': 'Link',
   'item.breadcrumb': 'Breadcrumb',
+  'item.backTo': 'Back to {space}',
   'item.openLink': 'Open link',
   'item.opensAt': 'Opens {host} in a new tab.',
   'item.badLink': 'This link is not valid.',

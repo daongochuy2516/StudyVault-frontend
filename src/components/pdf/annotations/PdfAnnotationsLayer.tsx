@@ -66,6 +66,7 @@ export function PdfAnnotationsBar({ ctl, id }: PdfAnnotationsBarProps) {
       role="toolbar"
       aria-label={t('annot.pdf.toolsBar')}
       data-annot-bar=""
+      data-toast-avoid=""
       className="flex flex-wrap items-center gap-1 border-b border-border bg-surface px-1 py-1 sm:px-2"
     >
       <IconButton

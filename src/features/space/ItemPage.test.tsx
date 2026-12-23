@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item, ItemType } from '../../api/items';
 import type { AccessSpace } from '../../api/spaces';
+import { useIsBareShell } from '../../components/bareShell';
+import type { PdfFill } from '../../components/pdf/PdfFillFrame';
 import { ItemPage } from './ItemPage';
 
 // Điều phối theo loại mục (P4-08, P4-12, P4-16): mỗi trình xem là chunk lười, ở đây thay bằng bản giả.
@@ -33,10 +35,13 @@ vi.mock('../lesson/LessonReader', () => ({
   ),
 }));
 vi.mock('../files/PdfItemView', () => ({
-  default: (p: { itemId: string; title: string }) => (
-    <p>
-      PDF {p.itemId} · {p.title}
-    </p>
+  default: (p: { itemId: string; title: string; fill: PdfFill }) => (
+    <div>
+      {p.fill.back}
+      <p>
+        PDF {p.itemId} · {p.title}
+      </p>
+    </div>
   ),
 }));
 vi.mock('../files/HtmlItemView', () => ({
@@ -84,9 +89,14 @@ function item(type: ItemType, p: Partial<Item> = {}): Item {
   };
 }
 
+function Shell() {
+  return <p data-testid="shell">{useIsBareShell() ? 'cả cửa sổ' : 'khung thường'}</p>;
+}
+
 function renderAt(slug: string) {
   return render(
     <MemoryRouter initialEntries={[`/s/triet/${slug}`]}>
+      <Shell />
       <Routes>
         <Route
           path="/s/:spaceSlug/:itemSlug"
@@ -114,11 +124,16 @@ describe('ItemPage: điều phối theo loại mục', () => {
     expect(screen.getByRole('link', { name: 'Triết học' })).toHaveAttribute('href', '/s/triet');
   });
 
-  it('PDF → tiêu đề + tóm tắt + trình xem PDF', async () => {
-    renderAt('pdf');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Mục pdf');
-    expect(screen.getByText('Đề thi 2024')).toBeVisible();
+  it('PDF → trình xem phủ cả cửa sổ, có đường về không gian (kể cả lúc đang tải)', async () => {
+    const { rerender } = renderAt('pdf');
+    expect(screen.getByTestId('shell')).toHaveTextContent('cả cửa sổ');
     expect(await screen.findByText('PDF id-pdf · Mục pdf')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quay lại Triết học' })).toHaveAttribute(
+      'href',
+      '/s/triet',
+    );
+    rerender(<Shell />);
+    expect(screen.getByTestId('shell')).toHaveTextContent('khung thường');
   });
 
   it('HTML → khung trang HTML', async () => {

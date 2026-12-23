@@ -30,6 +30,7 @@ export const space = {
   'item.type.html': 'Trang HTML',
   'item.type.link': 'Liên kết',
   'item.breadcrumb': 'Đường dẫn',
+  'item.backTo': 'Quay lại {space}',
   'item.openLink': 'Mở liên kết',
   'item.opensAt': 'Mở trang {host} trong tab mới.',
   'item.badLink': 'Liên kết này không hợp lệ.',

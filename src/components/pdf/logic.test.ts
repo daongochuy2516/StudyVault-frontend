@@ -85,6 +85,9 @@ describe('zoom', () => {
     expect(resolveZoom('fit-page', page, { width: 824, height: 574 }, 12)).toBeCloseTo(0.5);
     expect(resolveZoom(1.5, page, { width: 0, height: 0 }, 12)).toBe(1.5);
     expect(resolveZoom('fit-width', page, { width: 0, height: 0 }, 12)).toBe(1);
+    // 'auto': như vừa chiều ngang tới khi quá AUTO_MAX_ZOOM.
+    expect(resolveZoom('auto', page, { width: 424, height: 600 }, 12)).toBeCloseTo(0.5);
+    expect(resolveZoom('auto', page, { width: 4000, height: 600 }, 12)).toBe(1.5);
   });
 
   it('chụm hai ngón và giữ điểm neo', () => {

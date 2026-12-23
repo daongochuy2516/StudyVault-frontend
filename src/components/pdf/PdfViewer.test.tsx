@@ -345,6 +345,25 @@ describe('PdfViewer', () => {
     expect(document.documentElement.style.overflow).toBe('');
   });
 
+  it('phủ cả cửa sổ: tiêu đề và nút quay lại trên thanh công cụ, phím tắt chạy ngay', async () => {
+    const { container, scroller } = await setup({ fill: { back: <a href="/s/x">Quay lại</a> } });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Đề thi mẫu');
+    expect(screen.getByRole('link', { name: 'Quay lại' })).toBeInTheDocument();
+    expect(container.firstElementChild).not.toHaveClass('rounded-xl');
+    expect(scroller).toHaveFocus();
+    act(() => scroller.blur());
+    expect(document.body).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true });
+    expect(screen.getByRole('search')).toBeInTheDocument();
+  });
+
+  it('không phủ cửa sổ: phím ngoài trình xem không bị bắt, không cướp focus', async () => {
+    const { scroller } = await setup();
+    expect(scroller).not.toHaveFocus();
+    fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true });
+    expect(screen.queryByRole('search')).not.toBeInTheDocument();
+  });
+
   it('toàn màn hình giả: Esc khi đang mở ô tìm chỉ đóng ô tìm', async () => {
     const { scroller } = await setup();
     const region = screen.getByRole('region', { name: 'Trình xem PDF: Đề thi mẫu' });

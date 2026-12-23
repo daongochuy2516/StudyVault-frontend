@@ -10,7 +10,10 @@ export const ZOOM_STEPS = [
   0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5,
 ] as const;
 
-export type ZoomMode = 'fit-width' | 'fit-page' | number;
+/** 'auto': vừa chiều ngang nhưng không quá AUTO_MAX_ZOOM (khung rộng cả màn hình thì chữ quá to). */
+export type ZoomMode = 'auto' | 'fit-width' | 'fit-page' | number;
+
+export const AUTO_MAX_ZOOM = 1.5;
 
 export function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return 1;
@@ -45,6 +48,7 @@ export function resolveZoom(mode: ZoomMode, page: Size, container: Size, padding
   if (typeof mode === 'number') return clampZoom(mode);
   if (page.width <= 0 || page.height <= 0 || container.width <= 0) return 1;
   const byWidth = (container.width - 2 * padding) / page.width;
+  if (mode === 'auto') return clampZoom(Math.min(byWidth, AUTO_MAX_ZOOM));
   if (mode === 'fit-width' || container.height <= 0) return clampZoom(byWidth);
   const byHeight = (container.height - 2 * padding) / page.height;
   return clampZoom(Math.min(byWidth, byHeight));
