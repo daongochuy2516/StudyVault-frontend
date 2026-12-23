@@ -1,4 +1,4 @@
-import { Activity, Eye } from 'lucide-react';
+import { EthernetPort, Eye } from 'lucide-react';
 import { Link } from 'react-router';
 import { useSiteViewTop } from '../../../api/views';
 import { Badge, LoadError } from '../../../components/ui';
@@ -21,7 +21,7 @@ export function TopSpacesCard() {
           to="/admin/status"
           className="inline-flex h-11 shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline sm:h-auto"
         >
-          <Activity className="size-4" aria-hidden="true" />
+          <EthernetPort className="size-4" aria-hidden="true" />
           {t('ops.top.status')}
         </Link>
       </div>

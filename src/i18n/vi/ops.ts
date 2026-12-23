@@ -3,8 +3,8 @@
 // Không đặt dấu ngoặc nhọn kép trong chuỗi: t() thay {tên} bằng tham số.
 export const ops = {
   // Trang tình trạng
-  'ops.nav': 'Tình trạng',
-  'ops.title': 'Tình trạng hệ thống',
+  'ops.nav': 'Trạng thái',
+  'ops.title': 'Trạng thái hệ thống',
   'ops.intro':
     'Máy chủ, sao lưu, cơ sở dữ liệu, lịch chạy định kỳ và các dịch vụ đi kèm. Chỉ admin xem được.',
   'ops.refresh': 'Làm mới',
@@ -161,7 +161,7 @@ export const ops = {
   'ops.top.empty': 'Chưa có lượt xem nào trong 30 ngày qua.',
   'ops.top.views': '{count} lượt xem',
   'ops.top.trashed': 'Trong thùng rác',
-  'ops.top.status': 'Tình trạng hệ thống',
+  'ops.top.status': 'Trạng thái hệ thống',
 
   // Trợ giúp
   'ops.help.title': 'Thống kê lượt xem',

@@ -1,6 +1,6 @@
 import {
-  Activity,
   Bot,
+  EthernetPort,
   FolderKanban,
   History,
   LayoutDashboard,
@@ -131,7 +131,7 @@ export const ADMIN_NAV: readonly AdminNavEntry[] = [
     group: 'system',
     to: '/admin/status',
     labelKey: 'ops.nav',
-    icon: Activity,
+    icon: EthernetPort,
     need: 'admin',
   },
 ];

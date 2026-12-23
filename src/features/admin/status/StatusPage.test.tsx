@@ -133,7 +133,7 @@ beforeEach(() => {
 describe('StatusPage', () => {
   it('hiện cảnh báo: sao lưu cũ, ổ đĩa gần đầy, container lỗi, job lỗi, hàng đợi kẹt, không có IP', () => {
     wrap(<StatusPage />);
-    expect(screen.getByRole('heading', { name: 'Tình trạng hệ thống' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Trạng thái hệ thống' })).toBeInTheDocument();
     const backup = screen.getByRole('region', { name: 'Sao lưu và VPS' });
     expect(within(backup).getByText(/cũ hơn 26 giờ/)).toBeInTheDocument();
     expect(within(backup).getByText(/sắp đầy \(91%\)/)).toBeInTheDocument();
