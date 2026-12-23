@@ -21,3 +21,6 @@ HANDOFF-*.json
 
 # Trạng thái cục bộ của Netlify CLI
 .netlify/
+
+# Bản build và trạng thái cục bộ của cf (worker/)
+.cloudflare/

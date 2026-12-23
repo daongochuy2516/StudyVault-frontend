@@ -2,7 +2,7 @@
 
 SPA React của StudyVault: không gian chứa quiz, bài học, PDF, trang HTML, link; phân quyền theo không gian; nhập nội dung bằng prompt mẫu dán vào AI.
 
-Stack: React 19 + Vite + TypeScript + Tailwind 4 · TanStack Query · Supabase (client) · deploy Netlify.
+Stack: React 19 + Vite + TypeScript + Tailwind 4 · TanStack Query · Supabase (client) · deploy Cloudflare Workers.
 
 Repo này là submodule `frontend/` của [StudyVault](https://github.com/daongochuy2516/StudyVault) (tài liệu thiết kế, luật dự án). Database, Edge Functions, Worker nằm ở [StudyVault-backend](https://github.com/daongochuy2516/StudyVault-backend).
 
@@ -36,4 +36,11 @@ Bộ mẫu chấm chung client/server `src/test/fixtures/grade-parity.json` và 
 
 ## Deploy
 
-Netlify đọc [`netlify.toml`](netlify.toml): build `npm run build`, publish `dist`, header bảo mật, redirect SPA, edge function OG. Đặt các biến `VITE_*` trong Netlify (xem `supabase/README.md` mục 5 ở repo backend). Push lên `main` là deploy production; mỗi PR có Deploy Preview, dùng chung Supabase với production.
+Chạy trên Cloudflare Workers (Worker `studyvault-web`, cấu hình ở [`worker/`](worker/cloudflare.config.ts)). Đăng nhập một lần (`cd worker && npm ci && npx cf auth login`), đặt các biến `VITE_*` production trong `.env.deploy.local` (tên biến ở `.env.example`), rồi:
+
+```bash
+npm run deploy -- --dry-run   # dựng và kiểm, không đưa lên
+npm run deploy                # dựng, kiểm khoá bí mật, đưa lên production
+```
+
+Push lên GitHub không tự deploy. Header bảo mật và cache ở [`public/_headers`](public/_headers); `netlify.toml` và `netlify/` giữ cho site Netlify dự phòng, sửa CSP thì sửa cả hai.

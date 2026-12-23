@@ -1,0 +1,32 @@
+# Header của bản chạy trên Cloudflare Workers (D-64). netlify.toml giữ cùng nội dung cho bản dự
+# phòng: sửa một nơi thì sửa cả hai (src/lib/headers.test.ts so CSP).
+# Bảo mật: docs/project/baseline/10-security-and-privacy.md §2 (repo StudyVault). Sửa CSP thì chạy
+# lại smoke e2e (KaTeX, Mermaid, pdf.js worker, Turnstile, iframe HTML).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://stvapi.daongochuy.qzz.io https://stvfiles.daongochuy.qzz.io; media-src 'self' blob: https://stvfiles.daongochuy.qzz.io; font-src 'self' data:; connect-src 'self' https://stvapi.daongochuy.qzz.io wss://stvapi.daongochuy.qzz.io https://stvfiles.daongochuy.qzz.io https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com https://stvfiles.daongochuy.qzz.io https://stvsandbox.daongochuy.qzz.io; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'
+
+/pdfjs/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/index.html
+  Cache-Control: no-cache
+
+/theme-init.js
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+/registerSW.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Cache-Control: no-cache
+  Content-Type: application/manifest+json
