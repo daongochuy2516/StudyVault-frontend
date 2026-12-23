@@ -72,6 +72,7 @@ export function PaperLayout({
       <div
         role="group"
         aria-label={t('paperExam.pane.label')}
+        data-toast-avoid=""
         className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 border-b border-border bg-bg/95 px-4 py-1.5 backdrop-blur lg:hidden"
       >
         <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1">

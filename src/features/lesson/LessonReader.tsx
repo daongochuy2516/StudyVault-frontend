@@ -570,6 +570,7 @@ export default function LessonReader({ itemId, title, summary, isDraft }: Lesson
       <div className={fs.active ? cx('mx-auto max-w-6xl px-4 pb-6', wide && 'pt-6') : undefined}>
         {!wide && (
           <div
+            data-toast-avoid=""
             className={cx(
               'sticky z-30 -mx-4 mb-4 border-b border-border bg-bg/95 px-2 backdrop-blur print:hidden',
               fs.active ? 'top-0' : 'top-[calc(3.5rem+env(safe-area-inset-top))]',

@@ -297,6 +297,7 @@ export function AnswerBank({
 
       <div
         ref={stickyRef}
+        data-toast-avoid=""
         className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 space-y-2 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-3"
       >
         <div className="relative">

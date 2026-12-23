@@ -13,6 +13,8 @@ import { useExitAnimation } from '../useExitAnimation';
 import { IconButton } from './IconButton';
 import { anyModalOpen, subscribeModals } from './modalStack';
 import { NotifyContext, type Notify, type ToastKind } from './toastContext';
+import { DESKTOP_QUERY, useMediaQuery } from './useMediaQuery';
+import { useToastOffset } from './useToastOffset';
 
 interface ToastData {
   id: number;
@@ -54,14 +56,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   // Dưới 640px nút chính của trang nằm cuối trang hoặc ở thanh dính đáy, hộp thoại cũng là bottom
-  // sheet: toast ở đáy che đúng nút bấm tiếp. Nên trên màn hẹp toast nằm dưới thanh trên; có hộp
-  // thoại (cao gần hết màn hình) thì lên sát mép trên. Từ 640px: góc dưới phải.
+  // sheet: toast ở đáy che đúng nút bấm tiếp. Nên trên màn hẹp toast nằm dưới thanh trên và dưới cả
+  // thanh dính của trang (data-toast-avoid); có hộp thoại (cao gần hết màn hình) thì lên sát mép
+  // trên. Từ 640px: góc dưới phải.
   const modalOpen = useSyncExternalStore(subscribeModals, anyModalOpen, () => false);
+  const narrow = !useMediaQuery(DESKTOP_QUERY, true);
+  const regionRef = useRef<HTMLElement>(null);
+  const offset = useToastOffset(regionRef, narrow && !modalOpen && toasts.length > 0);
 
   return (
     <NotifyContext value={notify}>
       {children}
       <section
+        ref={regionRef}
+        style={offset > 0 ? { marginTop: offset } : undefined}
         aria-label={t('ui.toast.region')}
         data-modal-open={modalOpen ? 'true' : undefined}
         className="pointer-events-none fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-[70] p-4 data-[modal-open=true]:max-sm:top-0 data-[modal-open=true]:max-sm:pt-[max(1rem,env(safe-area-inset-top))] sm:top-auto sm:bottom-0 sm:left-auto sm:w-96 sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
