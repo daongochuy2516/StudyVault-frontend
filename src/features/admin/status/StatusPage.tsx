@@ -79,16 +79,21 @@ function StatusBody({ data, receivedAt }: { data: AdminStatus; receivedAt: numbe
       <p className="text-xs text-muted">
         {t('ops.checkedAt', { time: formatDateTime(new Date(receivedAt).toISOString()) })}
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ServerCard data={data} receivedAt={receivedAt} />
-        <BackupCard data={data} now={receivedAt} />
-        <ServicesCard />
-        <MigrationsCard data={data} />
-        <ViewsCard data={data} />
-        <StorageCard data={data} />
-        <CronCard data={data} />
-        <DatabaseCard data={data} />
+      {/* Hai cột xếp riêng: thẻ Sao lưu cao không kéo giãn thẻ bên cạnh thành khoảng trống. */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          <ServerCard data={data} receivedAt={receivedAt} />
+          <ServicesCard />
+          <MigrationsCard data={data} />
+          <ViewsCard data={data} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <BackupCard data={data} now={receivedAt} />
+          <StorageCard data={data} />
+        </div>
       </div>
+      <CronCard data={data} />
+      <DatabaseCard data={data} />
     </>
   );
 }
@@ -99,25 +104,20 @@ function Card({
   id,
   title,
   health,
-  wide,
   children,
 }: {
   id: string;
   title: string;
   health?: Health;
-  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
       aria-labelledby={`ops-${id}`}
-      className={
-        wide
-          ? 'flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-4 lg:col-span-2'
-          : 'flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-4'
-      }
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-4"
     >
-      <div className="flex items-center justify-between gap-2">
+      {/* Huy hiệu đứng ngay sau tên: thẻ rộng mà đẩy ra mép phải thì không rõ nói về mục nào. */}
+      <div className="flex flex-wrap items-center gap-2">
         <h3 id={`ops-${id}`} className="text-base font-semibold text-text">
           {title}
         </h3>
@@ -288,7 +288,7 @@ function FunctionRow({ name, label }: { name: HealthFunction; label: string }) {
     });
   return (
     <li className="flex flex-col gap-1">
-      <span className="flex flex-wrap items-center justify-between gap-2">
+      <span className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-text">{label}</span>
         <HealthBadge health={health} />
       </span>
@@ -406,7 +406,7 @@ function CronCard({ data }: { data: AdminStatus }) {
         ? 'warn'
         : 'ok';
   return (
-    <Card id="cron" title={t('ops.cron.title')} health={health} wide>
+    <Card id="cron" title={t('ops.cron.title')} health={health}>
       {!jobs ? (
         <Note tone="muted">{t('ops.cron.unavailable')}</Note>
       ) : jobs.length === 0 ? (
@@ -416,16 +416,16 @@ function CronCard({ data }: { data: AdminStatus }) {
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="bg-surface-2 text-xs text-muted">
               <tr>
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="px-3 py-2 font-medium">
                   {t('ops.cron.job')}
                 </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="px-3 py-2 font-medium">
                   {t('ops.cron.schedule')}
                 </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="px-3 py-2 font-medium">
                   {t('ops.cron.last')}
                 </th>
-                <th scope="col" className="py-2 text-right font-medium">
+                <th scope="col" className="px-3 py-2 text-right font-medium">
                   {t('ops.cron.failed7d')}
                 </th>
               </tr>
@@ -433,9 +433,9 @@ function CronCard({ data }: { data: AdminStatus }) {
             <tbody className="divide-y divide-border">
               {jobs.map((job, i) => (
                 <tr key={job.name ?? i}>
-                  <td className="py-2 pr-3 break-all text-text">{job.name ?? '—'}</td>
-                  <td className="py-2 pr-3 font-mono text-xs text-muted">{job.schedule}</td>
-                  <td className="py-2 pr-3">
+                  <td className="px-3 py-2 break-all text-text">{job.name ?? '—'}</td>
+                  <td className="px-3 py-2 font-mono text-xs text-muted">{job.schedule}</td>
+                  <td className="px-3 py-2">
                     <span className="flex flex-wrap items-center gap-2">
                       <Badge tone={HEALTH_TONE[cronHealth(job)]}>{cronStatusLabel(job)}</Badge>
                       {job.last_start && (
@@ -451,8 +451,8 @@ function CronCard({ data }: { data: AdminStatus }) {
                   <td
                     className={
                       job.failed_7d > 0
-                        ? 'py-2 text-right text-danger tabular-nums'
-                        : 'py-2 text-right text-muted tabular-nums'
+                        ? 'px-3 py-2 text-right text-danger tabular-nums'
+                        : 'px-3 py-2 text-right text-muted tabular-nums'
                     }
                   >
                     {formatCount(job.failed_7d)}
@@ -469,7 +469,7 @@ function CronCard({ data }: { data: AdminStatus }) {
 
 function DatabaseCard({ data }: { data: AdminStatus }) {
   return (
-    <Card id="db" title={t('ops.db.title')} wide>
+    <Card id="db" title={t('ops.db.title')}>
       <Rows>
         <Row label={t('ops.db.size')}>{formatBytes(data.db_size)}</Row>
       </Rows>
@@ -489,13 +489,13 @@ function DatabaseCard({ data }: { data: AdminStatus }) {
         <table className="w-full min-w-[24rem] text-left text-sm">
           <thead className="bg-surface-2 text-xs text-muted">
             <tr>
-              <th scope="col" className="py-2 pr-3 font-medium">
+              <th scope="col" className="px-3 py-2 font-medium">
                 {t('ops.db.table')}
               </th>
-              <th scope="col" className="py-2 pr-3 text-right font-medium">
+              <th scope="col" className="px-3 py-2 text-right font-medium">
                 {t('ops.db.tableSize')}
               </th>
-              <th scope="col" className="py-2 text-right font-medium">
+              <th scope="col" className="px-3 py-2 text-right font-medium">
                 {t('ops.db.tableRows')}
               </th>
             </tr>
@@ -503,13 +503,13 @@ function DatabaseCard({ data }: { data: AdminStatus }) {
           <tbody className="divide-y divide-border">
             {data.tables.map((tb) => (
               <tr key={`${tb.schema}.${tb.name}`}>
-                <td className="py-2 pr-3 font-mono text-xs break-all text-text">
+                <td className="px-3 py-2 font-mono text-xs break-all text-text">
                   {tb.schema}.{tb.name}
                 </td>
-                <td className="py-2 pr-3 text-right text-text tabular-nums">
+                <td className="px-3 py-2 text-right text-text tabular-nums">
                   {formatBytes(tb.bytes)}
                 </td>
-                <td className="py-2 text-right text-muted tabular-nums">
+                <td className="px-3 py-2 text-right text-muted tabular-nums">
                   {tb.rows_estimate === null ? '—' : formatCount(tb.rows_estimate)}
                 </td>
               </tr>

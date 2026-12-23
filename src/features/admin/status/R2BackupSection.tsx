@@ -106,11 +106,13 @@ function BackupRow({ backup: b }: { backup: BackupRequest }) {
         <span className="text-muted">({formatRelative(at)})</span>
         {b.size_bytes !== null && <span className="text-muted">· {formatBytes(b.size_bytes)}</span>}
       </div>
-      {file && <p className="break-all font-mono text-xs text-muted">{file}</p>}
-      {b.status === 'failed' && b.error && <p className="break-words text-danger">{b.error}</p>}
-      {b.requested_by_name && (
-        <p className="text-xs text-muted">{t('ops.r2.by', { name: b.requested_by_name })}</p>
+      {(file || b.requested_by_name) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
+          {file && <span className="break-all font-mono">{file}</span>}
+          {b.requested_by_name && <span>{t('ops.r2.by', { name: b.requested_by_name })}</span>}
+        </div>
       )}
+      {b.status === 'failed' && b.error && <p className="break-words text-danger">{b.error}</p>}
     </li>
   );
 }
