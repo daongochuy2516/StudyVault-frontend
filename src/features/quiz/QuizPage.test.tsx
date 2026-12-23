@@ -1020,6 +1020,22 @@ describe('Chấm thi trên máy chủ', () => {
     expect(screen.getByRole('button', { name: /Bắt đầu/ })).toBeDisabled();
   });
 
+  it('quiz cả hai chế độ, thi chỉ cho tài khoản: khách thấy thẻ Thi thử bị khoá kèm lý do', async () => {
+    const user = userEvent.setup();
+    quizState = {
+      ...quizState,
+      data: withSettings({ modes: ['practice', 'exam'], examAccountsOnly: true }),
+    };
+    renderQuiz();
+    const exam = screen.getByRole('radio', { name: /Thi thử/ });
+    expect(exam).toBeDisabled();
+    expect(exam).toHaveAccessibleDescription(/Đăng nhập để làm bài thi/);
+    await user.click(exam);
+    expect(exam).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Luyện tập/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: /Bắt đầu/ })).toBeEnabled();
+  });
+
   it('quiz chỉ luyện tập: không có Thi thử', () => {
     quizState = { ...quizState, data: withSettings({ modes: ['practice'] }) };
     renderQuiz();

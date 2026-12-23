@@ -113,7 +113,7 @@ export interface SetupScreenProps {
   modes?: ModeRights;
   /** Bài thi chấm trên máy chủ (trang người học): nhắc cần mạng khi nộp. */
   serverGraded?: boolean;
-  /** Khách gặp quiz chỉ cho tài khoản thi: báo cần đăng nhập để thi. */
+  /** Khách gặp quiz chỉ cho tài khoản thi: thẻ Thi thử bị khoá, báo cần đăng nhập. */
   examAccountsOnly?: boolean;
   /** Đang mở phiên thi trên máy chủ (start_exam). */
   starting?: boolean;
@@ -469,16 +469,27 @@ export function SetupScreen({
               }
             />
           )}
+          {examAccountsOnly && (
+            // Thẻ giữ nguyên chỗ, chỉ khoá. Không mờ cả thẻ (opacity) để lý do bị khoá vẫn đọc rõ.
+            <Radio
+              value="exam"
+              disabled
+              className="bg-surface-2! disabled:opacity-100!"
+              label={
+                <span className="flex items-center gap-2 text-muted">
+                  <Timer className="size-5" aria-hidden="true" />
+                  {t('quiz.mode.exam')}
+                </span>
+              }
+              description={
+                <span className="flex items-start gap-1.5" data-testid="exam-accounts-only">
+                  <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {t('examGrading.setup.accountsOnly')}
+                </span>
+              }
+            />
+          )}
         </RadioGroup>
-        {examAccountsOnly && (
-          <p
-            data-testid="exam-accounts-only"
-            className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 p-3 text-sm text-muted"
-          >
-            <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {t('examGrading.setup.accountsOnly')}
-          </p>
-        )}
       </section>
 
       <section
