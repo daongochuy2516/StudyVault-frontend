@@ -7,7 +7,6 @@ export const common = {
   'nav.skipToContent': 'Bỏ qua tới nội dung',
   'theme.menu': 'Giao diện: {current}',
   'theme.menuLabel': 'Chọn giao diện',
-  'theme.heading': 'Giao diện',
   'theme.light': 'Sáng',
   'theme.dark': 'Tối',
   'theme.system': 'Theo hệ thống',

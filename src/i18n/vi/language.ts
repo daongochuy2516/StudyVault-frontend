@@ -1,6 +1,5 @@
 // Chọn ngôn ngữ giao diện (W15, D-49). Tên ngôn ngữ viết bằng chính ngôn ngữ đó nên giống nhau ở vi và en.
 export const language = {
-  'language.label': 'Ngôn ngữ',
   'language.vi': 'Tiếng Việt',
   'language.en': 'English',
   'language.switchTo': 'Đổi ngôn ngữ sang {name}',

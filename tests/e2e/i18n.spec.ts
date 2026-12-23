@@ -1,16 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // W15 (P6-22, D-49): đổi giao diện sang tiếng Anh, lựa chọn còn sau khi tải lại, <html lang> đổi
-// theo; khách (nhóm Ngôn ngữ trong menu giao diện trên header) và người đã đăng nhập (menu tài
+// theo; khách (nút đổi ngôn ngữ trên header) và người đã đăng nhập (menu tài
 // khoản). Cần Supabase local có seed.
 test.skip(!process.env.E2E_SUPABASE, 'Cần Supabase local có seed (E2E_SUPABASE=1)');
 
 const PASSWORD = 'Matkhau123!';
 
-/** Khách chọn ngôn ngữ: mở menu giao diện trên header rồi bấm mục ngôn ngữ. */
+/** Khách đổi ngôn ngữ bằng nút trên header (nhãn nói ngôn ngữ sẽ đổi sang). */
 async function pickLanguage(page: Page, name: string) {
-  await page.getByRole('button', { name: /^(Giao diện|Theme):/ }).click();
-  await page.getByRole('menuitemradio', { name }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^(Đổi ngôn ngữ sang|Switch language to) ${name}$`) })
+    .click();
 }
 
 async function login(page: Page, email: string, next = '/') {
@@ -20,7 +21,7 @@ async function login(page: Page, email: string, next = '/') {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 }
 
-test('khách đổi sang English trong menu giao diện, tải lại vẫn English, đổi lại được', async ({
+test('khách đổi sang English bằng nút trên header, tải lại vẫn English, đổi lại được', async ({
   page,
 }) => {
   await page.goto('/');
@@ -28,11 +29,7 @@ test('khách đổi sang English trong menu giao diện, tải lại vẫn Engli
   await pickLanguage(page, 'English');
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.getByRole('button', { name: /^Theme:/ }).click();
-  await expect(
-    page.getByRole('group', { name: 'Language' }).getByRole('menuitemradio', { name: 'English' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Switch language to Tiếng Việt' })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Sign in' }).filter({ visible: true }).first(),
   ).toBeVisible();

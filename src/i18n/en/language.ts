@@ -2,7 +2,6 @@ import type { language as vi } from '../vi/language';
 import type { EnPart, SameAsVi } from './types';
 
 export const language = {
-  'language.label': 'Language',
   'language.vi': 'Tiếng Việt',
   'language.en': 'English',
   'language.switchTo': 'Switch language to {name}',

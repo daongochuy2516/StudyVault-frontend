@@ -7,12 +7,13 @@ import { SearchButton } from '../features/search/SearchButton';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
 import { BottomNav } from './BottomNav';
+import { LanguageButton } from './LanguageButton';
 import { PwaUpdater } from './PwaUpdater';
 import { ThemeMenu } from './ThemeMenu';
 import { PageScrollbar, TooltipLayer } from './ui';
 import { useSiteName } from './useSiteName';
 
-/** Khu tài khoản trên header: tài khoản thật → avatar + menu; còn lại (kể cả phiên ẩn danh mở khoá) → nút Đăng nhập. */
+/** Khu tài khoản trên header: tài khoản thật → avatar + menu; còn lại (kể cả phiên ẩn danh mở khoá) → nút đổi ngôn ngữ và nút Đăng nhập. */
 function AccountArea() {
   const auth = useAuth();
   const location = useLocation();
@@ -24,13 +25,17 @@ function AccountArea() {
   // key theo đường dẫn: đổi trang (kể cả nút Back) thì menu đang mở tự đóng.
   if (auth.isAccount) return <AccountMenu key={location.pathname} />;
   return (
-    <Link
-      to={loginHref(location.pathname, location.search)}
-      className="inline-flex h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text sm:h-9"
-    >
-      <LogIn className="size-4" aria-hidden="true" />
-      {t('nav.login')}
-    </Link>
+    <>
+      <LanguageButton />
+      <Link
+        to={loginHref(location.pathname, location.search)}
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text sm:h-9"
+      >
+        <LogIn className="size-5 sm:size-4" aria-hidden="true" />
+        {/* Dưới 640px chỉ còn icon, nhường chỗ cho tên site: BottomNav đã có mục Đăng nhập có chữ. */}
+        <span className="max-sm:sr-only">{t('nav.login')}</span>
+      </Link>
+    </>
   );
 }
 
@@ -47,15 +52,6 @@ function MergePromptSlot() {
       <GuestMergePrompt />
     </Suspense>
   );
-}
-
-/**
- * Nút giao diện trên header. Khách chưa có menu tài khoản nên chọn ngôn ngữ cũng nằm ở đây (thay
- * chân trang cũ, W15); tài khoản đổi ngôn ngữ trong menu avatar.
- */
-function HeaderThemeMenu() {
-  const { isAccount } = useAuth();
-  return <ThemeMenu showLanguage={!isAccount} />;
 }
 
 /**
@@ -102,7 +98,7 @@ export function AppLayout() {
               </Link>
               <div className="ml-auto flex shrink-0 items-center gap-1">
                 <SearchButton />
-                <HeaderThemeMenu />
+                <ThemeMenu />
                 <AccountArea />
               </div>
             </div>
