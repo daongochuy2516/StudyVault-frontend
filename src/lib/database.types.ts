@@ -2080,6 +2080,7 @@ export type Database = {
       prune_audit_logs: { Args: Record<PropertyKey, never>; Returns: number }
       prune_exam_data: { Args: Record<PropertyKey, never>; Returns: Json }
       prune_import_runs: { Args: Record<PropertyKey, never>; Returns: Json }
+      prune_job_log: { Args: Record<PropertyKey, never>; Returns: number }
       prune_view_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       publish_space: {
         Args: { p_publish: boolean; p_space_id: string }
