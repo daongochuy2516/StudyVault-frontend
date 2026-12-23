@@ -110,6 +110,18 @@ test('thi thử hết giờ thì tự nộp', async ({ page }) => {
   // Thi thử: không hiện đúng / sai trước khi nộp.
   await expect(page.getByTestId('quiz-feedback-live')).not.toContainText('Chính xác');
 
+  // Chỉ đồng hồ máy chạy nhanh: server báo còn giờ nên làm tiếp, đồng hồ được chỉnh lại (D-68).
+  await page.clock.fastForward('15:05');
+  await expect(page.getByTestId('quiz-timer')).toHaveText(/^1[45]:\d\d$/);
+  await expect(page).toHaveURL(/view=play/);
+
+  // Server cũng hết giờ.
+  await page.route('**/rpc/exam_state', async (route) => {
+    const response = await route.fetch();
+    const state = (await response.json()) as { server_now: string };
+    const late = new Date(Date.parse(state.server_now) + 905_000).toISOString();
+    await route.fulfill({ response, json: { ...state, server_now: late } });
+  });
   await page.clock.fastForward('15:05');
   await expect(page).toHaveURL(/view=result/);
   await expect(page.getByText('Hết giờ, đã tự nộp')).toBeVisible();
