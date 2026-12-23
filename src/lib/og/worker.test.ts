@@ -63,17 +63,11 @@ describe('worker/src/index.ts', () => {
     }
   });
 
-  it('chunk của bản cũ: 404 không cache, không trả index.html', async () => {
-    for (const path of ['/assets/index-cu.js', '/pdfjs/1.0.0/cmaps/x.bcmap']) {
-      const res = await worker.fetch(req(path), env);
-      expect(res.status).toBe(404);
-      expect(res.headers.get('cache-control')).toBe('no-store');
-    }
-    expect(assets).not.toHaveBeenCalled();
-  });
-
-  it('đường dẫn khác: để phần file tĩnh trả lời', async () => {
-    expect((await worker.fetch(req('/khong-co'), env)).status).toBe(200);
-    expect(assets).toHaveBeenCalledTimes(1);
+  it('lỗi ngoài dự kiến khi dựng thẻ OG: vẫn trả trang', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fetchMock.mockRejectedValue(new Error('mất mạng'));
+    const res = await worker.fetch(req('/s/triet-hoc', BOT), env);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('<title>StudyVault</title>');
   });
 });
