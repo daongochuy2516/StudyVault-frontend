@@ -276,16 +276,16 @@ export function ConfirmEmailLinkPage() {
             <span className="break-words">{t('emailAuth.confirm.conflictBody', { who })}</span>
           </Notice>
           <TargetEmail email={params.email} />
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2">
             <Button
-              className="w-full sm:w-auto sm:flex-1"
+              className="w-full"
               variant="secondary"
               icon={<LogOut className="size-4" aria-hidden="true" />}
               onClick={() => verify.mutate({ replace: true })}
             >
               {t('emailAuth.confirm.signOutContinue')}
             </Button>
-            <Button className="w-full sm:w-auto sm:flex-1" onClick={cancel}>
+            <Button className="w-full" onClick={cancel}>
               {t('emailAuth.confirm.keepSession')}
             </Button>
           </div>
@@ -303,20 +303,15 @@ export function ConfirmEmailLinkPage() {
         >
           {t('emailAuth.confirm.notice')}
         </Notice>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2">
           <Button
-            className="w-full sm:w-auto sm:flex-1"
+            className="w-full"
             loading={verify.isPending}
             onClick={() => verify.mutate({ replace: false })}
           >
             {t(copy.submit)}
           </Button>
-          <Button
-            className="w-full sm:w-auto sm:flex-1"
-            variant="ghost"
-            disabled={verify.isPending}
-            onClick={cancel}
-          >
+          <Button className="w-full" variant="ghost" disabled={verify.isPending} onClick={cancel}>
             {t('emailAuth.confirm.cancel')}
           </Button>
         </div>
