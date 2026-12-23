@@ -152,10 +152,14 @@ export function ResultScreen({
               <Badge tone="accent">
                 {mode === 'exam' ? t('quiz.mode.exam') : t('quiz.mode.practice')}
               </Badge>
-              {summary.timedOut && (
-                <Badge tone="warning" icon={<Timer className="size-3" aria-hidden="true" />}>
-                  {t('quiz.result.timedOut')}
-                </Badge>
+              {(summary.timedOut || summary.autoSubmitted) && (
+                <span
+                  data-tooltip={summary.autoSubmitted ? t('examGrading.fixed.autoHint') : undefined}
+                >
+                  <Badge tone="warning" icon={<Timer className="size-3" aria-hidden="true" />}>
+                    {t('quiz.result.timedOut')}
+                  </Badge>
+                </span>
               )}
               {summary.late && (
                 <span data-tooltip={t('examGrading.result.lateHint')}>

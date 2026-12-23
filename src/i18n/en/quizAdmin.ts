@@ -187,6 +187,16 @@ export const quizAdmin = {
     'This quiz currently allows practice: anyone who opened it may already have seen the answers, and their device may still keep them for offline use. Switching to Exam mode only cannot take those answers back. For a truly secret exam, create a new quiz.',
   'quizAdmin.settings.time': 'Default time limit (minutes)',
   'quizAdmin.settings.timeHint': 'For exam mode. Leave blank for no limit.',
+  'quizAdmin.settings.timeMode': 'Exam time',
+  'quizAdmin.settings.timeMode.custom': 'Learner chooses',
+  'quizAdmin.settings.timeMode.customHint':
+    'You only suggest a time limit; learners can change it. Late submissions are still graded.',
+  'quizAdmin.settings.timeMode.fixed': 'Fixed',
+  'quizAdmin.settings.timeMode.fixedHint':
+    'Every exam uses exactly the time you set. The server keeps the clock, it keeps running if the learner leaves the page, and the exam is submitted automatically at the end. A connection is needed to start.',
+  'quizAdmin.settings.timeFixed': 'Exam length (minutes)',
+  'quizAdmin.settings.timeFixedHint': 'Exams already in progress keep the time they started with.',
+  'quizAdmin.settings.timeRequired': 'Enter a number of minutes from 1 to {max}.',
   'quizAdmin.settings.count': 'Default number of questions',
   'quizAdmin.settings.countHint': 'Prefilled on the Setup screen. Leave blank for all.',
   'quizAdmin.settings.range': 'Enter a number from 1 to {max}, or leave blank.',

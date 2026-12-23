@@ -38,6 +38,8 @@ export interface Summary {
   late?: boolean;
   /** Bài thi bắt đầu lúc offline: thời gian do máy báo. */
   timeUnverified?: boolean;
+  /** Bài thi cố định thời gian: server nộp thay lúc hết giờ. */
+  autoSubmitted?: boolean;
 }
 
 /** Chấm cả phiên. Câu không còn trong quiz (bị xoá) bị bỏ qua. */
@@ -173,6 +175,7 @@ export function summaryFromGrade(
     detail,
     late: examGrade.late,
     timeUnverified: examGrade.timeUnverified,
+    autoSubmitted: examGrade.autoSubmitted === true,
   };
 }
 

@@ -51,6 +51,11 @@ export interface QuizSettings {
    * thi thử; thiếu = tắt.
    */
   openBank?: boolean;
+  /**
+   * Cố định thời gian thi (D-68): mọi bài thi dùng đúng `defaultTimeMin` phút, server giữ giờ và tự
+   * nộp. Chỉ có nghĩa khi `defaultTimeMin` có giá trị (`fixedTimeMin` trong setup.ts); thiếu = tắt.
+   */
+  timeLocked?: boolean;
 }
 
 export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {

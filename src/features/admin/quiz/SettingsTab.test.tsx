@@ -59,6 +59,7 @@ describe('SettingsTab', () => {
       // Trùng mặc định của "cả hai": gửi null (bỏ khoá), không ghim false.
       examAccountsOnly: null,
       openBank: false,
+      timeLocked: false,
     });
   });
 
@@ -105,6 +106,7 @@ describe('SettingsTab', () => {
         showExplanationInExam: false,
         examAccountsOnly: null,
         openBank: false,
+        timeLocked: false,
       });
     });
 
@@ -123,6 +125,7 @@ describe('SettingsTab', () => {
         // Trùng mặc định của chỉ thi (chỉ tài khoản): không ghi rõ, server suy ra.
         examAccountsOnly: null,
         openBank: false,
+        timeLocked: false,
       });
     });
 
@@ -241,6 +244,7 @@ describe('SettingsTab', () => {
       showExplanationInExam: true,
       examAccountsOnly: null,
       openBank: false,
+      timeLocked: false,
     });
   });
 
@@ -286,5 +290,53 @@ describe('accountsOnlyPatch', () => {
   it('chỉ luyện tập luôn null', () => {
     expect(accountsOnlyPatch('practice', true)).toBeNull();
     expect(accountsOnlyPatch('practice', false)).toBeNull();
+  });
+});
+
+describe('Thời gian thi: tự chọn / cố định (D-68)', () => {
+  it('chọn Cố định: lưu timeLocked cùng số phút', async () => {
+    const user = userEvent.setup();
+    renderTab();
+    expect(radio(/^Người học tự chọn/)).toHaveAttribute('aria-checked', 'true');
+    await user.click(radio(/^Cố định/));
+    const minutes = screen.getByLabelText(/Số phút làm bài/);
+    expect(minutes).toHaveValue('30');
+    await user.clear(minutes);
+    await user.type(minutes, '50');
+    await user.click(save());
+    expect(m.saveSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ timeLocked: true, defaultTimeMin: 50 }),
+    );
+  });
+
+  it('Cố định phải có số phút', async () => {
+    const user = userEvent.setup();
+    renderTab({ ...base, defaultTimeMin: null });
+    await user.click(radio(/^Cố định/));
+    expect(screen.getByText('Nhập số phút từ 1 đến 600.')).toBeVisible();
+    expect(save()).toBeDisabled();
+    await user.type(screen.getByLabelText(/Số phút làm bài/), '60');
+    expect(save()).toBeEnabled();
+  });
+
+  it('đang cố định, đổi lại Người học tự chọn: lưu timeLocked false', async () => {
+    const user = userEvent.setup();
+    renderTab({ ...base, timeLocked: true });
+    expect(radio(/^Cố định/)).toHaveAttribute('aria-checked', 'true');
+    expect(save()).toBeDisabled();
+    await user.click(radio(/^Người học tự chọn/));
+    await user.click(save());
+    expect(m.saveSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ timeLocked: false, defaultTimeMin: 30 }),
+    );
+  });
+
+  it('chỉ luyện tập: không có lựa chọn thời gian thi, lưu timeLocked false', async () => {
+    const user = userEvent.setup();
+    renderTab({ ...base, timeLocked: true });
+    await user.click(radio(/^Chỉ luyện tập/));
+    expect(screen.queryByRole('radio', { name: /^Cố định/ })).toBeNull();
+    await user.click(save());
+    expect(m.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ timeLocked: false }));
   });
 });

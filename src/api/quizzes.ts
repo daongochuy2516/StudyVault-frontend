@@ -40,6 +40,8 @@ const settingsSchema = z.object({
   examAccountsOnly: z.boolean().optional(),
   // 028: thiếu = tắt.
   openBank: z.boolean().optional(),
+  // 030: thiếu = tắt (người học tự chọn thời gian).
+  timeLocked: z.boolean().optional(),
 });
 
 const sectionSchema = z.object({

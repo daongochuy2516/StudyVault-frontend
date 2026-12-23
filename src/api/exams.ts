@@ -36,8 +36,21 @@ export const examStartSchema = z.object({
    * làm lại, mở thẳng màn xem lại (get_exam_review).
    */
   submitted: z.boolean().optional(),
+  /** Quiz cố định thời gian (030): server giữ giờ, quá hạn chỉ chấm câu đã lưu. */
+  strict: z.boolean().optional(),
 });
 export type ExamStart = z.infer<typeof examStartSchema>;
+
+/** exam_state (030): giờ của phiên theo đồng hồ server. */
+export const examStateSchema = z.object({
+  session_id: z.string(),
+  deadline_at: z.string().nullable(),
+  time_limit_s: z.number().int().nullable(),
+  server_now: z.string(),
+  strict: z.boolean(),
+  submitted: z.boolean(),
+});
+export type ExamServerState = z.infer<typeof examStateSchema>;
 
 export const examSaveSchema = z.object({
   session_id: z.string(),
@@ -71,6 +84,8 @@ export const examResultSchema = z.object({
   submitted_at: z.string(),
   late: z.boolean(),
   time_unverified: z.boolean(),
+  /** Server nộp thay vì hết giờ (030): chỉ chấm câu đã lưu trên server. */
+  auto_submitted: z.boolean().optional(),
   duration_s: z.number().int().nullable(),
   correct: z.number().int(),
   wrong: z.number().int(),
@@ -171,6 +186,15 @@ function startBody(input: StartExamInput): Record<string, unknown> {
 export async function startExam(input: StartExamInput): Promise<ExamStart> {
   const data = await callRpc('start_exam', { p_payload: startBody(input) });
   return parse(examStartSchema, data);
+}
+
+/** Giờ còn lại của phiên theo server (mở lại trang, có mạng lại). Sai bí mật / hết phiên → not_found. */
+export async function getExamState(
+  sessionId: string,
+  secret?: string | null,
+): Promise<ExamServerState> {
+  const data = await callRpc('exam_state', { p_session_id: sessionId, p_secret: secret ?? null });
+  return parse(examStateSchema, data);
 }
 
 // ---- submit_exam ----------------------------------------------------------------------------
@@ -369,7 +393,7 @@ export function revealedKey(revealed: RevealedAnswers): AnswerKey {
  *   cần làm mới): giữ bài, thử lại khi có mạng (nộp lại an toàn nhờ idempotent).
  * - `rate_limited`: đợi `retryAfterS` giây rồi thử lại.
  * - `forbidden`: server từ chối hẳn, `reason` = detail (mode_not_allowed:exam, accounts_only,
- *   exam_server_only…; null = không rõ).
+ *   exam_server_only, online_start_required…; null = không rõ).
  * - `permanent`: mã khác server từ chối hẳn (not_found, invalid_input, too_large, expired,
  *   not_submitted…): gửi lại cũng vậy.
  */

@@ -23,10 +23,12 @@ import type { TranslationKey } from '../../i18n/vi';
 import { formatCount } from '../../lib/format';
 import { DueReviewCard, type DueReviewInfo } from './DueReviewCard';
 import { plannedCount } from './engine';
+import { FixedTime } from './FixedTime';
 import {
   allowedModes,
   countChoices,
   draftToConfig,
+  fixedTimeMin,
   quizHasDifficulty,
   quizTags,
   rangeSectionId,
@@ -42,6 +44,8 @@ export interface ResumeInfo {
   mode: QuizMode;
   answered: number;
   total: number;
+  /** Bài thi cố định thời gian: giờ vẫn chạy trên server, không bỏ được. */
+  strict?: boolean;
 }
 
 /** Bài thi chấm trên máy chủ đã nộp mà người học chưa xem điểm (FA review #1). */
@@ -233,6 +237,7 @@ export function SetupScreen({
   const tags = useMemo(() => quizTags(quiz), [quiz]);
   const hasDifficulty = useMemo(() => quizHasDifficulty(quiz), [quiz]);
   const modes = allowedModes(quiz, rights);
+  const fixedMin = fixedTimeMin(quiz.settings);
   const config = draftToConfig(draft, quiz);
   const planned = plannedCount(quiz, config);
   // Khoảng số câu chỉ khi đúng một phần (số câu đánh lại từ 1 trong từng phần, L5).
@@ -308,12 +313,15 @@ export function SetupScreen({
                 answered: resume.answered,
                 total: resume.total,
               })}
+              {resume.strict && ` ${t('examGrading.fixed.resumeNote')}`}
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={onDiscard}>
-              {t('quiz.resume.discard')}
-            </Button>
+            {!resume.strict && (
+              <Button variant="ghost" size="sm" onClick={onDiscard}>
+                {t('quiz.resume.discard')}
+              </Button>
+            )}
             <Button size="sm" onClick={onResume}>
               {t('quiz.resume.continue')}
             </Button>
@@ -599,17 +607,21 @@ export function SetupScreen({
             <h3 id="quiz-time-label" className="text-sm font-medium">
               {t('quiz.setup.time')}
             </h3>
-            <div role="group" aria-labelledby="quiz-time-label" className="flex flex-wrap gap-2">
-              {timeChoices(quiz).map((m) => (
-                <Chip
-                  key={m ?? 'none'}
-                  pressed={draft.timeMin === m}
-                  onClick={() => set({ timeMin: m })}
-                >
-                  {m === null ? t('quiz.setup.timeNone') : t('quiz.setup.timeMin', { n: m })}
-                </Chip>
-              ))}
-            </div>
+            {fixedMin !== null ? (
+              <FixedTime minutes={fixedMin} />
+            ) : (
+              <div role="group" aria-labelledby="quiz-time-label" className="flex flex-wrap gap-2">
+                {timeChoices(quiz).map((m) => (
+                  <Chip
+                    key={m ?? 'none'}
+                    pressed={draft.timeMin === m}
+                    onClick={() => set({ timeMin: m })}
+                  >
+                    {m === null ? t('quiz.setup.timeNone') : t('quiz.setup.timeMin', { n: m })}
+                  </Chip>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

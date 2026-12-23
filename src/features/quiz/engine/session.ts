@@ -88,6 +88,8 @@ export interface ExamGrade {
   durationS: number | null;
   late: boolean;
   timeUnverified: boolean;
+  /** Server nộp thay vì hết giờ (quiz cố định thời gian): chỉ chấm câu đã lưu trên server. */
+  autoSubmitted?: boolean;
   /** Công tắc showExplanationInExam lúc chấm / lúc xem lại gần nhất. */
   reveal: boolean;
   /** Chỉ khi reveal: id câu → đúng (true) / sai (false) / bỏ trống (null). */
@@ -114,6 +116,8 @@ export interface ExamState {
   sessionId?: string;
   /** Khách: bí mật 64 hex của phiên (server chỉ giữ sha256). Không bao giờ chứa đáp án. */
   secret?: string;
+  /** Quiz cố định thời gian (D-68): server giữ giờ, quá hạn chỉ chấm câu đã lưu. */
+  strict?: boolean;
   /** Số câu đầu đã lưu nháp lên `sessionId` (gửi lại không gửi lại các lô đó). */
   sent?: number;
   failure?: string;

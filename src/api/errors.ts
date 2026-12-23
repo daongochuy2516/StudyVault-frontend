@@ -139,6 +139,7 @@ const CODE_DETAIL_TO_KEY: Record<string, TranslationKey> = {
   'forbidden:mode_not_allowed:exam': 'examGrading.error.examNotAllowed',
   'forbidden:exam_server_only': 'examGrading.error.examServerOnly',
   'forbidden:accounts_only': 'examGrading.error.accountsOnly',
+  'forbidden:online_start_required': 'examGrading.fixed.needOnline',
   'forbidden:secret_quiz': 'examGrading.error.secretQuiz',
   'forbidden:duplicate_disabled': 'examGrading.error.duplicateDisabled',
   'invalid_input:question_ids': 'examGrading.error.noQuestions',

@@ -50,6 +50,20 @@ export const examGrading = {
     'Your submitted exam has not been graded yet. Wait for it or discard it before starting a new one.',
   'examGrading.startRateLimited': 'You started too many exams. Try again in {seconds} seconds.',
   // Result / review / answer bank depending on showExplanationInExam
+  'examGrading.fixed.time': '{n} min, fixed',
+  'examGrading.fixed.hint':
+    'The clock runs on the server, even if you leave the page or lose your connection. The exam is submitted automatically when time runs out.',
+  'examGrading.fixed.needOnline':
+    'This quiz has a fixed time limit, so you need a connection to start. Check your connection and try again.',
+  'examGrading.fixed.blocksStart':
+    'You have an unsubmitted exam and its clock is still running. Submit it before starting a new one.',
+  'examGrading.fixed.resumeNote': 'The clock is still running.',
+  'examGrading.fixed.exitBody':
+    'Your answers are kept, but the clock keeps running. When time runs out, the exam is submitted with the answers you gave.',
+  'examGrading.fixed.unsaved':
+    'Your latest answers are not saved on the server yet. Keep going, the page will retry; you need a connection before time runs out for them to count.',
+  'examGrading.fixed.autoHint':
+    'The server submitted the exam when time ran out and graded the answers saved by then.',
   'examGrading.result.late': 'Late',
   'examGrading.result.lateHint': 'Submitted more than 2 minutes after time ran out: still graded.',
   'examGrading.result.unverified': 'Taken offline',

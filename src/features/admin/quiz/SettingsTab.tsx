@@ -6,6 +6,7 @@ import { Button, Radio, RadioGroup, Switch, TextField, useNotify } from '../../.
 import type { TranslationKey } from '../../../i18n/vi';
 import { t } from '../../../i18n/t';
 import { defaultExamAccountsOnly, modesOfKind, quizKind, type QuizKind } from '../../quiz/policy';
+import { fixedTimeMin } from '../../quiz/setup';
 import type { QuizSettings } from '../../quiz/types';
 
 /** Khớp quiz_settings_clean (007_quizzes.sql, 023_exam_grading.sql). */
@@ -34,6 +35,8 @@ export function accountsOnlyPatch(kind: QuizKind, accountsOnly: boolean): boolea
 interface SettingsDraft {
   kind: QuizKind;
   time: string;
+  /** Cố định thời gian thi (D-68); tắt = người học tự chọn. */
+  timeLocked: boolean;
   count: string;
   showExplanationInExam: boolean;
   examAccountsOnly: boolean;
@@ -54,6 +57,7 @@ function toDraft(s: QuizSettings): SettingsDraft {
   return {
     kind: quizKind(s),
     time: s.defaultTimeMin === null ? '' : String(s.defaultTimeMin),
+    timeLocked: fixedTimeMin(s) !== null,
     count: s.defaultCount === null ? '' : String(s.defaultCount),
     showExplanationInExam: s.showExplanationInExam,
     examAccountsOnly: accountsOnlyOf(s),
@@ -104,14 +108,18 @@ export function SettingsTab({ itemId, settings }: { itemId: string; settings: Qu
   const [initial] = useState(() => toDraft(settings));
   const [draft, setDraft] = useState(initial);
   const kindLabelId = useId();
+  const timeModeLabelId = useId();
 
   const time = parseLimit(draft.time, MAX_TIME_MIN);
   const count = parseLimit(draft.count, MAX_DEFAULT_COUNT);
-  const timeError =
-    time === 'invalid' ? t('quizAdmin.settings.range', { max: MAX_TIME_MIN }) : null;
   const countError =
     count === 'invalid' ? t('quizAdmin.settings.range', { max: MAX_DEFAULT_COUNT }) : null;
   const hasExam = draft.kind !== 'practice';
+  const timeLocked = hasExam && draft.timeLocked;
+  let timeError: string | null = null;
+  if (timeLocked && (time === 'invalid' || time === null))
+    timeError = t('quizAdmin.settings.timeRequired', { max: MAX_TIME_MIN });
+  else if (time === 'invalid') timeError = t('quizAdmin.settings.range', { max: MAX_TIME_MIN });
   // Chỉ luyện tập: kho luôn mở; chỉ thi: luôn kín. Công tắc chỉ có tác dụng với quiz cả hai.
   const openBank = draft.kind === 'both' && draft.openBank;
   // So theo giá trị sẽ lưu ("030" = "30"), không theo chữ trong ô: sau khi lưu, cài đặt server không
@@ -120,6 +128,7 @@ export function SettingsTab({ itemId, settings }: { itemId: string; settings: Qu
   const dirty =
     draft.kind !== quizKind(settings) ||
     time !== settings.defaultTimeMin ||
+    (hasExam && timeLocked !== (fixedTimeMin(settings) !== null)) ||
     count !== settings.defaultCount ||
     draft.showExplanationInExam !== settings.showExplanationInExam ||
     (draft.kind === 'both' && openBank !== (settings.openBank ?? false)) ||
@@ -145,6 +154,7 @@ export function SettingsTab({ itemId, settings }: { itemId: string; settings: Qu
     const next: SettingsPatch = {
       modes: modesOfKind(draft.kind),
       defaultTimeMin: time,
+      timeLocked,
       defaultCount: count,
       showExplanationInExam: draft.showExplanationInExam,
       examAccountsOnly: accountsOnlyPatch(draft.kind, draft.examAccountsOnly),
@@ -196,9 +206,34 @@ export function SettingsTab({ itemId, settings }: { itemId: string; settings: Qu
           </p>
         )}
       </div>
+      {hasExam && (
+        <div className="flex flex-col gap-2">
+          <span id={timeModeLabelId} className="text-sm font-medium text-text">
+            {t('quizAdmin.settings.timeMode')}
+          </span>
+          <RadioGroup
+            aria-labelledby={timeModeLabelId}
+            value={draft.timeLocked ? 'fixed' : 'custom'}
+            onChange={(v: 'custom' | 'fixed') =>
+              setDraft((d) => ({ ...d, timeLocked: v === 'fixed' }))
+            }
+          >
+            <Radio
+              value="custom"
+              label={t('quizAdmin.settings.timeMode.custom')}
+              description={t('quizAdmin.settings.timeMode.customHint')}
+            />
+            <Radio
+              value="fixed"
+              label={t('quizAdmin.settings.timeMode.fixed')}
+              description={t('quizAdmin.settings.timeMode.fixedHint')}
+            />
+          </RadioGroup>
+        </div>
+      )}
       <TextField
-        label={t('quizAdmin.settings.time')}
-        hint={t('quizAdmin.settings.timeHint')}
+        label={t(timeLocked ? 'quizAdmin.settings.timeFixed' : 'quizAdmin.settings.time')}
+        hint={t(timeLocked ? 'quizAdmin.settings.timeFixedHint' : 'quizAdmin.settings.timeHint')}
         inputMode="numeric"
         value={draft.time}
         onChange={(e) => setDraft((d) => ({ ...d, time: e.target.value.replace(/[^\d]/g, '') }))}

@@ -1370,3 +1370,166 @@ describe('Chế độ nội dung (FA review)', () => {
     expect((JSON.parse(raw!) as { session: Session }).session.config.mode).toBe('practice');
   });
 });
+
+describe('Thi cố định thời gian (D-68)', () => {
+  const MIN = 60_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    quizState = {
+      ...quizState,
+      data: withSettings({
+        modes: ['exam'],
+        examAccountsOnly: false,
+        timeLocked: true,
+        defaultTimeMin: 10,
+      }),
+    };
+    seedPrefs({
+      prefs: {
+        mode: 'exam',
+        count: null,
+        timeMin: 45,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+      },
+    });
+  });
+
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  const calls = (fn: string) => examServer().calls.filter((c) => c.fn === fn);
+  const serverSession = () => examServer().sessions.get('exam-session-1')!;
+  const seconds = () => {
+    const [m = 0, s = 0] = screen.getByTestId('quiz-timer').textContent!.split(':').map(Number);
+    return m * 60 + s;
+  };
+  async function startExam() {
+    const view = renderQuiz();
+    await wait(0);
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    expect(urlParams().get('view')).toBe('play');
+    return view;
+  }
+  const pick = (name: RegExp) => fireEvent.click(screen.getByRole('radio', { name }));
+
+  it('Thiết lập hiện số phút cố định, không cho chọn; bài chạy đúng số phút đó', async () => {
+    renderQuiz();
+    await wait(0);
+    expect(screen.getByTestId('fixed-time')).toHaveTextContent('10 phút, cố định');
+    expect(screen.queryByRole('button', { name: '45 phút' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    expect(seconds()).toBeGreaterThan(9 * 60 + 55);
+    expect(seconds()).toBeLessThanOrEqual(600);
+  });
+
+  it('mất mạng: không bắt đầu được', async () => {
+    setBrowserOnline(false);
+    renderQuiz();
+    await wait(0);
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    expect(screen.getByText(/phải có mạng để bắt đầu/)).toBeInTheDocument();
+    expect(localStorage.getItem(sessionKey(ITEM))).toBeNull();
+  });
+
+  it('câu trả lời tự lưu lên server trong lúc làm', async () => {
+    await startExam();
+    pick(/Phạm trù triết học/);
+    await wait(2_100);
+    expect(serverSession().answers.get('q1')).toBe('a');
+    expect(serverSession().submittedAt).toBeNull();
+    // Đổi ngay sau đó: gửi tiếp sau khoảng giãn cách, chỉ câu đã đổi.
+    pick(/Năng lượng/);
+    await wait(10_000);
+    const last = calls('submit_exam').at(-1)!.args.p_payload as { answers: unknown };
+    expect(last.answers).toEqual([{ q: 'q1', c: 'c' }]);
+  });
+
+  it('mạng chập chờn: báo chưa lưu, tự gửi lại', async () => {
+    await startExam();
+    examServer().intercept = (fn) => (fn === 'submit_exam' ? NETWORK_ERROR : null);
+    pick(/Phạm trù triết học/);
+    await wait(2_100);
+    expect(screen.getByTestId('exam-unsaved')).toBeInTheDocument();
+    examServer().intercept = null;
+    await wait(15_100);
+    expect(screen.queryByTestId('exam-unsaved')).toBeNull();
+    expect(serverSession().answers.get('q1')).toBe('a');
+  });
+
+  it('mở lại trang, đồng hồ máy bị vặn lùi: vẫn hiện giờ còn lại của server', async () => {
+    const view = await startExam();
+    await wait(4 * MIN);
+    view.unmount();
+    const raw = JSON.parse(localStorage.getItem(sessionKey(ITEM))!) as { session: Session };
+    raw.session.startedAt += 3 * MIN;
+    localStorage.setItem(sessionKey(ITEM), JSON.stringify(raw));
+    renderQuiz('?view=play');
+    await wait(1_100);
+    expect(seconds()).toBeGreaterThan(5 * 60 + 50);
+    expect(seconds()).toBeLessThanOrEqual(6 * 60);
+  });
+
+  it('hết giờ: tự nộp, kể cả khi đang ở màn Thiết lập', async () => {
+    await startExam();
+    pick(/Phạm trù triết học/);
+    await wait(2_100);
+    fireEvent.click(screen.getByRole('button', { name: 'Thoát' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('giờ vẫn chạy');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thoát' }));
+    await wait(10);
+    expect(urlParams().get('view')).toBe('setup');
+    expect(screen.getByText(/Giờ vẫn đang chạy/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Làm từ đầu' })).toBeNull();
+    // Bắt đầu bài khác: đưa về bài đang chạy.
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    expect(urlParams().get('view')).toBe('play');
+    expect(calls('start_exam')).toHaveLength(1);
+    await wait(10 * MIN);
+    expect(screen.getByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    expect(serverSession().submittedAt).not.toBeNull();
+  });
+
+  it('máy báo hết giờ sớm nhưng server còn giờ: làm tiếp, không nộp', async () => {
+    await startExam();
+    serverSession().deadlineAt! += 5 * MIN;
+    examServer().intercept = (fn) => (fn === 'exam_state' ? NETWORK_ERROR : null);
+    await wait(10 * MIN - 5_000);
+    examServer().intercept = null;
+    await wait(6_000);
+    expect(urlParams().get('view')).toBe('play');
+    expect(serverSession().submittedAt).toBeNull();
+    expect(seconds()).toBeGreaterThan(4 * 60);
+  });
+
+  it('quay lại sau khi quá hạn: server chỉ chấm câu đã lưu, báo tự nộp', async () => {
+    const view = await startExam();
+    pick(/Phạm trù triết học/);
+    await wait(2_100);
+    setBrowserOnline(false);
+    examServer().intercept = () => NETWORK_ERROR;
+    pick(/Năng lượng/);
+    await wait(11_000);
+    view.unmount();
+    vi.setSystemTime(Date.now() + 30 * MIN);
+    setBrowserOnline(true);
+    examServer().intercept = null;
+    renderQuiz();
+    await wait(1_000);
+    expect(screen.getByText('Bạn trả lời đúng 1/4 câu.')).toBeInTheDocument();
+    const badge = screen.getByText('Hết giờ, đã tự nộp');
+    expect(badge.closest('[data-tooltip]')).toHaveAttribute(
+      'data-tooltip',
+      expect.stringContaining('chấm các câu trả lời đã lưu'),
+    );
+  });
+});

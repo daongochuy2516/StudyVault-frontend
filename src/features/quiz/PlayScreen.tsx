@@ -44,6 +44,8 @@ import { OptionList } from './OptionList';
 import { QuestionGrid, type GridCell } from './QuestionGrid';
 import { QuizText } from './QuizText';
 import { MAX_TEXT_CHOICE } from './progress/payload';
+import { isStrictOpen } from './exam/examSession';
+import { UnsavedNotice } from './exam/UnsavedNotice';
 import { QuizTimer } from './QuizTimer';
 import { isKeyed, type PlayerQuestion, type PlayerQuiz } from './types';
 import { isDialogOpen, isTypingTarget } from './util';
@@ -64,6 +66,10 @@ export interface PlayScreenProps {
   onChange: (fn: (s: Session) => Session) => void;
   onFinish: (timedOut: boolean) => void;
   onExit: () => void;
+  /** Đồng hồ về 0; không truyền = nộp luôn. */
+  onTimeUp?: () => void;
+  /** Bài thi cố định thời gian: câu trả lời mới chưa lưu được lên server. */
+  unsaved?: boolean;
 }
 
 function gridCells(session: Session, questionsById: ReadonlyMap<string, PlayerQuestion>) {
@@ -91,6 +97,8 @@ export function PlayScreen({
   onChange,
   onFinish,
   onExit,
+  onTimeUp,
+  unsaved = false,
 }: PlayScreenProps) {
   const wide = useMediaQuery(WIDE_QUERY, false);
   const [gridOpen, setGridOpen] = useState(false);
@@ -311,7 +319,7 @@ export function PlayScreen({
                 />
               </div>
             </div>
-            <QuizTimer session={session} onTimeUp={() => onFinish(true)} />
+            <QuizTimer session={session} onTimeUp={onTimeUp ?? (() => onFinish(true))} />
             <IconButton
               label={flagged ? t('quiz.play.unflag') : t('quiz.play.flag')}
               aria-pressed={flagged}
@@ -339,6 +347,8 @@ export function PlayScreen({
             </div>
           </div>
         </div>
+
+        {unsaved && <UnsavedNotice />}
 
         {question && (
           <div
@@ -506,7 +516,7 @@ export function PlayScreen({
         open={confirmExit}
         onClose={() => setConfirmExit(false)}
         title={t('quiz.play.exitTitle')}
-        message={t('quiz.play.exitBody')}
+        message={t(isStrictOpen(session) ? 'examGrading.fixed.exitBody' : 'quiz.play.exitBody')}
         confirmLabel={t('quiz.play.exitConfirm')}
         onConfirm={onExit}
       />

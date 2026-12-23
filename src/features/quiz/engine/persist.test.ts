@@ -427,3 +427,34 @@ describe('tiến độ của khách', () => {
     expect(store.getItem('sv:import:v1:x')).toBe('{}');
   });
 });
+
+describe('phiên thi cố định thời gian', () => {
+  it('giữ cờ strict và autoSubmitted sau khi lưu / đọc lại', () => {
+    const storage = createMemoryStorage();
+    const quiz = makeQuiz();
+    const s = {
+      ...buildSession(quiz, config({ mode: 'exam', timeLimitSec: 600 }), 1),
+      exam: {
+        status: 'graded' as const,
+        sessionId: 'sess-1',
+        strict: true,
+        grade: {
+          sessionId: 'sess-1',
+          submittedAt: '2026-01-01T00:00:00Z',
+          correct: 0,
+          wrong: 0,
+          blank: 1,
+          total: 1,
+          scorePct: 0,
+          durationS: 600,
+          late: false,
+          timeUnverified: false,
+          autoSubmitted: true,
+          reveal: false,
+        },
+      },
+    };
+    saveSession(storage, s);
+    expect(loadSession(storage, quiz.item_id)?.session.exam).toEqual(s.exam);
+  });
+});

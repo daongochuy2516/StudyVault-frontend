@@ -177,6 +177,16 @@ export const quizAdmin = {
     'Quiz này đang cho luyện tập: ai đã mở quiz có thể đã xem đáp án, và máy của họ có thể còn lưu đáp án để dùng ngoại tuyến. Đổi sang Chỉ thi thử không thu hồi được những đáp án đó. Cần đề thi kín thật thì tạo quiz mới.',
   'quizAdmin.settings.time': 'Thời gian mặc định (phút)',
   'quizAdmin.settings.timeHint': 'Cho chế độ thi thử. Bỏ trống = không giới hạn.',
+  'quizAdmin.settings.timeMode': 'Thời gian thi thử',
+  'quizAdmin.settings.timeMode.custom': 'Người học tự chọn',
+  'quizAdmin.settings.timeMode.customHint':
+    'Bạn chỉ gợi ý sẵn số phút, người học đổi được. Nộp trễ vẫn được chấm.',
+  'quizAdmin.settings.timeMode.fixed': 'Cố định',
+  'quizAdmin.settings.timeMode.fixedHint':
+    'Mọi bài thi dùng đúng số phút bạn đặt. Máy chủ giữ giờ, thoát trang giờ vẫn chạy, hết giờ tự nộp. Phải có mạng để bắt đầu.',
+  'quizAdmin.settings.timeFixed': 'Số phút làm bài',
+  'quizAdmin.settings.timeFixedHint': 'Bài thi đang làm dở giữ thời gian lúc bắt đầu.',
+  'quizAdmin.settings.timeRequired': 'Nhập số phút từ 1 đến {max}.',
   'quizAdmin.settings.count': 'Số câu mặc định',
   'quizAdmin.settings.countHint': 'Gợi ý sẵn ở màn Thiết lập. Bỏ trống = tất cả.',
   'quizAdmin.settings.range': 'Nhập số từ 1 đến {max}, hoặc bỏ trống.',

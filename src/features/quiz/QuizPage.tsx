@@ -48,8 +48,15 @@ import {
   type SessionConfig,
   type StorageLike,
 } from './engine';
-import { applyExamStart, examStartInput, isServerExam, withGrade } from './exam/examSession';
+import {
+  applyExamStart,
+  examStartInput,
+  isServerExam,
+  isStrictOpen,
+  withGrade,
+} from './exam/examSession';
 import { GradingPanel, rateLimitedMessage } from './exam/GradingPanel';
+import { useExamClock } from './exam/useExamClock';
 import { useExamGrader } from './exam/useExamGrader';
 import { useBankReveals, useSessionReveal, type RevealAsset } from './exam/useReveals';
 import { AccountDataDialog } from './AccountDataDialog';
@@ -58,7 +65,15 @@ import { PlayScreen } from './PlayScreen';
 import { bankMode, quizPolicy, reviewDetail, type BankMode } from './policy';
 import { ResultScreen } from './ResultScreen';
 import { CHOICE_FILTERS, ReviewScreen } from './ReviewScreen';
-import { draftToConfig, draftToPrefs, initialDraft, onlyIdsConfig, type SetupDraft } from './setup';
+import {
+  draftToConfig,
+  draftToPrefs,
+  fixedTimeMin,
+  initialDraft,
+  onlyIdsConfig,
+  withFixedTime,
+  type SetupDraft,
+} from './setup';
 import { SetupScreen, type SubmittedExamState } from './SetupScreen';
 import { useAccountProgressStore } from './progress/account';
 import { useLocalProgressStore } from './progress/local';
@@ -451,8 +466,15 @@ function QuizPlayerCore({
     [commit, questionsById, progress],
   );
 
-  async function start(config: SessionConfig) {
+  async function start(requested: SessionConfig) {
     if (starting) return;
+    // Bài thi cố định thời gian đang chạy trên server: làm nốt, không ghi đè bằng phiên khác.
+    if (isStrictOpen(sessionRef.current)) {
+      notify.info(t('examGrading.fixed.blocksStart'));
+      setView('play');
+      return;
+    }
+    const config = withFixedTime(requested, quiz.settings);
     // Phiên mới ghi đè phiên trên máy: bài thi đã nộp mà chưa có điểm sẽ mất. Chấm xong / bỏ bài trước.
     if (hasUngradedExam(sessionRef.current)) {
       notify.info(t('examGrading.pendingBlocksStart'));
@@ -476,6 +498,7 @@ function QuizPlayerCore({
         ...next,
         exam: { status: 'open', ...(isAccount ? {} : { secret: newExamSecret() }) },
       };
+      const fixedTime = fixedTimeMin(quiz.settings) !== null;
       // Có mạng: mở phiên trên server ngay (bị từ chối thì biết trước khi làm). Mất mạng: làm
       // offline, server tạo phiên muộn lúc nộp (thời gian do máy báo).
       if (typeof navigator === 'undefined' || navigator.onLine !== false) {
@@ -492,13 +515,19 @@ function QuizPlayerCore({
             notify.error(rateLimitedMessage(cls.retryAfterS, !isAccount, 'start'));
             return;
           }
-          if (cls.kind !== 'network') {
-            notify.error(t(errorKey(error)));
+          if (cls.kind !== 'network' || fixedTime) {
+            notify.error(
+              t(cls.kind === 'network' ? 'examGrading.fixed.needOnline' : errorKey(error)),
+            );
             return;
           }
         } finally {
           setStarting(false);
         }
+      } else if (fixedTime) {
+        // Server giữ giờ: không làm offline rồi nộp sau được.
+        notify.error(t('examGrading.fixed.needOnline'));
+        return;
       }
     }
     commit(next);
@@ -577,6 +606,8 @@ function QuizPlayerCore({
     },
     [commit, quiz, keyed, progress, policy, notify, setView],
   );
+
+  const clock = useExamClock({ sessionRef, session, commit, finish: finishNow });
 
   const result = useMemo(() => {
     if (!session || session.finishedAt === null) return null;
@@ -681,6 +712,8 @@ function QuizPlayerCore({
         sectionTitles={sectionTitles}
         onChange={update}
         onFinish={finishNow}
+        onTimeUp={clock.onTimeUp}
+        unsaved={clock.unsaved}
         onExit={() => setView('setup')}
       />
     );
@@ -826,6 +859,7 @@ function QuizPlayerCore({
                 mode: open.config.mode,
                 answered: liveStats(open, quiz).answered,
                 total: open.questionOrder.length,
+                strict: isStrictOpen(open),
               }
             : null
         }

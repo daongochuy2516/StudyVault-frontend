@@ -120,6 +120,7 @@ const sessionSchema = z.object({
         .string()
         .regex(/^[0-9a-f]{64}$/)
         .optional(),
+      strict: z.boolean().optional(),
       sent: z.number().int().nonnegative().optional(),
       failure: z.string().optional(),
       grade: z
@@ -134,6 +135,7 @@ const sessionSchema = z.object({
           durationS: z.number().nullable(),
           late: z.boolean(),
           timeUnverified: z.boolean(),
+          autoSubmitted: z.boolean().optional(),
           reveal: z.boolean(),
           ok: z.record(z.string(), z.boolean().nullable()).optional(),
           perSection: z

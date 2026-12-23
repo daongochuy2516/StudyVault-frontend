@@ -45,6 +45,21 @@ export const examGrading = {
   'examGrading.pendingBlocksStart':
     'Bài thi đã nộp chưa có điểm. Chờ chấm xong hoặc bỏ bài đó rồi mới bắt đầu bài mới.',
   'examGrading.startRateLimited': 'Bạn bắt đầu bài thi quá nhiều lần. Thử lại sau {seconds} giây.',
+  // Quiz cố định thời gian thi (D-68, 030_fixed_exam_time)
+  'examGrading.fixed.time': '{n} phút, cố định',
+  'examGrading.fixed.hint':
+    'Giờ chạy trên máy chủ, tính cả khi bạn thoát trang hoặc mất mạng. Hết giờ bài tự nộp.',
+  'examGrading.fixed.needOnline':
+    'Quiz này cố định thời gian nên phải có mạng để bắt đầu. Kiểm tra mạng rồi thử lại.',
+  'examGrading.fixed.blocksStart':
+    'Bạn đang có bài thi chưa nộp và giờ vẫn chạy. Nộp bài đó rồi mới bắt đầu bài mới.',
+  'examGrading.fixed.resumeNote': 'Giờ vẫn đang chạy.',
+  'examGrading.fixed.exitBody':
+    'Bài làm được giữ lại nhưng giờ vẫn chạy. Hết giờ bài tự nộp với các câu đã trả lời.',
+  'examGrading.fixed.unsaved':
+    'Chưa lưu được câu trả lời mới lên máy chủ. Bạn cứ làm tiếp, trang sẽ tự gửi lại; cần có mạng trước khi hết giờ để các câu này được tính.',
+  'examGrading.fixed.autoHint':
+    'Máy chủ nộp bài lúc hết giờ và chấm các câu trả lời đã lưu tới lúc đó.',
   // Màn kết quả / xem lại / kho đáp án theo công tắc showExplanationInExam
   'examGrading.result.late': 'Nộp trễ',
   'examGrading.result.lateHint': 'Bài nộp sau khi hết giờ hơn 2 phút: vẫn được chấm.',

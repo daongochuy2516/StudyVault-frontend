@@ -15,8 +15,9 @@ import { Badge, Button, cx } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import type { TranslationKey } from '../../../i18n/vi';
 import { formatCount } from '../../../lib/format';
-import { timeChoices, type ModeRights } from '../setup';
-import type { SubmittedExamState } from '../SetupScreen';
+import { FixedTime } from '../FixedTime';
+import { fixedTimeMin, timeChoices, type ModeRights } from '../setup';
+import type { ResumeInfo, SubmittedExamState } from '../SetupScreen';
 import type { PlayerQuiz, QuizMode } from '../types';
 
 export interface PaperSetupProps {
@@ -31,7 +32,7 @@ export interface PaperSetupProps {
   onTimeMin: (min: number | null) => void;
   starting: boolean;
   onStart: (mode: QuizMode) => void;
-  resume: { mode: QuizMode; answered: number; total: number } | null;
+  resume: ResumeInfo | null;
   onResume: () => void;
   onDiscard: () => void;
   submittedExam: SubmittedExamState | null;
@@ -110,6 +111,7 @@ export function PaperSetup({
   const examDesc = quiz.settings.showExplanationInExam
     ? t('quiz.mode.examDesc')
     : t('quiz.mode.examDescScoreOnly');
+  const fixedMin = fixedTimeMin(quiz.settings);
   const submitted = submittedExam ? SUBMITTED_COPY[submittedExam] : null;
   // Bài thi đã nộp chưa có điểm: bài mới sẽ ghi đè nó trên máy, phải xem kết quả / bỏ bài trước.
   const blocked = submittedExam === 'pending' || submittedExam === 'failed';
@@ -149,12 +151,15 @@ export function PaperSetup({
                 answered: resume.answered,
                 total: resume.total,
               })}
+              {resume.strict && ` ${t('examGrading.fixed.resumeNote')}`}
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={onDiscard}>
-              {t('quiz.resume.discard')}
-            </Button>
+            {!resume.strict && (
+              <Button variant="ghost" size="sm" onClick={onDiscard}>
+                {t('quiz.resume.discard')}
+              </Button>
+            )}
             <Button size="sm" onClick={onResume}>
               {t('quiz.resume.continue')}
             </Button>
@@ -214,24 +219,28 @@ export function PaperSetup({
             <h3 id="paper-time-label" className="text-sm font-medium">
               {t('quiz.setup.time')}
             </h3>
-            <div role="group" aria-labelledby="paper-time-label" className="flex flex-wrap gap-2">
-              {timeChoices(quiz).map((m) => (
-                <button
-                  key={m ?? 'none'}
-                  type="button"
-                  aria-pressed={timeMin === m}
-                  onClick={() => onTimeMin(m)}
-                  className={cx(
-                    'inline-flex h-11 items-center rounded-lg border px-4 text-sm font-medium transition-colors sm:h-9',
-                    timeMin === m
-                      ? 'border-accent bg-accent text-accent-fg'
-                      : 'border-border bg-surface text-text hover:bg-surface-2',
-                  )}
-                >
-                  {m === null ? t('quiz.setup.timeNone') : t('quiz.setup.timeMin', { n: m })}
-                </button>
-              ))}
-            </div>
+            {fixedMin !== null ? (
+              <FixedTime minutes={fixedMin} />
+            ) : (
+              <div role="group" aria-labelledby="paper-time-label" className="flex flex-wrap gap-2">
+                {timeChoices(quiz).map((m) => (
+                  <button
+                    key={m ?? 'none'}
+                    type="button"
+                    aria-pressed={timeMin === m}
+                    onClick={() => onTimeMin(m)}
+                    className={cx(
+                      'inline-flex h-11 items-center rounded-lg border px-4 text-sm font-medium transition-colors sm:h-9',
+                      timeMin === m
+                        ? 'border-accent bg-accent text-accent-fg'
+                        : 'border-border bg-surface text-text hover:bg-surface-2',
+                    )}
+                  >
+                    {m === null ? t('quiz.setup.timeNone') : t('quiz.setup.timeMin', { n: m })}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <Button onClick={() => onStart('exam')} disabled={blocked} loading={starting}>
             {t('paperExam.setup.startExam')}

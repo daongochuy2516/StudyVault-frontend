@@ -1,6 +1,6 @@
 // Bản nháp của màn Thiết lập (P2-30) và cách đổi sang SessionConfig. Hàm thuần.
 import type { GuestPrefs, SessionConfig } from './engine';
-import type { QuestionBase, QuizMode, QuizShape } from './types';
+import type { QuestionBase, QuizMode, QuizSettings, QuizShape } from './types';
 import { parsePositiveInt } from './util';
 
 type AnyQuiz = QuizShape<QuestionBase>;
@@ -44,6 +44,19 @@ export function timeChoices(quiz: AnyQuiz): (number | null)[] {
   const d = quiz.settings.defaultTimeMin;
   if (d !== null && d > 0 && !base.includes(d)) base.push(d);
   return [null, ...base.sort((a, b) => a - b)];
+}
+
+/** Quiz cố định thời gian thi (D-68): số phút; null = người học tự chọn. Khớp quiz_fixed_time_s. */
+export function fixedTimeMin(settings: QuizSettings): number | null {
+  return settings.timeLocked === true ? settings.defaultTimeMin : null;
+}
+
+/** Cấu hình bài thi theo thời gian cố định của quiz (kể cả cấu hình lấy từ lượt trước). */
+export function withFixedTime(config: SessionConfig, settings: QuizSettings): SessionConfig {
+  const fixed = fixedTimeMin(settings);
+  return config.mode === 'exam' && fixed !== null
+    ? { ...config, timeLimitSec: fixed * 60 }
+    : config;
 }
 
 /**

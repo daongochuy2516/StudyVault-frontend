@@ -34,9 +34,17 @@ import {
   type SessionConfig,
   type StorageLike,
 } from '../engine';
-import { applyExamStart, examStartInput, isServerExam, withGrade } from '../exam/examSession';
+import {
+  applyExamStart,
+  examStartInput,
+  isServerExam,
+  isStrictOpen,
+  withGrade,
+} from '../exam/examSession';
 import { GradingPanel, rateLimitedMessage } from '../exam/GradingPanel';
 import { GuestRetentionNote } from '../exam/GuestRetentionNote';
+import { UnsavedNotice } from '../exam/UnsavedNotice';
+import { useExamClock } from '../exam/useExamClock';
 import { useExamGrader } from '../exam/useExamGrader';
 import { useSessionReveal, type RevealAsset } from '../exam/useReveals';
 import { quizPolicy, reviewDetail } from '../policy';
@@ -45,6 +53,7 @@ import { useLocalProgressStore } from '../progress/local';
 import type { ProgressStore } from '../progress/types';
 import { QuizTimer } from '../QuizTimer';
 import { ResultScreen } from '../ResultScreen';
+import { fixedTimeMin, withFixedTime } from '../setup';
 import type { SubmittedExamState } from '../SetupScreen';
 import { quizStorage, useGuestProgress } from '../storage';
 import {
@@ -250,8 +259,15 @@ function PaperCore({
     [split, setParam],
   );
 
-  async function start(config: SessionConfig) {
+  async function start(requested: SessionConfig) {
     if (starting) return;
+    // Bài thi cố định thời gian đang chạy trên server: làm nốt, không ghi đè bằng phiên khác.
+    if (isStrictOpen(sessionRef.current)) {
+      notify.info(t('examGrading.fixed.blocksStart'));
+      setView('play');
+      return;
+    }
+    const config = withFixedTime(requested, quiz.settings);
     if (hasUngradedExam(sessionRef.current)) {
       notify.info(t('examGrading.pendingBlocksStart'));
       setView('result');
@@ -268,6 +284,7 @@ function PaperCore({
         ...next,
         exam: { status: 'open', ...(isAccount ? {} : { secret: newExamSecret() }) },
       };
+      const fixedTime = fixedTimeMin(quiz.settings) !== null;
       // Có mạng: mở phiên trên server ngay. Mất mạng: làm trên máy, server tạo muộn lúc nộp.
       if (typeof navigator === 'undefined' || navigator.onLine !== false) {
         setStarting(true);
@@ -283,13 +300,19 @@ function PaperCore({
             notify.error(rateLimitedMessage(cls.retryAfterS, !isAccount, 'start'));
             return;
           }
-          if (cls.kind !== 'network') {
-            notify.error(t(errorKey(error)));
+          if (cls.kind !== 'network' || fixedTime) {
+            notify.error(
+              t(cls.kind === 'network' ? 'examGrading.fixed.needOnline' : errorKey(error)),
+            );
             return;
           }
         } finally {
           setStarting(false);
         }
+      } else if (fixedTime) {
+        // Server giữ giờ: không làm offline rồi nộp sau được.
+        notify.error(t('examGrading.fixed.needOnline'));
+        return;
       }
     }
     commit(next);
@@ -350,6 +373,8 @@ function PaperCore({
     },
     [commit, quiz, keyed, progress, policy, notify, setView],
   );
+
+  const clock = useExamClock({ sessionRef, session, commit, finish: finishNow });
 
   const result = useMemo(() => {
     if (!session || session.finishedAt === null) return null;
@@ -412,6 +437,7 @@ function PaperCore({
         onPane={onPane}
         answered={stats.answered}
         total={stats.total}
+        header={clock.unsaved ? <UnsavedNotice /> : undefined}
         pdf={<PaperPdf paper={paper} title={title} pageRequest={pageRequest} />}
         sheet={
           <AnswerSheet
@@ -434,7 +460,7 @@ function PaperCore({
               onClick={() => setConfirmExit(true)}
               className="size-11 sm:size-9"
             />
-            <QuizTimer session={session} onTimeUp={() => finishNow(true)} />
+            <QuizTimer session={session} onTimeUp={clock.onTimeUp} />
             <p className="min-w-0 flex-1 truncate text-sm text-muted" aria-live="off">
               {practice
                 ? t('quiz.play.statsPractice', {
@@ -568,7 +594,12 @@ function PaperCore({
         onStart={startMode}
         resume={
           open && stats
-            ? { mode: open.config.mode, answered: stats.answered, total: stats.total }
+            ? {
+                mode: open.config.mode,
+                answered: stats.answered,
+                total: stats.total,
+                strict: isStrictOpen(open),
+              }
             : null
         }
         onResume={() => setView('play')}
@@ -591,7 +622,7 @@ function PaperCore({
         open={confirmExit}
         onClose={() => setConfirmExit(false)}
         title={t('quiz.play.exitTitle')}
-        message={t('quiz.play.exitBody')}
+        message={t(isStrictOpen(session) ? 'examGrading.fixed.exitBody' : 'quiz.play.exitBody')}
         confirmLabel={t('quiz.play.exitConfirm')}
         onConfirm={() => {
           setConfirmExit(false);

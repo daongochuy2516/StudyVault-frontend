@@ -2,6 +2,7 @@
 // 023_exam_grading): chấm bằng engine trên máy theo đáp án của quiz, công tắc đọc lúc trả kết quả.
 // Chỉ test import file này.
 import { grade, type Choice } from '../engine';
+import { fixedTimeMin } from '../setup';
 import type { QuizData } from '../types';
 
 export type FakeRpcResult = {
@@ -16,6 +17,13 @@ interface FakeExamSession {
   owner: 'account' | 'guest';
   submittedAt: string | null;
   unverified: boolean;
+  /** Quiz cố định thời gian lúc mở phiên (030). */
+  strict: boolean;
+  autoSubmitted: boolean;
+  startedAt: number;
+  /** epoch ms; test sửa để giả giờ server khác giờ máy / quá hạn. null = không giới hạn. */
+  deadlineAt: number | null;
+  limitS: number | null;
 }
 
 export interface FakeExamServer {
@@ -43,7 +51,16 @@ export function forbiddenError(details: string): FakeRpcResult {
   return { data: null, error: { code: '42501', message: 'forbidden', details } };
 }
 
-const EXAM_RPCS = new Set(['start_exam', 'submit_exam', 'get_exam_review', 'my_revealed_answers']);
+const EXAM_RPCS = new Set([
+  'start_exam',
+  'submit_exam',
+  'exam_state',
+  'get_exam_review',
+  'my_revealed_answers',
+]);
+
+/** exam_limits().strict_grace_s */
+const STRICT_GRACE_MS = 60_000;
 
 export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
   let seq = 0;
@@ -87,6 +104,7 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
       submitted_at: s.submittedAt!,
       late: false,
       time_unverified: s.unverified,
+      auto_submitted: s.autoSubmitted,
       duration_s: 30,
       correct,
       wrong,
@@ -102,6 +120,9 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
 
   function create(payload: Record<string, unknown>, unverified: boolean): string {
     const id = `exam-session-${++seq}`;
+    const fixed = fixedTimeMin(getQuiz().settings);
+    const limitS = fixed !== null ? fixed * 60 : ((payload.time_limit_s as number | null) ?? null);
+    const startedAt = Date.now();
     server.sessions.set(id, {
       questionIds: [...(payload.question_ids as string[])],
       answers: new Map(),
@@ -109,6 +130,11 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
       owner: payload.secret ? 'guest' : 'account',
       submittedAt: null,
       unverified,
+      strict: fixed !== null,
+      autoSubmitted: false,
+      startedAt,
+      deadlineAt: limitS === null ? null : startedAt + limitS * 1000,
+      limitS,
     });
     return id;
   }
@@ -119,6 +145,8 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
     for (const [id, s] of server.sessions) if (s.secret === secret) return id;
     return null;
   }
+
+  const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 
   const server: FakeExamServer = {
     calls: [],
@@ -138,12 +166,13 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
           return {
             data: {
               session_id: id,
-              started_at: now,
-              deadline_at: null,
+              started_at: iso(s.startedAt),
+              deadline_at: iso(s.deadlineAt),
               server_now: now,
               question_ids: s.questionIds,
               quiz_id: getQuiz().item_id,
-              time_limit_s: (payload.time_limit_s as number | null) ?? null,
+              time_limit_s: s.limitS,
+              strict: s.strict,
               submitted: s.submittedAt !== null,
             },
             error: null,
@@ -153,15 +182,40 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
           const payload = args.p_payload as Record<string, unknown>;
           let id = (payload.session_id as string | undefined) ?? find(payload);
           if (id && !server.sessions.has(id)) return rpcError('not_found');
+          if (!id && fixedTimeMin(getQuiz().settings) !== null)
+            return forbiddenError('online_start_required');
           id ??= create(payload, true);
           const s = server.sessions.get(id)!;
           if (s.submittedAt !== null) return { data: result(id, s, true), error: null };
+          if (s.strict && s.deadlineAt !== null && Date.now() > s.deadlineAt + STRICT_GRACE_MS) {
+            s.submittedAt = iso(s.deadlineAt);
+            s.autoSubmitted = true;
+            return { data: result(id, s, false), error: null };
+          }
           for (const a of payload.answers as { q: string; c: Choice | null }[])
             s.answers.set(a.q, a.c);
           if (payload.final !== true)
             return { data: { session_id: id, final: false, saved: s.answers.size }, error: null };
           s.submittedAt = now;
           return { data: result(id, s, false), error: null };
+        }
+        case 'exam_state': {
+          const id = args.p_session_id as string;
+          const s = server.sessions.get(id);
+          if (!s || (s.owner === 'guest' && s.secret !== args.p_secret))
+            return rpcError('not_found');
+          return {
+            data: {
+              session_id: id,
+              started_at: iso(s.startedAt),
+              deadline_at: iso(s.deadlineAt),
+              time_limit_s: s.limitS,
+              server_now: now,
+              strict: s.strict,
+              submitted: s.submittedAt !== null,
+            },
+            error: null,
+          };
         }
         case 'get_exam_review': {
           const id = args.p_session_id as string;

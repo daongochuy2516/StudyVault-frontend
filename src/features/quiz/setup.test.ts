@@ -4,6 +4,7 @@ import { makeQuiz, q } from './engine/testing';
 import {
   countChoices,
   draftToConfig,
+  fixedTimeMin,
   initialDraft,
   onlyIdsConfig,
   quizHasDifficulty,
@@ -12,6 +13,7 @@ import {
   timeChoices,
   toggleSection,
   toggleValue,
+  withFixedTime,
   type SetupDraft,
 } from './setup';
 import { formatDuration, isPlainText, localDateStamp, parsePositiveInt } from './util';
@@ -194,5 +196,25 @@ describe('onlyIdsConfig (làm lại câu sai / đánh dấu / ôn tập đến h
     const config = onlyIdsConfig(draft(), makeQuiz(2, 0), ids);
     ids.push('s1-2');
     expect(config.onlyQuestionIds).toEqual(['s1-1']);
+  });
+});
+
+describe('cố định thời gian thi (D-68)', () => {
+  it('fixedTimeMin: chỉ khi bật và có số phút', () => {
+    const s = makeQuiz().settings;
+    expect(fixedTimeMin({ ...s, timeLocked: true, defaultTimeMin: 45 })).toBe(45);
+    expect(fixedTimeMin({ ...s, timeLocked: true, defaultTimeMin: null })).toBeNull();
+    expect(fixedTimeMin({ ...s, timeLocked: false, defaultTimeMin: 45 })).toBeNull();
+    expect(fixedTimeMin({ ...s, defaultTimeMin: 45 })).toBeNull();
+  });
+
+  it('withFixedTime: ghi đè thời gian của bài thi, không đụng luyện tập', () => {
+    const quiz = makeQuiz();
+    const settings = { ...quiz.settings, timeLocked: true, defaultTimeMin: 45 };
+    const exam = draftToConfig(draft({ mode: 'exam', timeMin: 15 }), quiz);
+    expect(withFixedTime(exam, settings).timeLimitSec).toBe(2700);
+    expect(withFixedTime(exam, quiz.settings)).toBe(exam);
+    const practice = draftToConfig(draft(), quiz);
+    expect(withFixedTime(practice, settings)).toBe(practice);
   });
 });

@@ -6,6 +6,7 @@ import {
   buildSession,
   createMemoryStorage,
   finish,
+  remainingSec,
   summaryFromGrade,
   withoutDetail,
   summarize,
@@ -15,9 +16,11 @@ import { config, q } from '../engine/testing';
 import { DEFAULT_QUIZ_SETTINGS, type QuizData } from '../types';
 import {
   applyExamStart,
+  applyServerClock,
   examAnswers,
   examStartInput,
   examSubmitInput,
+  isStrictOpen,
   sameGrade,
   withGrade,
 } from './examSession';
@@ -185,5 +188,65 @@ describe('contentMode', () => {
     expect(readModeHint(s, 'q4')).toBeNull();
     expect(readModeHint(s, 'q5')).toBe('practice');
     expect(readModeHint(s, 'q204')).toBe('practice');
+  });
+});
+
+describe('giờ theo server (D-68)', () => {
+  const at = (ms: number) => new Date(ms).toISOString();
+  const SERVER = Date.parse('2026-01-01T00:00:00Z');
+
+  it('đồng hồ máy lệch hẳn server: thời gian còn lại vẫn theo server', () => {
+    const s = examSession();
+    const now = 5_000_000_000;
+    const next = applyServerClock(
+      s,
+      { deadline_at: at(SERVER + 90_000), server_now: at(SERVER), time_limit_s: 600 },
+      now,
+    );
+    expect(next.config.timeLimitSec).toBe(600);
+    expect(remainingSec(next, now)).toBe(90);
+    // Hỏi lại sau 30 giây, lệch dưới ngưỡng: giữ nguyên phiên (không ghi lại localStorage).
+    const again = applyServerClock(
+      next,
+      { deadline_at: at(SERVER + 90_000), server_now: at(SERVER + 30_400), time_limit_s: 600 },
+      now + 30_000,
+    );
+    expect(again).toBe(next);
+  });
+
+  it('không giới hạn giờ: không đổi phiên', () => {
+    const s = examSession();
+    const state = { deadline_at: null, server_now: at(SERVER), time_limit_s: null };
+    expect(applyServerClock(s, state)).toBe(s);
+  });
+
+  it('start_exam của quiz cố định: lấy giới hạn của server, đánh dấu strict', () => {
+    const s = applyExamStart(
+      { ...examSession(), exam: { status: 'open' } },
+      {
+        session_id: 'sess-1',
+        started_at: at(SERVER),
+        deadline_at: at(SERVER + 2_700_000),
+        server_now: at(SERVER),
+        question_ids: ['q1', 'q2', 'q3'],
+        time_limit_s: 2700,
+        strict: true,
+      },
+      1_000_000,
+    );
+    expect(s.config.timeLimitSec).toBe(2700);
+    expect(s.startedAt).toBe(1_000_000);
+    expect(isStrictOpen(s)).toBe(true);
+    expect(isStrictOpen(finish(s))).toBe(false);
+  });
+
+  it('server nộp thay: lựa chọn của phiên theo câu server đã chấm', () => {
+    let s: Session = { ...examSession(), exam: { status: 'pending', sessionId: 'sess-1' } };
+    s = answer(answer(s, 'q1', 'b'), 'q3', 'a');
+    const auto = withGrade(s, { ...result(false), auto_submitted: true });
+    expect(auto.answers).toEqual({ q1: 'a', q2: 'a' });
+    expect(auto.exam?.grade?.autoSubmitted).toBe(true);
+    expect(summaryFromGrade(auto.exam!.grade!, auto, quiz).autoSubmitted).toBe(true);
+    expect(withGrade(s, result(false)).answers).toEqual(s.answers);
   });
 });

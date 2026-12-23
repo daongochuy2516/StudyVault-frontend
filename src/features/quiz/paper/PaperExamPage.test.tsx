@@ -459,3 +459,22 @@ describe('QuizPage chuyển sang đề PDF', () => {
     expect(screen.getByText(/Đang dùng bản đã lưu lúc/)).toBeInTheDocument();
   });
 });
+
+describe('đề PDF cố định thời gian (D-68)', () => {
+  it('không chọn phút; bài mở với giờ của server và cờ strict', async () => {
+    const user = userEvent.setup();
+    keyed = makeQuiz({
+      modes: ['exam'],
+      examAccountsOnly: false,
+      timeLocked: true,
+      defaultTimeMin: 90,
+    });
+    renderPage(toSheet(keyed));
+    expect(screen.getByTestId('fixed-time')).toHaveTextContent('90 phút, cố định');
+    expect(screen.queryByRole('button', { name: '30 phút' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Bắt đầu thi' }));
+    await screen.findByTestId('paper-bar');
+    expect(savedSession()?.config.timeLimitSec).toBe(5400);
+    expect(savedSession()?.exam?.strict).toBe(true);
+  });
+});

@@ -3,12 +3,20 @@
 import type {
   ExamAnswer,
   ExamResult,
+  ExamServerState,
   ExamStart,
   StartExamInput,
   SubmitExamInput,
 } from '../../../api/exams';
 import { examResultKey } from '../../../api/exams';
-import { elapsedSec, isBlank, type ExamGrade, type ExamState, type Session } from '../engine';
+import {
+  elapsedSec,
+  isBlank,
+  type Choice,
+  type ExamGrade,
+  type ExamState,
+  type Session,
+} from '../engine';
 import {
   attemptConfig,
   MAX_DURATION_S,
@@ -26,6 +34,11 @@ export function isServerExam(session: Session | null | undefined): session is Se
   exam: ExamState;
 } {
   return Boolean(session && session.config.mode === 'exam' && session.exam);
+}
+
+/** Bài thi cố định thời gian đang làm dở: giờ chạy trên server, không bỏ / mở bài khác được. */
+export function isStrictOpen(session: Session | null | undefined): boolean {
+  return isServerExam(session) && session.finishedAt === null && session.exam.strict === true;
 }
 
 /** Câu trả lời gửi lên submit_exam: mọi câu của phiên theo thứ tự làm, bỏ trống = null. */
@@ -90,19 +103,61 @@ export function examSubmitInput(
   return input;
 }
 
+/** Lệch dưới mức này coi như khớp (độ trễ mạng), khỏi chỉnh đồng hồ. */
+export const CLOCK_TOLERANCE_MS = 1500;
+
+/** Mili giây còn lại theo server; null = không giới hạn. */
+export function serverRemainingMs(
+  state: Pick<ExamServerState, 'deadline_at' | 'server_now'>,
+): number | null {
+  if (state.deadline_at === null) return null;
+  const ms = Date.parse(state.deadline_at) - Date.parse(state.server_now);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Chỉnh đồng hồ của phiên theo server: dời `startedAt` (giờ máy) sao cho thời gian còn lại bằng của
+ * server, nên đồng hồ và engine không cần biết giờ server. Đồng hồ máy sai hay bị đổi không ảnh hưởng.
+ */
+export function applyServerClock(
+  session: Session,
+  state: Pick<ExamServerState, 'deadline_at' | 'server_now'> & { time_limit_s?: number | null },
+  now: number = Date.now(),
+): Session {
+  const remaining = serverRemainingMs(state);
+  const limit = state.time_limit_s ?? null;
+  if (remaining === null || limit === null) return session;
+  const startedAt = Math.round(now + remaining - limit * 1000);
+  if (
+    session.config.timeLimitSec === limit &&
+    Math.abs(startedAt - session.startedAt) < CLOCK_TOLERANCE_MS
+  )
+    return session;
+  return { ...session, startedAt, config: { ...session.config, timeLimitSec: limit } };
+}
+
 /**
  * Phiên vừa được server mở (start_exam): ghi session_id, bỏ câu server không nhận (không còn trong
- * quiz). Server trả `submitted` (dùng lại khoá của phiên đã nộp) thì nơi gọi mở màn xem lại.
+ * quiz), lấy giờ của server. Server trả `submitted` (dùng lại khoá của phiên đã nộp) thì nơi gọi mở màn
+ * xem lại.
  */
-export function applyExamStart(session: Session, start: ExamStart): Session {
+export function applyExamStart(
+  session: Session,
+  start: ExamStart,
+  now: number = Date.now(),
+): Session {
   const accepted = new Set(start.question_ids);
   const order = session.questionOrder.filter((q) => accepted.has(q));
   const questionOrder = order.length > 0 ? order : session.questionOrder;
   return {
-    ...session,
+    ...applyServerClock(session, start, now),
     questionOrder,
     current: Math.min(session.current, Math.max(0, questionOrder.length - 1)),
-    exam: { ...(session.exam ?? { status: 'open' }), sessionId: start.session_id },
+    exam: {
+      ...(session.exam ?? { status: 'open' }),
+      sessionId: start.session_id,
+      ...(start.strict ? { strict: true } : {}),
+    },
   };
 }
 
@@ -119,6 +174,7 @@ export function gradeFromResult(result: ExamResult): ExamGrade {
     durationS: result.duration_s,
     late: result.late,
     timeUnverified: result.time_unverified,
+    ...(result.auto_submitted ? { autoSubmitted: true } : {}),
     reveal: result.reveal,
   };
   if (result.reveal) {
@@ -141,11 +197,22 @@ export function revealedEntries(result: ExamResult): KeyEntry[] {
   return Object.values(examResultKey(result));
 }
 
-/** Phiên đã chấm: ghi kết quả (bỏ tiến độ gửi dở). */
+/** Lựa chọn server đã chấm (bỏ câu trống). */
+function gradedChoices(result: ExamResult): Record<string, Choice> {
+  const answers: Record<string, Choice> = {};
+  for (const r of result.results) if (r.c !== null) answers[r.q] = r.c;
+  return answers;
+}
+
+/**
+ * Phiên đã chấm: ghi kết quả (bỏ tiến độ gửi dở). Server nộp thay lúc hết giờ thì chỉ chấm câu đã lưu:
+ * lấy lựa chọn của server, kẻo màn xem lại hiện câu trả lời không được tính.
+ */
 export function withGrade(session: Session, result: ExamResult): Session {
   const { sent: _sent, failure: _failure, ...exam } = session.exam ?? { status: 'open' as const };
   return {
     ...session,
+    ...(result.auto_submitted ? { answers: gradedChoices(result) } : {}),
     exam: {
       ...exam,
       status: 'graded',

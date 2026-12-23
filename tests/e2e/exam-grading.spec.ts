@@ -478,6 +478,50 @@ test('quiz kín mặc định chỉ tài khoản: khách không bắt đầu đ�
   }
 });
 
+// ---- Cố định thời gian (D-68) ----------------------------------------------------------------
+
+test('cố định 1 phút: câu trả lời tự lưu, tải lại trang vẫn đúng giờ server, hết giờ tự nộp', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000);
+  const fx = await createQuiz(`fixed-${info.project.name}`, { guests: false, paper: false });
+  try {
+    await rpc(
+      'save_quiz_settings',
+      { p_item_id: fx.id, p_settings: { timeLocked: true, defaultTimeMin: 1 } },
+      fx.admin,
+    );
+    await login(page, 'member@studyvault.test');
+    await page.goto(`/s/${SPACE_SLUG}/${fx.slug}`);
+    await expect(page.getByTestId('fixed-time')).toContainText('1 phút, cố định');
+    await page.getByRole('button', { name: 'Bắt đầu' }).click();
+    const timer = page.getByTestId('quiz-timer');
+    await expect(timer).toHaveText(/^0?0:5\d$/);
+    const saved = page.waitForResponse(
+      (r) => r.url().includes('/rpc/submit_exam') && r.request().method() === 'POST',
+    );
+    await answerQuiz(page);
+    expect(await (await saved).json()).toMatchObject({ final: false });
+
+    // Vặn đồng hồ của phiên trên máy: tải lại trang vẫn lấy giờ còn lại của server.
+    await page.evaluate((id) => {
+      const key = `sv:quiz:${id}`;
+      const raw = JSON.parse(localStorage.getItem(key)!);
+      raw.session.startedAt += 40_000;
+      localStorage.setItem(key, JSON.stringify(raw));
+    }, fx.id);
+    await page.reload();
+    await expect(timer).toHaveText(/^0?0:[0-5]\d$/);
+
+    // Không bấm gì: hết giờ thì tự nộp và có điểm.
+    await expect(page.getByRole('heading', { name: 'Kết quả' })).toBeVisible({ timeout: 80_000 });
+    await expect(page.getByText('Hết giờ, đã tự nộp')).toBeVisible();
+    await expect(page.getByText('Bạn trả lời đúng 0/3 câu.')).toBeVisible();
+  } finally {
+    await purgeItem({ api: API, key: KEY, bearer: fx.admin }, fx.id);
+  }
+});
+
 // ---- Đề thi PDF -----------------------------------------------------------------------------
 
 for (const who of ['guest', 'member'] as const) {
