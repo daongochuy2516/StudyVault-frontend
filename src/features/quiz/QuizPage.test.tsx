@@ -1526,7 +1526,7 @@ describe('Thi cố định thời gian (D-68)', () => {
     };
     fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
     await wait(10);
-    expect(screen.getByText(/phải có mạng để bắt đầu/)).toBeInTheDocument();
+    expect(screen.getByText(/đồng hồ có thể đã chạy/)).toBeInTheDocument();
     expect(server.sessions.size).toBe(1);
     server.handle = handle;
     await wait(MIN);
@@ -1583,6 +1583,72 @@ describe('Thi cố định thời gian (D-68)', () => {
     localStorage.setItem(sessionKey(ITEM), JSON.stringify(raw));
     await wait(10 * MIN);
     expect(screen.getByText('Bạn trả lời đúng 2/4 câu.')).toBeInTheDocument();
+  });
+
+  it('tab kia vừa ghi: tab này theo ngay, sửa tiếp không làm mất câu của tab kia', async () => {
+    await startExam();
+    pick(/Năng lượng/);
+    await wait(1_000);
+    const raw = stored();
+    raw.session.answers = { q1: 'a', q2: 'b' };
+    raw.savedAt = Date.now() + 1;
+    localStorage.setItem(sessionKey(ITEM), JSON.stringify(raw));
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: sessionKey(ITEM) })));
+    // Chỉ đọc: không ghi lại bản lưu.
+    expect(stored().savedAt).toBe(raw.savedAt);
+    await wait(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp' }));
+    expect(stored().session.answers).toEqual({ q1: 'a', q2: 'b' });
+  });
+
+  it('chỉnh đồng hồ ở tab để quên không đè câu trả lời của tab kia', async () => {
+    await startExam();
+    await wait(1_000);
+    const raw = stored();
+    raw.session.answers = { q1: 'a', q2: 'b' };
+    raw.savedAt = Date.now() + 1;
+    localStorage.setItem(sessionKey(ITEM), JSON.stringify(raw));
+    serverSession().deadlineAt! -= 3 * MIN;
+    await wait(MIN);
+    expect(seconds()).toBeLessThanOrEqual(6 * 60);
+    expect(stored().session.answers).toEqual({ q1: 'a', q2: 'b' });
+  });
+
+  it('tab kia đã nộp và sang bài mới: tab để quên không ghi đè bài mới', async () => {
+    await startExam();
+    await wait(1_000);
+    const raw = stored();
+    serverSession().submittedAt = new Date().toISOString();
+    raw.session = {
+      ...raw.session,
+      config: { ...raw.session.config, mode: 'practice', timeLimitSec: null },
+      answers: { q2: 'b' },
+    };
+    delete raw.session.exam;
+    raw.savedAt = Date.now() + 1;
+    localStorage.setItem(sessionKey(ITEM), JSON.stringify(raw));
+    await wait(MIN);
+    expect(stored().savedAt).toBe(raw.savedAt);
+    expect(stored().session.answers).toEqual({ q2: 'b' });
+  });
+
+  it('mất phản hồi, bấm lại lúc giờ đã hết mà server chưa nộp thay: mở bài mới', async () => {
+    renderQuiz();
+    await wait(0);
+    const server = examServer();
+    const handle = server.handle.bind(server);
+    server.handle = (fn, args) => {
+      const r = handle(fn, args);
+      return fn === 'start_exam' ? NETWORK_ERROR : r;
+    };
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    server.handle = handle;
+    await wait(10 * MIN + 5_000);
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    expect(server.sessions.size).toBe(2);
+    expect(seconds()).toBeGreaterThan(9 * 60);
   });
 
   it('lần lưu bị treo: báo chưa lưu rồi gửi lại', async () => {

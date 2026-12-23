@@ -30,7 +30,7 @@ export interface ExamClockOptions {
   commit: (next: Session) => void;
   /** Nộp bài đang làm (true = hết giờ). */
   finish: (timedOut: boolean) => void;
-  /** Trước khi tự nộp: lấy bản lưu mới hơn của tab khác, nếu có. */
+  /** Lấy bản lưu mới hơn do tab khác ghi, nếu có. Gọi trước mọi lần trang tự ghi hoặc tự nộp. */
   adoptSaved: () => void;
 }
 
@@ -231,10 +231,16 @@ export function useExamClock({
   const strict = exam?.session.exam?.strict === true;
   const limited = exam !== null && exam.session.config.timeLimitSec !== null;
 
-  const finishNow = useCallback((timedOut: boolean) => {
-    callbacks.current.adoptSaved();
-    callbacks.current.finish(timedOut);
-  }, []);
+  const finishNow = useCallback(
+    (timedOut: boolean) => {
+      const ending = openExam(sessionRef.current)?.sessionId;
+      callbacks.current.adoptSaved();
+      // Tab khác đã nộp bài này hoặc đã sang bài khác: không ghi đè.
+      if (openExam(sessionRef.current)?.sessionId !== ending) return;
+      callbacks.current.finish(timedOut);
+    },
+    [sessionRef],
+  );
 
   /** Đọc giờ server rồi chỉnh đồng hồ; server đã nộp thì chuyển sang chấm. null = không hỏi được. */
   const sync = useCallback(async (): Promise<ExamServerState | null> => {
@@ -246,6 +252,7 @@ export function useExamClock({
     } catch {
       return null;
     }
+    callbacks.current.adoptSaved();
     const current = openExam(sessionRef.current);
     if (current?.sessionId !== asked.sessionId) return null;
     if (state.submitted) {
@@ -275,6 +282,21 @@ export function useExamClock({
       finishNow(true);
     });
   }, [sessionRef, sync, finishNow]);
+
+  // Cùng bài thi mở ở nhiều tab: theo tab vừa ghi. Tab bị đóng băng không nhận `storage` nên đọc lại
+  // khi được mở lên.
+  useEffect(() => {
+    if (sessionId === null) return;
+    const adopt = () => callbacks.current.adoptSaved();
+    window.addEventListener('storage', adopt);
+    window.addEventListener('pageshow', adopt);
+    document.addEventListener('visibilitychange', adopt);
+    return () => {
+      window.removeEventListener('storage', adopt);
+      window.removeEventListener('pageshow', adopt);
+      document.removeEventListener('visibilitychange', adopt);
+    };
+  }, [sessionId]);
 
   useEffect(() => {
     if (sessionId === null) return;

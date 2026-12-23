@@ -51,6 +51,8 @@ export const examGrading = {
     'Giờ chạy trên máy chủ, tính cả khi bạn thoát trang hoặc mất mạng. Hết giờ bài tự nộp.',
   'examGrading.fixed.needOnline':
     'Quiz này cố định thời gian nên phải có mạng để bắt đầu. Kiểm tra mạng rồi thử lại.',
+  'examGrading.fixed.startLost':
+    'Chưa nhận được trả lời của máy chủ, đồng hồ có thể đã chạy. Có mạng thì bấm bắt đầu lại ngay để vào bài.',
   'examGrading.fixed.offlineStart':
     'Quiz này đã chuyển sang cố định thời gian, còn bài này bắt đầu khi không có mạng nên máy chủ không chấm được.',
   'examGrading.fixed.gone':

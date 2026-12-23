@@ -54,6 +54,7 @@ import {
   isServerExam,
   isStrictOpen,
   newerSavedExam,
+  serverRemainingMs,
   withGrade,
 } from './exam/examSession';
 import { GradingPanel, rateLimitedMessage } from './exam/GradingPanel';
@@ -420,8 +421,9 @@ function QuizPlayerCore({
     if (params.rawView !== null && params.rawView !== view) setView(view, { replace: true });
   }, [params.rawView, view, setView]);
 
-  /** Lần cuối tab này ghi phiên; bản lưu mới hơn là của tab khác. */
-  const savedAtRef = useRef(0);
+  /** Lần cuối tab này đọc / ghi phiên; bản lưu mới hơn là của tab khác. */
+  const [loadedAt] = useState(() => Date.now());
+  const savedAtRef = useRef(loadedAt);
   const commit = useCallback(
     (next: Session | null) => {
       sessionRef.current = next;
@@ -434,17 +436,29 @@ function QuizPlayerCore({
     [itemId, owner, storage],
   );
 
+  /** Theo bản lưu mới hơn của tab khác (chỉ đọc, không ghi lại, kẻo hai tab dội nhau). */
+  const adoptSaved = useCallback(() => {
+    const saved = newerSavedExam(storage, sessionRef.current, owner, savedAtRef.current);
+    if (!saved) return;
+    savedAtRef.current = saved.savedAt;
+    const next = restoreSession(saved, quiz, Date.now());
+    if (!next) return;
+    sessionRef.current = next;
+    setSession(next);
+  }, [storage, owner, quiz]);
+
   // Quiz tải lại có nội dung khác (người soạn vừa sửa) trong lúc trang đang mở: đối chiếu phiên
   // như lúc mở lại trang, để câu bị xoá không làm màn làm bài trống.
   const shownQuiz = useRef(quiz);
   useEffect(() => {
     if (shownQuiz.current === quiz) return;
     shownQuiz.current = quiz;
+    adoptSaved();
     const current = sessionRef.current;
     if (!current) return;
     const now = Date.now();
     commit(restoreSession({ version: current.version, savedAt: now, session: current }, quiz, now));
-  }, [quiz, commit]);
+  }, [quiz, commit, adoptSaved]);
 
   const update = useCallback(
     (fn: (s: Session) => Session) => {
@@ -518,7 +532,8 @@ function QuizPlayerCore({
           const opened = await startExam(examStartInput(next));
           lostStart.current = null;
           // Lần bấm trước đã mở phiên mà mất phản hồi, nay phiên đó quá hạn: mở bài mới.
-          if (lost && opened.submitted) return await start(requested);
+          if (lost && (opened.submitted || (serverRemainingMs(opened) ?? 1) <= 0))
+            return await start(requested);
           next = applyExamStart(next, opened);
           if (opened.submitted) {
             next = { ...finish(next), exam: { ...next.exam!, status: 'pending' } };
@@ -533,7 +548,7 @@ function QuizPlayerCore({
             // Server có thể đã mở phiên: lần bấm sau dùng lại khoá để không bỏ lại phiên trống.
             lostStart.current = cls.kind === 'network' ? { key: startKey, session: next } : null;
             notify.error(
-              t(cls.kind === 'network' ? 'examGrading.fixed.needOnline' : errorKey(error)),
+              t(cls.kind === 'network' ? 'examGrading.fixed.startLost' : errorKey(error)),
             );
             return;
           }
@@ -623,10 +638,6 @@ function QuizPlayerCore({
     [commit, quiz, keyed, progress, policy, notify, setView],
   );
 
-  const adoptSaved = useCallback(() => {
-    const newer = newerSavedExam(storage, sessionRef.current, owner, savedAtRef.current);
-    if (newer) commit(newer);
-  }, [storage, owner, commit]);
   const clock = useExamClock({ sessionRef, session, commit, finish: finishNow, adoptSaved });
 
   const result = useMemo(() => {

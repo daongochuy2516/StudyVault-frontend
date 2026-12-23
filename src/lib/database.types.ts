@@ -337,6 +337,7 @@ export type Database = {
       exam_sessions: {
         Row: {
           attempt_id: string | null
+          auto_submitted: boolean
           blank: number
           choices: NonNullable<Json>
           client_id: string | null
@@ -354,6 +355,7 @@ export type Database = {
           secret_hash: string | null
           started_at: string
           submitted_at: string | null
+          time_fixed: boolean
           time_limit_s: number | null
           time_unverified: boolean
           total: number
@@ -364,6 +366,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           attempt_id?: string | null
+          auto_submitted?: boolean
           blank?: number
           choices?: NonNullable<Json>
           client_id?: string | null
@@ -381,6 +384,7 @@ export type Database = {
           secret_hash?: string | null
           started_at?: string
           submitted_at?: string | null
+          time_fixed?: boolean
           time_limit_s?: number | null
           time_unverified?: boolean
           total?: number
@@ -390,6 +394,7 @@ export type Database = {
         }
         Update: {
           attempt_id?: string | null
+          auto_submitted?: boolean
           blank?: number
           choices?: NonNullable<Json>
           client_id?: string | null
@@ -407,6 +412,7 @@ export type Database = {
           secret_hash?: string | null
           started_at?: string
           submitted_at?: string | null
+          time_fixed?: boolean
           time_limit_s?: number | null
           time_unverified?: boolean
           total?: number
@@ -1832,6 +1838,7 @@ export type Database = {
         Args: { p_lazy: boolean; p_payload: Json }
         Returns: {
           attempt_id: string | null
+          auto_submitted: boolean
           blank: number
           choices: NonNullable<Json>
           client_id: string | null
@@ -1849,6 +1856,7 @@ export type Database = {
           secret_hash: string | null
           started_at: string
           submitted_at: string | null
+          time_fixed: boolean
           time_limit_s: number | null
           time_unverified: boolean
           total: number
@@ -1862,6 +1870,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      exam_finalize: {
+        Args: {
+          p_auto: boolean
+          p_choices: Json
+          p_duration: number
+          p_id: string
+        }
+        Returns: undefined
       }
       exam_headers: { Args: Record<PropertyKey, never>; Returns: Json }
       exam_limits: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -1891,6 +1908,7 @@ export type Database = {
         Args: { p_id: string; p_lock: boolean; p_secret: string }
         Returns: {
           attempt_id: string | null
+          auto_submitted: boolean
           blank: number
           choices: NonNullable<Json>
           client_id: string | null
@@ -1908,6 +1926,7 @@ export type Database = {
           secret_hash: string | null
           started_at: string
           submitted_at: string | null
+          time_fixed: boolean
           time_limit_s: number | null
           time_unverified: boolean
           total: number
@@ -1922,8 +1941,13 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      exam_state: {
+        Args: { p_secret?: string; p_session_id: string }
+        Returns: Json
+      }
       exam_valid_choice: { Args: { p_c: Json }; Returns: boolean }
       export_quiz: { Args: { p_item_id: string }; Returns: Json }
+      finalize_expired_exams: { Args: { p_limit?: number }; Returns: number }
       get_embedded_questions: {
         Args: { p_lesson_item_id: string; p_refs: Json }
         Returns: Json
@@ -2085,6 +2109,7 @@ export type Database = {
         Args: { p_names: string[]; p_quiz_id: string }
         Returns: Json
       }
+      quiz_fixed_time_s: { Args: { p_quiz_id: string }; Returns: number }
       quiz_guard: {
         Args: { p_edit: boolean; p_item_id: string }
         Returns: undefined

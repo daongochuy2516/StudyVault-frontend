@@ -16,6 +16,7 @@ import {
   type Choice,
   type ExamGrade,
   type ExamState,
+  type SavedSession,
   type Session,
   type StorageLike,
 } from '../engine';
@@ -106,19 +107,20 @@ export function examSubmitInput(
 }
 
 /**
- * Bản lưu trên máy của đúng phiên thi này do tab khác ghi sau lần ghi cuối của tab này (`since`), null
- * khi không có. Tab để quên không được nộp câu trả lời cũ đè lên bài đang làm ở tab kia.
+ * Tab này đang mở một bài thi trên server mà bản lưu trên máy do tab khác ghi sau lần cuối của tab này
+ * (`since`): trả bản lưu đó, null khi không có. Mỗi mục chỉ có một bản lưu, nên tab để quên theo tab vừa
+ * ghi (kể cả khi tab đó đã nộp hay mở bài khác) thay vì ghi đè câu trả lời cũ lên.
  */
 export function newerSavedExam(
   storage: StorageLike,
   session: Session | null,
   owner: string,
   since: number,
-): Session | null {
-  if (!isServerExam(session) || !session.exam.sessionId) return null;
+): SavedSession | null {
+  if (!isServerExam(session) || session.exam.status !== 'open' || !session.exam.sessionId)
+    return null;
   const saved = loadSession(storage, session.itemId, owner);
-  if (!saved || saved.savedAt <= since) return null;
-  return saved.session.exam?.sessionId === session.exam.sessionId ? saved.session : null;
+  return saved && saved.savedAt > since ? saved : null;
 }
 
 /** Lệch dưới mức này coi như khớp (độ trễ mạng), khỏi chỉnh đồng hồ. */

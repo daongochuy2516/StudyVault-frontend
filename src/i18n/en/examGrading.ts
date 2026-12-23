@@ -55,6 +55,8 @@ export const examGrading = {
     'The clock runs on the server, even if you leave the page or lose your connection. The exam is submitted automatically when time runs out.',
   'examGrading.fixed.needOnline':
     'This quiz has a fixed time limit, so you need a connection to start. Check your connection and try again.',
+  'examGrading.fixed.startLost':
+    'No reply from the server, and the clock may already be running. Press start again as soon as you are back online to enter the exam.',
   'examGrading.fixed.offlineStart':
     'This quiz now has a fixed time limit, and this exam was started without a connection, so the server cannot grade it.',
   'examGrading.fixed.gone':
