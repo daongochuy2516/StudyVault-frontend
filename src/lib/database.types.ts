@@ -1221,6 +1221,68 @@ export type Database = {
           },
         ]
       }
+      restore_requests: {
+        Row: {
+          admin_email: string
+          code_attempts: number
+          code_expires_at: string | null
+          code_hash: string | null
+          confirmed_at: string | null
+          error: string | null
+          finished_at: string | null
+          id: number
+          object_key: string
+          requested_at: string
+          requested_by: string | null
+          safety_backup: string | null
+          size_bytes: number | null
+          started_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_email: string
+          code_attempts?: number
+          code_expires_at?: string | null
+          code_hash?: string | null
+          confirmed_at?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: never
+          object_key: string
+          requested_at?: string
+          requested_by?: string | null
+          safety_backup?: string | null
+          size_bytes?: number | null
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          admin_email?: string
+          code_attempts?: number
+          code_expires_at?: string | null
+          code_hash?: string | null
+          confirmed_at?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: never
+          object_key?: string
+          requested_at?: string
+          requested_by?: string | null
+          safety_backup?: string | null
+          size_bytes?: number | null
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restore_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_settings: {
         Row: {
           created_at: string
@@ -2091,14 +2153,58 @@ export type Database = {
       reorder_spaces: { Args: { p_ids: string[] }; Returns: undefined }
       request_backup: { Args: Record<PropertyKey, never>; Returns: Json }
       reset_my_wrong: { Args: { p_quiz_id?: string }; Returns: number }
+      restore_admin_ok: { Args: { p_user: string }; Returns: boolean }
+      restore_claim: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          admin_email: string
+          id: number
+          object_key: string
+        }[]
+      }
+      restore_code_cancel: { Args: { p_id: number }; Returns: undefined }
+      restore_code_confirm: {
+        Args: {
+          p_code_hash: string
+          p_email: string
+          p_id: number
+          p_user: string
+        }
+        Returns: Json
+      }
+      restore_code_create: {
+        Args: {
+          p_code_hash: string
+          p_email: string
+          p_object_key: string
+          p_size_bytes: number
+          p_user: string
+        }
+        Returns: Json
+      }
+      restore_finish: {
+        Args: { p_error: string; p_id: number; p_ok: boolean; p_safety: string }
+        Returns: undefined
+      }
       restore_item: {
         Args: { p_item_id: string; p_new_slug?: string }
         Returns: Json
+      }
+      restore_list: { Args: { p_limit?: number }; Returns: Json }
+      restore_log: {
+        Args: {
+          p_email: string
+          p_key: string
+          p_safety: string
+          p_size_bytes: number
+        }
+        Returns: undefined
       }
       restore_space: {
         Args: { p_new_slug?: string; p_space_id: string }
         Returns: Json
       }
+      restore_sweep: { Args: Record<PropertyKey, never>; Returns: undefined }
       revoke_invite: { Args: { p_code: string }; Returns: undefined }
       save_lesson: {
         Args: { p_item_id: string; p_lesson: Json }
