@@ -173,6 +173,8 @@ function startBody(input: StartExamInput): Record<string, unknown> {
     question_ids: [...input.question_ids],
     time_limit_s: input.time_limit_s,
     config: input.config,
+    // Trang này theo giờ server và tự lưu câu trả lời: điều kiện để mở bài thi cố định thời gian (030).
+    strict: true,
   };
   if (input.client_id) body.client_id = input.client_id;
   if (input.secret) body.secret = input.secret;

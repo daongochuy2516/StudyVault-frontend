@@ -185,7 +185,8 @@ export const quizAdmin = {
   'quizAdmin.settings.timeMode.fixedHint':
     'Mọi bài thi dùng đúng số phút bạn đặt. Máy chủ giữ giờ, thoát trang giờ vẫn chạy, hết giờ tự nộp. Phải có mạng để bắt đầu.',
   'quizAdmin.settings.timeFixed': 'Số phút làm bài',
-  'quizAdmin.settings.timeFixedHint': 'Bài thi đang làm dở giữ thời gian lúc bắt đầu.',
+  'quizAdmin.settings.timeFixedHint':
+    'Bài thi đang làm dở giữ thời gian lúc bắt đầu. Bài đang làm offline sẽ không nộp được, nên đổi khi không ai đang thi.',
   'quizAdmin.settings.timeRequired': 'Nhập số phút từ 1 đến {max}.',
   'quizAdmin.settings.count': 'Số câu mặc định',
   'quizAdmin.settings.countHint': 'Gợi ý sẵn ở màn Thiết lập. Bỏ trống = tất cả.',

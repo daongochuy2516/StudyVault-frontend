@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError } from '../../../api/errors';
 import {
   classifyExamError,
   EXAM_ANSWERS_PER_CALL,
@@ -18,6 +19,8 @@ export const TIME_UP_WAIT_MS = 5_000;
 export const SAVE_DELAY_MS = 2_000;
 export const SAVE_GAP_MS = 10_000;
 export const SAVE_RETRY_MS = 15_000;
+/** Lần lưu treo quá chừng này (mạng yếu, không báo lỗi) coi như mất mạng. */
+export const SAVE_TIMEOUT_MS = 15_000;
 /** Server báo còn hơn chừng này thì đồng hồ máy chạy sai: làm tiếp. Ít hơn thì nộp. */
 const STILL_TIME_MS = 2_000;
 
@@ -27,6 +30,8 @@ export interface ExamClockOptions {
   commit: (next: Session) => void;
   /** Nộp bài đang làm (true = hết giờ). */
   finish: (timedOut: boolean) => void;
+  /** Trước khi tự nộp: lấy bản lưu mới hơn của tab khác, nếu có. */
+  adoptSaved: () => void;
 }
 
 export interface ExamClock {
@@ -42,11 +47,11 @@ interface OpenExam {
   secret?: string;
 }
 
-/** Phiên thi đang làm, đã mở trên server và có giới hạn giờ. */
+/** Phiên thi đang làm, đã mở trên server. */
 function openExam(session: Session | null): OpenExam | null {
   if (!isServerExam(session) || session.finishedAt !== null || session.exam.status !== 'open')
     return null;
-  if (!session.exam.sessionId || session.config.timeLimitSec === null) return null;
+  if (!session.exam.sessionId) return null;
   return { session, sessionId: session.exam.sessionId, secret: session.exam.secret };
 }
 
@@ -70,6 +75,15 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   });
 }
 
+/** Như `promise`, nhưng quá `ms` thì ném lỗi mạng. */
+function orNetworkError<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new ApiError('network')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 /** Câu trả lời khác bản đã lưu (`saved`: id câu → JSON lựa chọn). */
 export function unsavedAnswers(session: Session, saved: ReadonlyMap<string, string>): ExamAnswer[] {
   const answers = examAnswers(session);
@@ -77,6 +91,9 @@ export function unsavedAnswers(session: Session, saved: ReadonlyMap<string, stri
   if (saved.size === 0 && answers.every((a) => a.c === null)) return [];
   return answers.filter((a) => saved.get(a.q) !== JSON.stringify(a.c));
 }
+
+/** Không phải JSON nên luôn khác lựa chọn hiện tại. */
+const UNKNOWN = '';
 
 /** Phần lưu tự động ngoài React: một lần gửi tại một thời điểm, giãn cách, thử lại. */
 class AnswerSaver {
@@ -137,18 +154,32 @@ class AnswerSaver {
           }, delay);
   }
 
+  private forget(lot: readonly ExamAnswer[]): void {
+    for (const a of lot) this.saved.set(a.q, UNKNOWN);
+  }
+
   private async save(): Promise<void> {
-    const work = this.running ? null : this.pending();
+    if (this.running) return;
+    const work = this.pending();
     if (!work) return;
     this.running = true;
     this.lastStart = Date.now();
     const lot = work.answers.slice(0, EXAM_ANSWERS_PER_CALL);
     let next: number | null = null;
+    let failed = false;
+    const request = submitExam(
+      { session_id: this.sessionId, secret: work.exam.secret, answers: lot },
+      false,
+    );
+    // Lần gửi đã bị coi là hỏng mà về sau mới tới server có thể đè bản mới hơn: gửi lại các câu đó.
+    const settled = () => {
+      if (!failed) return;
+      this.forget(lot);
+      this.changed();
+    };
+    request.then(settled, settled);
     try {
-      const out = await submitExam(
-        { session_id: this.sessionId, secret: work.exam.secret, answers: lot },
-        false,
-      );
+      const out = await orNetworkError(request, SAVE_TIMEOUT_MS);
       if (this.stopped) return;
       if (out.final) {
         this.onSubmitted();
@@ -158,7 +189,10 @@ class AnswerSaver {
       this.onUnsaved(false);
       if (this.pending()) next = SAVE_GAP_MS;
     } catch (error) {
+      failed = true;
       if (this.stopped) return;
+      // Không rõ server đã nhận chưa: gửi lại cả khi người học đổi về lựa chọn cũ.
+      this.forget(lot);
       this.onUnsaved(true);
       const cls = classifyExamError(error);
       if (cls.kind === 'network') next = SAVE_RETRY_MS;
@@ -177,10 +211,16 @@ class AnswerSaver {
  * mạng lại, quay lại tab và mỗi phút. Quiz cố định thời gian (`strict`): thêm lưu câu trả lời lên server
  * trong lúc làm (quá hạn server chỉ chấm câu đã lưu) và tự nộp khi hết giờ dù đang ở màn nào.
  */
-export function useExamClock({ sessionRef, session, commit, finish }: ExamClockOptions): ExamClock {
-  const callbacks = useRef({ commit, finish });
+export function useExamClock({
+  sessionRef,
+  session,
+  commit,
+  finish,
+  adoptSaved,
+}: ExamClockOptions): ExamClock {
+  const callbacks = useRef({ commit, finish, adoptSaved });
   useEffect(() => {
-    callbacks.current = { commit, finish };
+    callbacks.current = { commit, finish, adoptSaved };
   });
   const endingRef = useRef(false);
   /** Phiên có câu chưa lưu được (theo session_id, để phiên sau không thừa hưởng cảnh báo). */
@@ -189,6 +229,12 @@ export function useExamClock({ sessionRef, session, commit, finish }: ExamClockO
   const exam = openExam(session);
   const sessionId = exam?.sessionId ?? null;
   const strict = exam?.session.exam?.strict === true;
+  const limited = exam !== null && exam.session.config.timeLimitSec !== null;
+
+  const finishNow = useCallback((timedOut: boolean) => {
+    callbacks.current.adoptSaved();
+    callbacks.current.finish(timedOut);
+  }, []);
 
   /** Đọc giờ server rồi chỉnh đồng hồ; server đã nộp thì chuyển sang chấm. null = không hỏi được. */
   const sync = useCallback(async (): Promise<ExamServerState | null> => {
@@ -203,19 +249,22 @@ export function useExamClock({ sessionRef, session, commit, finish }: ExamClockO
     const current = openExam(sessionRef.current);
     if (current?.sessionId !== asked.sessionId) return null;
     if (state.submitted) {
-      callbacks.current.finish((serverRemainingMs(state) ?? 1) <= 0);
+      finishNow((serverRemainingMs(state) ?? 1) <= 0);
       return state;
     }
-    const next = applyServerClock(current.session, state);
+    let next = applyServerClock(current.session, state);
+    // Bản lưu của trang cũ không có cờ: theo server, để bật tự lưu và tự nộp.
+    if (state.strict && next.exam && !next.exam.strict)
+      next = { ...next, exam: { ...next.exam, strict: true } };
     if (next !== current.session) callbacks.current.commit(next);
     return state;
-  }, [sessionRef]);
+  }, [sessionRef, finishNow]);
 
   const onTimeUp = useCallback(() => {
     if (endingRef.current) return;
     const ending = openExam(sessionRef.current);
     if (!ending || !online()) {
-      callbacks.current.finish(true);
+      finishNow(true);
       return;
     }
     endingRef.current = true;
@@ -223,9 +272,9 @@ export function useExamClock({ sessionRef, session, commit, finish }: ExamClockO
       endingRef.current = false;
       if (openExam(sessionRef.current)?.sessionId !== ending.sessionId) return;
       if (state && (serverRemainingMs(state) ?? 0) > STILL_TIME_MS) return;
-      callbacks.current.finish(true);
+      finishNow(true);
     });
-  }, [sessionRef, sync]);
+  }, [sessionRef, sync, finishNow]);
 
   useEffect(() => {
     if (sessionId === null) return;
@@ -234,6 +283,8 @@ export function useExamClock({ sessionRef, session, commit, finish }: ExamClockO
       if (document.visibilityState === 'visible') run();
     };
     run();
+    // Bài không giới hạn giờ: chỉ hỏi một lần khi mở trang.
+    if (!limited) return;
     const id = window.setInterval(run, CLOCK_SYNC_MS);
     window.addEventListener('online', run);
     document.addEventListener('visibilitychange', onVisible);
@@ -242,7 +293,7 @@ export function useExamClock({ sessionRef, session, commit, finish }: ExamClockO
       window.removeEventListener('online', run);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [sessionId, sync]);
+  }, [sessionId, limited, sync]);
 
   // Hết giờ ở màn không có QuizTimer (Thiết lập): tự nộp. Đồng hồ được chỉnh thì hẹn lại.
   const startedAt = session?.startedAt ?? 0;

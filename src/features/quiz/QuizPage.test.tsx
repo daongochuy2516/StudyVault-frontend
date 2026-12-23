@@ -187,7 +187,7 @@ vi.mock('../../api/client', () => ({
   db: () => ({
     rpc: async (fn: string, args: Record<string, unknown>) => {
       fake.rpcCalls.push({ fn, args });
-      const r = fake.exam?.handle(fn, args) ?? {
+      const r = (await fake.exam?.handle(fn, args)) ?? {
         data: null,
         error: { code: 'P0001', message: 'not_found' },
       };
@@ -1509,6 +1509,125 @@ describe('Thi cố định thời gian (D-68)', () => {
     expect(urlParams().get('view')).toBe('play');
     expect(serverSession().submittedAt).toBeNull();
     expect(seconds()).toBeGreaterThan(4 * 60);
+  });
+
+  const stored = () =>
+    JSON.parse(localStorage.getItem(sessionKey(ITEM))!) as { savedAt: number; session: Session };
+
+  it('mất phản hồi start_exam: bấm lại dùng đúng phiên cũ, không để lại phiên trống', async () => {
+    renderQuiz();
+    await wait(0);
+    const server = examServer();
+    const handle = server.handle.bind(server);
+    // Server đã mở phiên nhưng trình duyệt không nhận được phản hồi.
+    server.handle = (fn, args) => {
+      const r = handle(fn, args);
+      return fn === 'start_exam' ? NETWORK_ERROR : r;
+    };
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    expect(screen.getByText(/phải có mạng để bắt đầu/)).toBeInTheDocument();
+    expect(server.sessions.size).toBe(1);
+    server.handle = handle;
+    await wait(MIN);
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    expect(urlParams().get('view')).toBe('play');
+    expect(server.sessions.size).toBe(1);
+    expect(seconds()).toBeLessThanOrEqual(9 * 60);
+  });
+
+  it('mất phản hồi rồi bấm lại khi phiên cũ đã bị nộp thay: mở bài mới', async () => {
+    renderQuiz();
+    await wait(0);
+    const server = examServer();
+    const handle = server.handle.bind(server);
+    server.handle = (fn, args) => {
+      const r = handle(fn, args);
+      return fn === 'start_exam' ? NETWORK_ERROR : r;
+    };
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    server.handle = handle;
+    serverSession().submittedAt = new Date().toISOString();
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu/ }));
+    await wait(10);
+    expect(urlParams().get('view')).toBe('play');
+    expect(server.sessions.size).toBe(2);
+  });
+
+  it('bản lưu thiếu cờ strict và giới hạn giờ: lấy lại từ server, tự lưu chạy', async () => {
+    const view = await startExam();
+    view.unmount();
+    const raw = stored();
+    delete raw.session.exam!.strict;
+    raw.session.config.timeLimitSec = null;
+    localStorage.setItem(sessionKey(ITEM), JSON.stringify(raw));
+    renderQuiz('?view=play');
+    await wait(1_100);
+    expect(seconds()).toBeLessThanOrEqual(600);
+    expect(stored().session.exam?.strict).toBe(true);
+    pick(/Phạm trù triết học/);
+    await wait(12_000);
+    expect(serverSession().answers.get('q1')).toBe('a');
+  });
+
+  it('tab để quên tự nộp: dùng bài mới nhất của tab kia, không đè câu trả lời cũ', async () => {
+    await startExam();
+    pick(/Năng lượng/);
+    await wait(5_000);
+    // Tab kia đổi sang câu đúng rồi ghi bản lưu.
+    const raw = stored();
+    raw.session.answers = { q1: 'a', q2: 'b' };
+    raw.savedAt = Date.now() + 1;
+    localStorage.setItem(sessionKey(ITEM), JSON.stringify(raw));
+    await wait(10 * MIN);
+    expect(screen.getByText('Bạn trả lời đúng 2/4 câu.')).toBeInTheDocument();
+  });
+
+  it('lần lưu bị treo: báo chưa lưu rồi gửi lại', async () => {
+    await startExam();
+    const server = examServer();
+    const handle = server.handle.bind(server);
+    server.handle = (fn, args) =>
+      fn === 'submit_exam'
+        ? (new Promise(() => undefined) as unknown as ReturnType<typeof handle>)
+        : handle(fn, args);
+    pick(/Phạm trù triết học/);
+    await wait(2_100);
+    expect(screen.queryByTestId('exam-unsaved')).toBeNull();
+    await wait(15_100);
+    expect(screen.getByTestId('exam-unsaved')).toBeInTheDocument();
+    server.handle = handle;
+    await wait(15_100);
+    expect(screen.queryByTestId('exam-unsaved')).toBeNull();
+    expect(serverSession().answers.get('q1')).toBe('a');
+  });
+
+  it('lưu hỏng rồi chọn lại đáp án cũ: vẫn gửi lại và tắt cảnh báo', async () => {
+    await startExam();
+    pick(/Phạm trù triết học/);
+    await wait(2_100);
+    examServer().intercept = (fn) => (fn === 'submit_exam' ? NETWORK_ERROR : null);
+    pick(/Năng lượng/);
+    await wait(10_100);
+    expect(screen.getByTestId('exam-unsaved')).toBeInTheDocument();
+    pick(/Phạm trù triết học/);
+    examServer().intercept = null;
+    await wait(15_100);
+    expect(screen.queryByTestId('exam-unsaved')).toBeNull();
+    expect(serverSession().answers.get('q1')).toBe('a');
+  });
+
+  it('phiên không còn trên server: nói đúng lý do, không gửi tạo muộn', async () => {
+    const view = await startExam();
+    view.unmount();
+    examServer().sessions.clear();
+    vi.setSystemTime(Date.now() + 13 * 60 * MIN);
+    renderQuiz();
+    await wait(1_000);
+    expect(screen.getByText(/không còn trên máy chủ/)).toBeInTheDocument();
+    expect(calls('submit_exam')).toHaveLength(1);
   });
 
   it('quay lại sau khi quá hạn: server chỉ chấm câu đã lưu, báo tự nộp', async () => {

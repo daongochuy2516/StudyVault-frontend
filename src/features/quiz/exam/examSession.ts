@@ -12,10 +12,12 @@ import { examResultKey } from '../../../api/exams';
 import {
   elapsedSec,
   isBlank,
+  loadSession,
   type Choice,
   type ExamGrade,
   type ExamState,
   type Session,
+  type StorageLike,
 } from '../engine';
 import {
   attemptConfig,
@@ -101,6 +103,22 @@ export function examSubmitInput(
     };
   }
   return input;
+}
+
+/**
+ * Bản lưu trên máy của đúng phiên thi này do tab khác ghi sau lần ghi cuối của tab này (`since`), null
+ * khi không có. Tab để quên không được nộp câu trả lời cũ đè lên bài đang làm ở tab kia.
+ */
+export function newerSavedExam(
+  storage: StorageLike,
+  session: Session | null,
+  owner: string,
+  since: number,
+): Session | null {
+  if (!isServerExam(session) || !session.exam.sessionId) return null;
+  const saved = loadSession(storage, session.itemId, owner);
+  if (!saved || saved.savedAt <= since) return null;
+  return saved.session.exam?.sessionId === session.exam.sessionId ? saved.session : null;
 }
 
 /** Lệch dưới mức này coi như khớp (độ trễ mạng), khỏi chỉnh đồng hồ. */

@@ -53,6 +53,7 @@ import {
   examStartInput,
   isServerExam,
   isStrictOpen,
+  newerSavedExam,
   withGrade,
 } from './exam/examSession';
 import { GradingPanel, rateLimitedMessage } from './exam/GradingPanel';
@@ -419,11 +420,15 @@ function QuizPlayerCore({
     if (params.rawView !== null && params.rawView !== view) setView(view, { replace: true });
   }, [params.rawView, view, setView]);
 
+  /** Lần cuối tab này ghi phiên; bản lưu mới hơn là của tab khác. */
+  const savedAtRef = useRef(0);
   const commit = useCallback(
     (next: Session | null) => {
       sessionRef.current = next;
       setSession(next);
-      if (next) saveSession(storage, next, undefined, owner);
+      const now = Date.now();
+      savedAtRef.current = now;
+      if (next) saveSession(storage, next, now, owner);
       else clearSession(storage, itemId, owner);
     },
     [itemId, owner, storage],
@@ -466,6 +471,9 @@ function QuizPlayerCore({
     [commit, questionsById, progress],
   );
 
+  /** Bài cố định thời gian vừa mở mà không nhận được phản hồi của start_exam. */
+  const lostStart = useRef<{ key: string; session: Session } | null>(null);
+
   async function start(requested: SessionConfig) {
     if (starting) return;
     // Bài thi cố định thời gian đang chạy trên server: làm nốt, không ghi đè bằng phiên khác.
@@ -499,12 +507,18 @@ function QuizPlayerCore({
         exam: { status: 'open', ...(isAccount ? {} : { secret: newExamSecret() }) },
       };
       const fixedTime = fixedTimeMin(quiz.settings) !== null;
+      const startKey = JSON.stringify([config, quiz.updated_at]);
+      const lost = lostStart.current?.key === startKey ? lostStart.current.session : null;
+      if (lost) next = lost;
       // Có mạng: mở phiên trên server ngay (bị từ chối thì biết trước khi làm). Mất mạng: làm
       // offline, server tạo phiên muộn lúc nộp (thời gian do máy báo).
       if (typeof navigator === 'undefined' || navigator.onLine !== false) {
         setStarting(true);
         try {
           const opened = await startExam(examStartInput(next));
+          lostStart.current = null;
+          // Lần bấm trước đã mở phiên mà mất phản hồi, nay phiên đó quá hạn: mở bài mới.
+          if (lost && opened.submitted) return await start(requested);
           next = applyExamStart(next, opened);
           if (opened.submitted) {
             next = { ...finish(next), exam: { ...next.exam!, status: 'pending' } };
@@ -516,6 +530,8 @@ function QuizPlayerCore({
             return;
           }
           if (cls.kind !== 'network' || fixedTime) {
+            // Server có thể đã mở phiên: lần bấm sau dùng lại khoá để không bỏ lại phiên trống.
+            lostStart.current = cls.kind === 'network' ? { key: startKey, session: next } : null;
             notify.error(
               t(cls.kind === 'network' ? 'examGrading.fixed.needOnline' : errorKey(error)),
             );
@@ -607,7 +623,11 @@ function QuizPlayerCore({
     [commit, quiz, keyed, progress, policy, notify, setView],
   );
 
-  const clock = useExamClock({ sessionRef, session, commit, finish: finishNow });
+  const adoptSaved = useCallback(() => {
+    const newer = newerSavedExam(storage, sessionRef.current, owner, savedAtRef.current);
+    if (newer) commit(newer);
+  }, [storage, owner, commit]);
+  const clock = useExamClock({ sessionRef, session, commit, finish: finishNow, adoptSaved });
 
   const result = useMemo(() => {
     if (!session || session.finishedAt === null) return null;

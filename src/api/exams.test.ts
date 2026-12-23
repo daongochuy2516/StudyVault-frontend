@@ -82,6 +82,7 @@ describe('startExam', () => {
         secret: 'f'.repeat(64),
         question_ids: ['q1', 'q2'],
         time_limit_s: null,
+        strict: true,
         config: { mode: 'exam' },
       },
     });

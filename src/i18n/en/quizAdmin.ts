@@ -195,7 +195,8 @@ export const quizAdmin = {
   'quizAdmin.settings.timeMode.fixedHint':
     'Every exam uses exactly the time you set. The server keeps the clock, it keeps running if the learner leaves the page, and the exam is submitted automatically at the end. A connection is needed to start.',
   'quizAdmin.settings.timeFixed': 'Exam length (minutes)',
-  'quizAdmin.settings.timeFixedHint': 'Exams already in progress keep the time they started with.',
+  'quizAdmin.settings.timeFixedHint':
+    'Exams already in progress keep the time they started with. Exams being taken offline can no longer be submitted, so switch when nobody is taking the exam.',
   'quizAdmin.settings.timeRequired': 'Enter a number of minutes from 1 to {max}.',
   'quizAdmin.settings.count': 'Default number of questions',
   'quizAdmin.settings.countHint': 'Prefilled on the Setup screen. Leave blank for all.',

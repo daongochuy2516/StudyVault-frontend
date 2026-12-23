@@ -102,6 +102,7 @@ async function gradeOnce(ctx: GraderContext): Promise<void> {
       cls.kind === 'permanent' &&
       cls.code === 'not_found' &&
       sessionId &&
+      !current.exam.strict &&
       ctx.lazyRetried !== sessionId
     ) {
       ctx.lazyRetried = sessionId;
@@ -110,8 +111,10 @@ async function gradeOnce(ctx: GraderContext): Promise<void> {
       await gradeOnce(ctx);
       return;
     }
-    const reason =
+    let reason =
       cls.kind === 'forbidden' ? (cls.reason ? `forbidden:${cls.reason}` : 'forbidden') : cls.code;
+    // Bài cố định thời gian không tạo muộn lại được (server giữ giờ bắt đầu).
+    if (reason === 'not_found' && current.exam.strict) reason = 'not_found:exam_gone';
     ctx.callbacks.commit({
       ...current,
       exam: { ...current.exam, status: 'failed', failure: reason },

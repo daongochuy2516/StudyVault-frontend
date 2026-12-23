@@ -161,6 +161,12 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
       switch (fn) {
         case 'start_exam': {
           const payload = args.p_payload as Record<string, unknown>;
+          if (
+            !find(payload) &&
+            fixedTimeMin(getQuiz().settings) !== null &&
+            payload.strict !== true
+          )
+            return forbiddenError('exam_server_only');
           const id = find(payload) ?? create(payload, false);
           const s = server.sessions.get(id)!;
           return {
