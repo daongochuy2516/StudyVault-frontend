@@ -21,6 +21,7 @@ export const space = {
   'space.itemsEmptyBody': 'This space has no content yet. Check back later.',
   'space.itemsEmptyAdmin': 'Add quizzes, lessons or links on the edit page.',
   'space.ungrouped': 'Other',
+  'space.contents': 'Contents',
   'space.itemDetails': 'View notes',
   'space.backToHome': 'Back to home',
 

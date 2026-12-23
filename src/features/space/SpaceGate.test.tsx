@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item } from '../../api/items';
@@ -169,6 +169,20 @@ describe('SpaceGate', () => {
       '/s/triet/wiki',
     );
     expect(screen.queryByText('Nháp')).not.toBeInTheDocument();
+  });
+
+  it('một nhóm không tên gọi là "Nội dung"; lẫn với nhóm có tên thì gọi là "Khác"', () => {
+    const loose = item({ slug: 'a', title: 'Bài lẻ', type: 'lesson' });
+    h.items = ok([loose]);
+    renderAt('/s/triet');
+    expect(screen.getByRole('region', { name: 'Nội dung' })).toHaveTextContent('1 mục');
+    cleanup();
+
+    h.items = ok([loose, item({ slug: 'b', title: 'B', type: 'lesson', group_label: 'Chương 1' })]);
+    renderAt('/s/triet');
+    expect(screen.getByRole('region', { name: 'Khác' })).toHaveTextContent('Bài lẻ');
+    expect(screen.getByRole('region', { name: 'Chương 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Nội dung' })).not.toBeInTheDocument();
   });
 
   it('admin thấy mục nháp có nhãn và nút sửa', () => {

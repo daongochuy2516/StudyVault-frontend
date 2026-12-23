@@ -356,7 +356,7 @@ function CoverSection({ space }: { space: Space }) {
               accentClasses(toAccent(space.accent)).soft,
             )}
           >
-            <span className="rounded-full bg-bg/80 px-3 py-1 text-muted">
+            <span className="rounded-lg bg-bg/80 px-3 py-1 text-muted">
               {t('admin.cover.empty')}
             </span>
           </div>

@@ -199,7 +199,7 @@ function Notice({
 }) {
   return (
     <div className="space-y-3 text-center">
-      <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+      <div className="mx-auto flex size-12 items-center justify-center rounded-lg bg-accent-soft text-accent">
         {icon}
       </div>
       <h2 className="text-lg font-semibold">{title}</h2>

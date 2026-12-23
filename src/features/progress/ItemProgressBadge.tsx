@@ -12,7 +12,7 @@ export function ItemProgressBadge({ progress }: { progress: SpaceItemProgress })
   if (progress.type === 'lesson') {
     if (progress.completed_at !== null) {
       return (
-        <span className="mt-1 flex flex-wrap gap-1.5">
+        <span className="flex flex-wrap gap-1.5">
           <Badge tone="success" icon={<CircleCheck className="size-3" aria-hidden="true" />}>
             {t('progress.space.done')}
           </Badge>
@@ -21,7 +21,7 @@ export function ItemProgressBadge({ progress }: { progress: SpaceItemProgress })
     }
     if (progress.ratio === null) return null;
     return (
-      <span className="mt-1 flex flex-wrap gap-1.5">
+      <span className="flex flex-wrap gap-1.5">
         <Badge tone="accent">
           {t('progress.space.read', { pct: Math.round(progress.ratio * 100) })}
         </Badge>
@@ -31,7 +31,7 @@ export function ItemProgressBadge({ progress }: { progress: SpaceItemProgress })
 
   const seen = Math.min(progress.seen_count, progress.question_count);
   return (
-    <span className="mt-1 flex flex-wrap gap-1.5">
+    <span className="flex flex-wrap gap-1.5">
       {progress.best_score_pct !== null && (
         <Badge tone="success">{t('progress.space.best', { pct: progress.best_score_pct })}</Badge>
       )}

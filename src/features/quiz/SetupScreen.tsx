@@ -164,7 +164,7 @@ function Chip({
       aria-pressed={pressed}
       onClick={onClick}
       className={cx(
-        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors sm:min-h-9',
+        'inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-4 text-sm font-medium transition-colors sm:min-h-9',
         pressed
           ? 'border-accent bg-accent-soft text-accent'
           : 'border-border bg-surface text-text hover:bg-surface-2',

@@ -139,7 +139,7 @@ export function ReviewScreen({
             aria-pressed={active === f}
             onClick={() => onFilter(f)}
             className={cx(
-              'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors sm:h-9',
+              'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-4 text-sm font-medium transition-colors sm:h-9',
               active === f
                 ? 'border-accent bg-accent text-accent-fg'
                 : 'border-border bg-surface text-text hover:bg-surface-2',

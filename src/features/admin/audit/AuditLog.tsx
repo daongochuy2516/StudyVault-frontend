@@ -493,11 +493,11 @@ export function AuditLog({ spaceId }: { spaceId?: string }) {
       {(filters.actor || filtered) && (
         <div className="flex flex-wrap items-center gap-2">
           {filters.actor && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-0.5 pl-3 text-sm text-accent">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-accent-soft py-0.5 pr-0.5 pl-3 text-sm text-accent">
               {t('audit.filter.actor', { name: actorLabel })}
               <button
                 type="button"
-                className="inline-flex size-11 items-center justify-center rounded-full hover:bg-surface-2 sm:size-7"
+                className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-surface-2 sm:size-7"
                 aria-label={t('audit.filter.removeActor')}
                 data-tooltip={t('audit.filter.removeActor')}
                 onClick={() => set('actor', null)}

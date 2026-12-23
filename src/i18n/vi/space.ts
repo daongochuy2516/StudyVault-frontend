@@ -20,6 +20,7 @@ export const space = {
   'space.itemsEmptyBody': 'Không gian này chưa có nội dung. Quay lại sau nhé.',
   'space.itemsEmptyAdmin': 'Thêm quiz, bài học hay liên kết trong trang sửa.',
   'space.ungrouped': 'Khác',
+  'space.contents': 'Nội dung',
   'space.itemDetails': 'Xem ghi chú',
   'space.backToHome': 'Về trang chủ',
 

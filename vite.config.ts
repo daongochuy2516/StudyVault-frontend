@@ -126,7 +126,7 @@ function svMigrations(): Plugin {
   sandbox, Turnstile): dữ liệu người dùng offline chỉ nằm trong IndexedDB (src/lib/offline).
 */
 const THEME_COLOR = '#2b55c6'; // --accent (xanh mực), src/index.css
-const BACKGROUND_COLOR = '#fafafa'; // --bg sáng
+const BACKGROUND_COLOR = '#f3f5f7'; // --bg sáng
 
 /** Module không precache (và không đi tiếp vào các chunk chỉ chúng kéo theo). */
 const NOT_PRECACHED =

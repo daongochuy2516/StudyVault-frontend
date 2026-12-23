@@ -62,7 +62,7 @@ export function TagInput({ label, value, onChange, suggestions = [], hint, error
           {value.map((tag) => (
             <li
               key={tag}
-              className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft pl-3 text-sm text-accent"
+              className="inline-flex items-center gap-0.5 rounded-lg bg-accent-soft pl-3 text-sm text-accent"
             >
               {tag}
               <button
@@ -70,7 +70,7 @@ export function TagInput({ label, value, onChange, suggestions = [], hint, error
                 onClick={() => onChange(value.filter((x) => x !== tag))}
                 aria-label={t('quizAdmin.tags.remove', { tag })}
                 data-tooltip={t('quizAdmin.tags.remove', { tag })}
-                className="inline-flex size-11 items-center justify-center rounded-full hover:bg-surface-2 sm:size-7"
+                className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-surface-2 sm:size-7"
               >
                 <X className="size-3.5" aria-hidden="true" />
               </button>
@@ -106,7 +106,7 @@ export function TagInput({ label, value, onChange, suggestions = [], hint, error
               key={s}
               type="button"
               onClick={() => add(s)}
-              className="inline-flex h-11 items-center rounded-full border border-border bg-surface px-3 text-xs text-text transition-colors hover:bg-surface-2 sm:h-7"
+              className="inline-flex h-11 items-center rounded-lg border border-border bg-surface px-3 text-xs text-text transition-colors hover:bg-surface-2 sm:h-7"
             >
               {s}
             </button>

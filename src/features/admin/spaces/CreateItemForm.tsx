@@ -143,7 +143,7 @@ export function CreateItemForm({
                   key={g}
                   type="button"
                   onClick={() => setGroup(g)}
-                  className="inline-flex h-11 items-center rounded-full border border-border bg-surface px-3 text-xs text-text transition-colors hover:bg-surface-2 sm:h-7"
+                  className="inline-flex h-11 items-center rounded-lg border border-border bg-surface px-3 text-xs text-text transition-colors hover:bg-surface-2 sm:h-7"
                 >
                   {g}
                 </button>

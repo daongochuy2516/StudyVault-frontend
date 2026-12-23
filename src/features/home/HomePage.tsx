@@ -1,10 +1,10 @@
-import { History, Library, Plus } from 'lucide-react';
+import { Library, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useSiteSettings } from '../../api/settings';
 import { useHomeSpaces, type HomeSpace } from '../../api/spaces';
 import { useAuth } from '../../auth/AuthContext';
-import { ButtonLink, EmptyState, LoadError, PageSkeleton } from '../../components/ui';
+import { ButtonLink, EmptyState, LoadError, PageSkeleton, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { markdownToPlainText } from '../space/plainText';
@@ -13,22 +13,32 @@ import { AccessBadge, ItemTypeIcon, SpaceCover, itemTypeLabel } from '../space/s
 
 const RECENT_SHOWN = 3;
 
+/** Thẻ nằm ngang: bìa bên trái, chữ bên phải. Thấp hơn thẻ bìa trên nên thấy được nhiều không gian. */
 function SpaceCard({ space }: { space: HomeSpace }) {
   const description = markdownToPlainText(space.description_md);
   return (
     <li>
       <Link
         to={`/s/${space.slug}`}
-        className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-accent"
+        className="group flex h-full min-h-28 overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-accent"
       >
-        <SpaceCover space={space} className="h-28 w-full sm:aspect-video sm:h-auto" />
-        <div className="flex flex-1 flex-col gap-2 p-4">
-          <h3 className="font-semibold text-text group-hover:text-accent">{space.title}</h3>
+        {/* Ảnh đặt tuyệt đối: chiều cao thẻ theo chữ, không theo tỉ lệ ảnh. */}
+        <span className="relative w-24 shrink-0 border-r border-border sm:w-28">
+          <SpaceCover
+            space={space}
+            className="absolute inset-0 size-full"
+            iconClassName="text-3xl"
+          />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
+          <h3 className="line-clamp-2 font-semibold break-words text-text group-hover:text-accent">
+            {space.title}
+          </h3>
           {description && <p className="line-clamp-2 text-sm text-muted">{description}</p>}
-          <div className="mt-auto flex items-center gap-3 pt-1">
+          <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5">
             <AccessBadge visibility={space.visibility} />
             {space.item_count > 0 && (
-              <span className="text-xs text-muted">
+              <span className="text-xs text-muted tabular-nums">
                 {t('home.itemCount', { n: space.item_count })}
               </span>
             )}
@@ -39,26 +49,41 @@ function SpaceCard({ space }: { space: HomeSpace }) {
   );
 }
 
+// Class viết nguyên chuỗi; ít mục hơn thì chia ít cột để không chừa ô trống.
+const RECENT_COLS = ['sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3'];
+
+/** "Tiếp tục học": một dải liền, mỗi mục một ô; dưới 640px xếp thành hàng. */
 function RecentList({ entries }: { entries: RecentEntry[] }) {
   return (
-    <section aria-labelledby="home-recent" className="space-y-3">
-      <h2 id="home-recent" className="flex items-center gap-2 text-lg font-semibold">
-        <History className="size-5 text-muted" aria-hidden="true" />
+    <section
+      aria-labelledby="home-recent"
+      className="overflow-hidden rounded-lg border border-border bg-surface"
+    >
+      <h2
+        id="home-recent"
+        className="border-b border-border bg-surface-2 px-3 py-2 text-sm font-semibold"
+      >
         {t('home.recentHeading')}
       </h2>
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <ul
+        className={cx(
+          'grid grid-cols-1 divide-y divide-border sm:divide-x sm:divide-y-0',
+          RECENT_COLS[entries.length - 1],
+        )}
+      >
         {entries.map((e) => (
-          <li key={`${e.spaceSlug}/${e.itemSlug}`}>
+          <li key={`${e.spaceSlug}/${e.itemSlug}`} className="min-w-0">
             <Link
               to={`/s/${e.spaceSlug}/${e.itemSlug}`}
-              className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-2"
+              // Viền focus vẽ vào trong: khung ngoài cắt phần tràn.
+              className="group flex h-full min-h-14 items-center gap-3 px-3 py-2.5 transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2"
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                <ItemTypeIcon type={e.itemType} />
-              </span>
+              <ItemTypeIcon type={e.itemType} className="shrink-0 text-accent" />
               <span className="min-w-0">
                 <span className="sr-only">{itemTypeLabel(e.itemType)}: </span>
-                <span className="block truncate font-medium">{e.itemTitle}</span>
+                <span className="block truncate font-medium group-hover:text-accent">
+                  {e.itemTitle}
+                </span>
                 <span className="block truncate text-xs text-muted">
                   {t('home.recentIn', { space: e.spaceTitle })}
                 </span>
@@ -98,7 +123,7 @@ function SpaceGrid({ canCreate }: { canCreate: boolean }) {
     );
   }
   return (
-    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
       {query.data.map((s) => (
         <SpaceCard key={s.id} space={s} />
       ))}
@@ -121,10 +146,10 @@ export function HomePage() {
   );
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-semibold sm:text-3xl">{t('home.title')}</h1>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-2xl font-semibold">{t('home.title')}</h1>
           <p className="text-muted">{tagline}</p>
         </div>
         {canCreateSpace && (
@@ -145,7 +170,7 @@ export function HomePage() {
         <>
           {recent.length > 0 && <RecentList entries={recent} />}
           <section aria-labelledby="home-spaces" className="space-y-3">
-            <h2 id="home-spaces" className="text-lg font-semibold">
+            <h2 id="home-spaces" className="text-base font-semibold">
               {t('home.spacesHeading')}
             </h2>
             <SpaceGrid canCreate={canCreateSpace} />

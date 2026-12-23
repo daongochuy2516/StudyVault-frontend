@@ -19,14 +19,14 @@ export function PageSkeleton({ variant = 'list', className }: PageSkeletonProps)
       {variant === 'list' && (
         <div className="flex flex-col gap-2" aria-hidden="true">
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className={cx(block, 'h-16 w-full')} />
+            <div key={i} className={cx(block, 'h-12 w-full')} />
           ))}
         </div>
       )}
       {variant === 'grid' && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className={cx(block, 'h-36 w-full rounded-2xl')} />
+            <div key={i} className={cx(block, 'h-28 w-full')} />
           ))}
         </div>
       )}

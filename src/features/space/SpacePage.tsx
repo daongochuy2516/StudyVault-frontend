@@ -31,33 +31,43 @@ function ItemRow({
   const detailHref = `/s/${spaceSlug}/${item.slug}`;
   const url = item.type === 'link' ? safeHttpUrl(item.links?.url) : null;
 
+  // Đã làm dở thì huy hiệu "Đã làm x/y câu" nói rồi, không lặp số câu.
+  const started = progress?.type === 'quiz' && progress.seen_count > 0;
+  const questionCount = item.type === 'quiz' && !started ? (item.quizzes?.question_count ?? 0) : 0;
+
+  // Từ 640px chỉ số và tiến độ đứng thành cột phải; dưới đó xuống dòng dưới tiêu đề.
   const content = (
     <>
-      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-        <ItemTypeIcon type={item.type} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="sr-only">{itemTypeLabel(item.type)}: </span>
-        <span className="block font-medium text-text">{item.title}</span>
-        {item.summary && (
-          <span className="mt-0.5 line-clamp-2 block text-sm text-muted">{item.summary}</span>
-        )}
-        {url && <span className="mt-0.5 block truncate text-xs text-muted">{url.hostname}</span>}
-        {item.type === 'quiz' && item.quizzes && item.quizzes.question_count > 0 && (
-          <span className="mt-0.5 block text-xs text-muted">
-            {t('quiz.questionCount', { n: formatCount(item.quizzes.question_count) })}
+      <ItemTypeIcon type={item.type} className="mt-0.5 shrink-0 text-accent" />
+      <span className="min-w-0 flex-1 sm:flex sm:items-start sm:gap-4">
+        <span className="block min-w-0 flex-1">
+          <span className="sr-only">{itemTypeLabel(item.type)}: </span>
+          <span className="block font-medium break-words text-text group-hover:text-accent">
+            {item.title}
+          </span>
+          {item.summary && (
+            <span className="mt-0.5 line-clamp-2 block text-sm text-muted">{item.summary}</span>
+          )}
+        </span>
+        {(url || questionCount > 0 || progress) && (
+          <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted tabular-nums sm:mt-0 sm:min-h-6 sm:max-w-[50%] sm:justify-end">
+            {progress && <ItemProgressBadge progress={progress} />}
+            {url && <span className="max-w-full truncate">{url.hostname}</span>}
+            {questionCount > 0 && (
+              <span>{t('quiz.questionCount', { n: formatCount(questionCount) })}</span>
+            )}
           </span>
         )}
-        {progress && <ItemProgressBadge progress={progress} />}
       </span>
     </>
   );
 
+  // Viền focus vẽ vào trong: khung nhóm cắt phần tràn.
   const rowLink =
-    'flex min-h-14 min-w-0 flex-1 items-start gap-3 rounded-xl p-3 transition-colors hover:bg-surface-2';
+    'group flex min-h-12 min-w-0 flex-1 items-start gap-3 px-3 py-2.5 transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2';
 
   return (
-    <li className={cx('flex items-center gap-1', isDraft && 'opacity-60')}>
+    <li className={cx('flex items-center gap-1 pr-2', isDraft && 'opacity-60')}>
       {url ? (
         // Mục link: bấm cả hàng là mở trang ngoài (đỡ một bước), ghi chú xem ở nút phụ.
         <a href={url.href} target="_blank" rel="noopener noreferrer" className={rowLink}>
@@ -143,24 +153,26 @@ function SpaceItems({ access, canEdit }: { access: GateAccess; canEdit: boolean 
 
   const groups = groupItems(query.data);
   const editHref = canEdit ? `/admin/spaces/${space.id}?tab=items` : null;
-  // Chỉ có một nhóm không tên thì bỏ tiêu đề nhóm; có nhiều nhóm thì nhóm không tên gọi là "Khác".
-  const showHeadings = groups.length > 1 || groups[0]?.label != null;
+  // Một nhóm duy nhất không tên gọi là "Nội dung"; có nhiều nhóm thì nhóm không tên gọi là "Khác".
+  const unnamed = groups.length > 1 ? t('space.ungrouped') : t('space.contents');
 
   const render = (progress: ProgressMap | undefined) => (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {groups.map((g, i) => (
-        // Chỉ đặt tên cho section khi có tiêu đề nhóm: một nhóm duy nhất không tên mà đọc là
-        // "Khác" thì vô nghĩa.
         <section
           key={g.label ?? ''}
-          aria-labelledby={showHeadings ? `space-group-${i}` : undefined}
+          aria-labelledby={`space-group-${i}`}
+          className="overflow-hidden rounded-lg border border-border bg-surface"
         >
-          {showHeadings && (
-            <h2 id={`space-group-${i}`} className="mb-2 px-3 text-sm font-medium text-muted">
-              {g.label ?? t('space.ungrouped')}
+          <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-2 px-3 py-2">
+            <h2 id={`space-group-${i}`} className="min-w-0 text-sm font-semibold break-words">
+              {g.label ?? unnamed}
             </h2>
-          )}
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-surface p-1">
+            <span className="shrink-0 text-xs text-muted tabular-nums">
+              {t('home.itemCount', { n: g.items.length })}
+            </span>
+          </div>
+          <ul className="divide-y divide-border">
             {g.items.map((item) => (
               <ItemRow
                 key={item.id}
@@ -180,7 +192,7 @@ function SpaceItems({ access, canEdit }: { access: GateAccess; canEdit: boolean 
   return <WithSpaceProgress spaceId={space.id}>{render}</WithSpaceProgress>;
 }
 
-/** Trang không gian (P1-23): bìa, tiêu đề, mô tả, danh sách mục theo nhóm. */
+/** Trang không gian (P1-23): tiêu đề trên cùng, giới thiệu (bìa + mô tả) cạnh danh sách mục. */
 export function SpacePage({ access }: { access: GateAccess }) {
   const { space } = access;
   // space_access.can_edit = can_edit_space(): admin, chủ không gian hoặc biên tập viên cùng sửa
@@ -188,46 +200,61 @@ export function SpacePage({ access }: { access: GateAccess }) {
   const { isAdmin } = useAuth();
   const canEdit = access.can_edit === true || (access.can_edit === undefined && isAdmin);
 
+  const hasAbout = Boolean(space.cover_path || space.description_md);
+
   return (
-    <article className="space-y-6">
-      <header className="overflow-hidden rounded-2xl border border-border bg-surface">
-        {space.cover_path ? (
-          <SpaceCover space={space} className="aspect-[2/1] w-full sm:aspect-[3/1]" />
-        ) : (
-          // Không có bìa: dải nền nhạt màu không gian, icon đã nằm cạnh tiêu đề nên không lặp ở đây.
-          <div
-            aria-hidden="true"
-            className={cx('h-12 w-full sm:h-16', accentClasses(toAccent(space.accent)).soft)}
-          />
-        )}
-        <div className="space-y-3 p-5 sm:p-6">
-          <div className="flex flex-wrap items-start gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-xl text-text">
-              <SpaceIcon space={space} />
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <h1 className="text-2xl font-semibold break-words sm:text-3xl">{space.title}</h1>
-              <div className="flex flex-wrap gap-2">
-                <AccessBadge visibility={space.visibility} />
-                {space.status === 'draft' && <Badge tone="warning">{t('space.draft')}</Badge>}
-              </div>
-            </div>
-            {canEdit && (
-              <ButtonLink
-                to={`/admin/spaces/${space.id}`}
-                variant="secondary"
-                size="sm"
-                icon={<Pencil className="size-4" aria-hidden="true" />}
-              >
-                {t('space.edit')}
-              </ButtonLink>
-            )}
+    <article className="space-y-5">
+      <header className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
+        <span
+          className={cx(
+            'flex size-11 shrink-0 items-center justify-center rounded-lg text-xl text-text',
+            accentClasses(toAccent(space.accent)).soft,
+          )}
+        >
+          <SpaceIcon space={space} />
+        </span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <h1 className="text-2xl font-semibold break-words">{space.title}</h1>
+          <div className="flex flex-wrap gap-2">
+            <AccessBadge visibility={space.visibility} />
+            {space.status === 'draft' && <Badge tone="warning">{t('space.draft')}</Badge>}
           </div>
-          {space.description_md && <MarkdownView>{space.description_md}</MarkdownView>}
         </div>
+        {canEdit && (
+          <ButtonLink
+            to={`/admin/spaces/${space.id}`}
+            variant="secondary"
+            size="sm"
+            icon={<Pencil className="size-4" aria-hidden="true" />}
+          >
+            {t('space.edit')}
+          </ButtonLink>
+        )}
       </header>
 
-      <SpaceItems access={access} canEdit={canEdit} />
+      <div
+        className={cx(
+          'grid grid-cols-1 items-start gap-5',
+          hasAbout && 'lg:grid-cols-[18rem_minmax(0,1fr)]',
+        )}
+      >
+        {hasAbout && (
+          <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface">
+            {space.cover_path && (
+              <SpaceCover
+                space={space}
+                className="aspect-[5/2] w-full sm:aspect-[4/1] lg:aspect-video"
+              />
+            )}
+            {space.description_md && (
+              <MarkdownView className="p-3 text-sm">{space.description_md}</MarkdownView>
+            )}
+          </div>
+        )}
+        <div className="min-w-0">
+          <SpaceItems access={access} canEdit={canEdit} />
+        </div>
+      </div>
     </article>
   );
 }

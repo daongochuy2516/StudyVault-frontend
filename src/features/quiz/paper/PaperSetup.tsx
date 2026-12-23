@@ -222,7 +222,7 @@ export function PaperSetup({
                   aria-pressed={timeMin === m}
                   onClick={() => onTimeMin(m)}
                   className={cx(
-                    'inline-flex h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors sm:h-9',
+                    'inline-flex h-11 items-center rounded-lg border px-4 text-sm font-medium transition-colors sm:h-9',
                     timeMin === m
                       ? 'border-accent bg-accent text-accent-fg'
                       : 'border-border bg-surface text-text hover:bg-surface-2',

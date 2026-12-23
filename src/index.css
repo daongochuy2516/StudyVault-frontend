@@ -6,15 +6,15 @@
 */
 :root {
   /*
-    Bàn làm bài: nền xám than trung tính (không ám tím), màu nhấn xanh mực bút bi, đỏ bút chấm
-    cho sai / nguy hiểm. Xem quyết định unslop 2026-12 trong 12-decisions.
+    Bàn làm bài: nền ngả xanh đá, góc gần vuông (D-63), màu nhấn xanh mực bút bi, đỏ bút chấm
+    cho sai / nguy hiểm (D-60). Dùng chung cho trang học và khung quản trị.
   */
-  --bg: #fafafa;
+  --bg: #f3f5f7;
   --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --border: #e4e4e7;
+  --surface-2: #eaeef2;
+  --border: #d6dce3;
   --text: #171717;
-  --muted: #5c5c63;
+  --muted: #54606c;
   --accent: #2b55c6;
   --accent-hover: #2347a8;
   --accent-fg: #ffffff;
@@ -25,23 +25,28 @@
   --ring: #2b55c6;
   /* Nền trang PDF / trang in: luôn sáng như giấy, kể cả theme tối. */
   --paper: #ffffff;
-  /* Cao của nút / ô nhập từ 640px và bo góc của Badge: khung quản trị thu nhỏ lại (D-62). */
+  /* Cao của nút / ô nhập từ 640px: khung quản trị thu nhỏ lại (D-62). */
   --control-h: 2.5rem;
-  --radius-badge: 9999px;
+  /* Bo góc: đè thang mặc định của Tailwind nên mọi class rounded-* đổi theo (trừ rounded-full). */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg: #141415;
-  --surface: #19191b;
-  --surface-2: #232325;
-  --border: #2e2e31;
-  --text: #ededed;
-  --muted: #a1a1a6;
+  --bg: #0f1317;
+  --surface: #161b21;
+  --surface-2: #202730;
+  --border: #2b333d;
+  --text: #e8ebee;
+  --muted: #9ca7b3;
   --accent: #8aa8ff;
   --accent-hover: #a7bdff;
-  --accent-fg: #141415;
-  --accent-soft: #1e2639;
+  --accent-fg: #0f1317;
+  --accent-soft: #1e2a40;
   --success: #4cc38a;
   --danger: #ef6467;
   --warning: #f0b43c;
@@ -50,32 +55,9 @@
   color-scheme: dark;
 }
 
-/*
-  Khung quản trị (D-62, AdminLayout đặt data-shell="ops" lên <html>): góc gần vuông, ô thấp hơn,
-  nền ngả xanh đá để phân biệt với trang học. Chỉ trên màn hình: khi in dùng bảng màu in.
-*/
-@media screen {
-  [data-shell='ops'] {
-    --control-h: 2rem;
-    --radius-badge: 3px;
-    --radius-md: 3px;
-    --radius-lg: 4px;
-    --radius-xl: 4px;
-    --radius-2xl: 6px;
-    --bg: #f3f5f7;
-    --surface-2: #eaeef2;
-    --border: #d6dce3;
-    --muted: #54606c;
-  }
-  [data-shell='ops'][data-theme='dark'] {
-    --bg: #0f1317;
-    --surface: #161b21;
-    --surface-2: #202730;
-    --border: #2b333d;
-    --text: #e8ebee;
-    --muted: #9ca7b3;
-    --accent-soft: #1e2a40;
-  }
+/* Khung quản trị (D-62, AdminLayout đặt data-shell="ops" lên <html>): nút và ô nhập thấp hơn. */
+[data-shell='ops'] {
+  --control-h: 2rem;
 }
 
 @theme inline {

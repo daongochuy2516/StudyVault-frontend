@@ -207,7 +207,7 @@ function OfflineLibrary() {
         // Lớp của thẻ (z-[60]) nằm trên hộp thoại (z-50): ẩn nút khi hộp thoại của nó đang mở, không
         // thì nút che mục đầu danh sách trên điện thoại. invisible (không gỡ) để trả focus về nút khi đóng.
         className={cx(
-          'pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-medium text-text shadow-lg transition-colors hover:bg-surface-2 sm:min-h-9',
+          'pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium text-text shadow-lg transition-colors hover:bg-surface-2 sm:min-h-9',
           open && 'invisible',
         )}
       >

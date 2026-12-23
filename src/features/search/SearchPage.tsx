@@ -424,7 +424,7 @@ export default function SearchPage() {
               aria-pressed={type === value}
               onClick={() => setType(value)}
               className={cx(
-                'h-11 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors sm:h-9',
+                'h-11 shrink-0 rounded-lg border px-4 text-sm font-medium transition-colors sm:h-9',
                 type === value
                   ? 'border-accent bg-accent text-accent-fg'
                   : 'border-border bg-surface text-muted hover:bg-surface-2 hover:text-text',
@@ -437,7 +437,7 @@ export default function SearchPage() {
 
         {spaceId && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border border-border bg-surface-2 pl-3 text-sm text-text sm:min-h-9">
+            <span className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-lg border border-border bg-surface-2 pl-3 text-sm text-text sm:min-h-9">
               <span className="min-w-0 truncate">
                 {spaceTitle
                   ? t('search.inSpace', { space: spaceTitle })
