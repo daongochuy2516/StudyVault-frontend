@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode, type Ref } from 'react';
 import { Markdown } from '../../components/Markdown';
 import { MarkdownAssetsProvider, type AssetResolver } from '../../components/markdown/assets';
-import { cx } from '../../components/ui';
+import { ScrollArea, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { LessonToc, type TocEntryLike } from './LessonToc';
 import { PagedLessonBody } from './PagedLessonView';
@@ -91,16 +91,18 @@ export function LessonView({
       )}
     >
       {withToc && (
-        <nav
+        <ScrollArea
+          as="nav"
           aria-label={t('lessonReader.toc.title')}
-          className={cx(
-            'sticky hidden self-start overflow-y-auto pb-4 lg:block print:hidden',
+          rootClassName={cx(
+            'sticky hidden self-start lg:flex lg:flex-col print:hidden',
             tocClassName ?? 'top-20 max-h-[calc(100dvh-6rem)]',
           )}
+          className="min-h-0 flex-1 overflow-y-auto pb-4"
         >
           <p className="mb-2 px-3 text-sm font-medium text-muted">{t('lessonReader.toc.title')}</p>
           <LessonToc toc={toc} active={activeSlug} onNavigate={onNavigate} />
-        </nav>
+        </ScrollArea>
       )}
       <div
         className={cx(

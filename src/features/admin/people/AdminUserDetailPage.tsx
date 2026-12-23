@@ -4,7 +4,15 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { useAdminUsers, type AdminUser } from '../../../api/adminUsers';
 import { errorMessage } from '../../../api/errors';
 import { useUserProgress } from '../../../api/progress';
-import { Badge, ButtonLink, EmptyState, LoadError, PageSkeleton, cx } from '../../../components/ui';
+import {
+  Badge,
+  ButtonLink,
+  EmptyState,
+  LoadError,
+  PageSkeleton,
+  ScrollArea,
+  cx,
+} from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import type { TranslationKey } from '../../../i18n/vi';
 import { formatDate, formatRelative } from '../../../lib/format';
@@ -179,7 +187,7 @@ export default function AdminUserDetailPage() {
         {user.email && <p className="text-sm break-all text-muted">{user.email}</p>}
       </header>
 
-      <div className="-mx-4 overflow-x-auto px-4">
+      <ScrollArea axis="x" rootClassName="-mx-4" className="overflow-x-auto px-4">
         <div
           role="tablist"
           aria-label={t('people.user.tabs')}
@@ -213,7 +221,7 @@ export default function AdminUserDetailPage() {
             );
           })}
         </div>
-      </div>
+      </ScrollArea>
 
       <div
         role="tabpanel"

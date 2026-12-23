@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode, type RefObject } from 'react';
 import { useAssetUrls, type Asset } from '../../../api/assets';
-import { cx } from '../../../components/ui';
+import { ScrollArea, cx } from '../../../components/ui';
 import { computeToc, extractAssetRefs, type SvlfLayout } from '../../../formats/svlf';
 import { t } from '../../../i18n/t';
 import { LessonView } from '../../lesson/LessonView';
@@ -43,12 +43,10 @@ export function LessonPreview({
   const urls = useAssetUrls(assets, names);
   const toc = useMemo(() => (showToc ? computeToc(body) : []), [showToc, body]);
   return (
-    <div
-      ref={scrollRef}
-      className={cx(
-        'min-h-0 overflow-y-auto rounded-lg border border-border bg-surface p-4 sm:p-6',
-        className,
-      )}
+    <ScrollArea
+      viewportRef={scrollRef}
+      rootClassName={cx('flex min-h-0 flex-col', className)}
+      className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-surface p-4 sm:p-6"
     >
       {header}
       <LessonView
@@ -70,6 +68,6 @@ export function LessonPreview({
           </header>
         }
       />
-    </div>
+    </ScrollArea>
   );
 }

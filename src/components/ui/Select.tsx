@@ -13,6 +13,7 @@ import { t } from '../../i18n/t';
 import { cx } from './cx';
 import { Modal } from './Modal';
 import { DESKTOP_QUERY, useMediaQuery } from './useMediaQuery';
+import { ScrollArea } from './ScrollArea';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -377,9 +378,14 @@ export function Select<T extends string>({
           <div
             data-side={position.side}
             style={position.style}
-            className="sv-popover fixed z-[60] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface text-text shadow-lg"
+            className="sv-popover fixed z-[60] flex flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg"
           >
-            {listbox}
+            <ScrollArea
+              rootClassName="flex min-h-0 flex-1 flex-col"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            >
+              {listbox}
+            </ScrollArea>
           </div>,
           document.body,
         )

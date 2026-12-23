@@ -9,7 +9,7 @@ import {
   type ViewDay,
   type ViewRange,
 } from '../../../api/views';
-import { EmptyState, LoadError, PageSkeleton, cx } from '../../../components/ui';
+import { EmptyState, LoadError, PageSkeleton, ScrollArea, cx } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import { formatCount, formatDate } from '../../../lib/format';
 import type { SpaceTabProps } from './tabs';
@@ -118,7 +118,10 @@ export function ViewsTab({ space }: SpaceTabProps) {
             {stats.data.items.length === 0 ? (
               <p className="text-sm text-muted">{t('ops.views.empty')}</p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+              <ScrollArea
+                axis="x"
+                className="overflow-x-auto rounded-xl border border-border bg-surface"
+              >
                 <table className="w-full text-left text-sm">
                   <thead className="text-xs text-muted">
                     <tr className="border-b border-border">
@@ -163,7 +166,7 @@ export function ViewsTab({ space }: SpaceTabProps) {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollArea>
             )}
           </section>
         </>

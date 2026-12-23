@@ -23,10 +23,12 @@ export {
 export { LoadError, type LoadErrorProps } from './LoadError';
 export { Modal, type ModalProps, type ModalSize } from './Modal';
 export { PageSkeleton, type PageSkeletonProps, type PageSkeletonVariant } from './PageSkeleton';
+export { PageScrollbar } from './PageScrollbar';
 export { PasswordField, type PasswordFieldProps } from './PasswordField';
 export { Radio, type RadioProps } from './Radio';
 export { RadioGroup, type RadioGroupProps } from './RadioGroup';
 export type { RadioVariant } from './radioContext';
+export { ScrollArea, type ScrollAreaProps } from './ScrollArea';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { Spinner, type SpinnerProps, type SpinnerSize } from './Spinner';
 export { Switch, type SwitchProps } from './Switch';

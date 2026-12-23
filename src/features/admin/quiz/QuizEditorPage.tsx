@@ -15,6 +15,7 @@ import {
   IconButton,
   LoadError,
   PageSkeleton,
+  ScrollArea,
   cx,
   useNotify,
 } from '../../../components/ui';
@@ -330,7 +331,7 @@ function Editor({
         item={item}
       />
 
-      <div className="-mx-4 overflow-x-auto px-4">
+      <ScrollArea axis="x" rootClassName="-mx-4" className="overflow-x-auto px-4">
         <div
           role="tablist"
           aria-label={t('quizAdmin.tabs')}
@@ -364,7 +365,7 @@ function Editor({
             );
           })}
         </div>
-      </div>
+      </ScrollArea>
 
       <MarkdownAssetsProvider resolve={assetUrls.resolve} pending={assetUrls.pending}>
         <EditorAssetsProvider value={assetContext}>

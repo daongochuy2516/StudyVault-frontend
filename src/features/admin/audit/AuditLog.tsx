@@ -18,6 +18,7 @@ import {
   Field,
   LoadError,
   PageSkeleton,
+  ScrollArea,
   Select,
   TextField,
   type SelectOption,
@@ -166,7 +167,7 @@ export function DiffPanel({ row, id }: { row: AuditRow; id: string }) {
     case 'fields': {
       const update = view.mode === 'update';
       body = (
-        <div className="overflow-x-auto">
+        <ScrollArea axis="x" className="overflow-x-auto">
           <table className="w-full min-w-[18rem] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs text-muted">
@@ -213,7 +214,7 @@ export function DiffPanel({ row, id }: { row: AuditRow; id: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       );
       break;
     }

@@ -24,6 +24,7 @@ import {
   IconButton,
   LoadError,
   PageSkeleton,
+  ScrollArea,
   TextField,
   useMediaQuery,
   useNotify,
@@ -412,7 +413,7 @@ function UserActions({ user, actions }: { user: AdminUser; actions: UserActionHa
 
 function UsersTable({ users, meId, actions }: ListProps) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+    <ScrollArea axis="x" className="overflow-x-auto rounded-xl border border-border bg-surface">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-border text-xs text-muted">
           <tr>
@@ -463,7 +464,7 @@ function UsersTable({ users, meId, actions }: ListProps) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   );
 }
 

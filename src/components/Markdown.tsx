@@ -35,6 +35,7 @@ import {
   rehypeQuizEmbeds,
 } from './markdown/quizEmbeds';
 import { rehypeClobberedLinks, rehypeEnhance, textOf } from './markdown/rehype';
+import { ScrollArea } from './ui';
 
 /*
   Nơi DUY NHẤT render Markdown của người dùng (P1-32, P4-03, 09-ui-ux §4). Nội dung đến từ admin
@@ -255,9 +256,9 @@ const MarkdownImage: NonNullable<Components['img']> = ({ node, src, alt, title }
 const MarkdownTable: NonNullable<Components['table']> = ({ node, ...rest }) => {
   void node;
   return (
-    <div className="max-w-full overflow-x-auto">
+    <ScrollArea axis="x" rootClassName="max-w-full" className="overflow-x-auto">
       <table {...rest} />
-    </div>
+    </ScrollArea>
   );
 };
 

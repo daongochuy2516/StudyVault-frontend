@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { t } from '../../../i18n/t';
 import { useExitAnimation } from '../../useExitAnimation';
 import { IconButton } from '../../ui/IconButton';
+import { ScrollArea } from '../../ui';
 
 export interface NotesSheetProps {
   open: boolean;
@@ -98,7 +99,12 @@ export function NotesSheet({ open, onClose, title, children, footer }: NotesShee
             onClick={onClose}
           />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{children}</div>
+        <ScrollArea
+          rootClassName="flex min-h-0 flex-1 flex-col"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
+        >
+          {children}
+        </ScrollArea>
         {footer && <div className="border-t border-border p-3">{footer}</div>}
       </div>
     </div>

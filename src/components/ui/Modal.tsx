@@ -7,6 +7,7 @@ import { cx } from './cx';
 import { getFocusable } from './focus';
 import { IconButton } from './IconButton';
 import { isTopModal, lockBodyScroll, pushModal } from './modalStack';
+import { ScrollArea } from './ScrollArea';
 
 export type ModalSize = 'sm' | 'md' | 'lg';
 
@@ -167,9 +168,13 @@ function ModalPanel({
             />
           )}
         </div>
-        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
+        <ScrollArea
+          viewportRef={bodyRef}
+          rootClassName="flex min-h-0 flex-1 flex-col"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3"
+        >
           {children}
-        </div>
+        </ScrollArea>
         {footer && (
           <div className="flex flex-col-reverse gap-2 border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:pb-3">
             {footer}

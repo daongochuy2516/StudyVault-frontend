@@ -1,6 +1,6 @@
 import { ArrowLeft, CircleCheck, CircleMinus, CircleX, Flag, Info, SearchX } from 'lucide-react';
 import { useMemo } from 'react';
-import { Badge, Button, EmptyState, cx } from '../../components/ui';
+import { Badge, Button, EmptyState, ScrollArea, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import type { TranslationKey } from '../../i18n/vi';
 import { correctAnswerLabel, pickedIds } from './answers';
@@ -125,10 +125,12 @@ export function ReviewScreen({
         </p>
       )}
 
-      <div
+      <ScrollArea
+        axis="x"
         role="group"
         aria-label={t('quiz.review.filterLabel')}
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
+        rootClassName="-mx-4 sm:mx-0"
+        className="flex gap-2 overflow-x-auto px-4 pb-1 sm:flex-wrap sm:px-0"
       >
         {filters.map((f) => (
           <button
@@ -147,7 +149,7 @@ export function ReviewScreen({
             <span className="tabular-nums opacity-80">{counts[f]}</span>
           </button>
         ))}
-      </div>
+      </ScrollArea>
 
       {shown.length === 0 ? (
         <EmptyState

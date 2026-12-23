@@ -10,7 +10,7 @@ import { AccountMenu } from './AccountMenu';
 import { BottomNav } from './BottomNav';
 import { PwaUpdater } from './PwaUpdater';
 import { ThemeMenu } from './ThemeMenu';
-import { TooltipLayer } from './ui';
+import { PageScrollbar, TooltipLayer } from './ui';
 
 /** Khu tài khoản trên header: tài khoản thật → avatar + menu; còn lại (kể cả phiên ẩn danh mở khoá) → nút Đăng nhập. */
 function AccountArea() {
@@ -78,7 +78,10 @@ export function AppLayout() {
       >
         {t('nav.skipToContent')}
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden">
+      <header
+        data-scrollbar-avoid="top"
+        className="sticky top-0 z-40 border-b border-border bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden"
+      >
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <Link
             to="/"
@@ -104,6 +107,7 @@ export function AppLayout() {
         <Outlet />
       </main>
       <BottomNav />
+      <PageScrollbar />
       <TooltipLayer />
       <MergePromptSlot />
       <PwaUpdater />

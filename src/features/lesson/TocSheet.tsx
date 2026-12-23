@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
-import { IconButton, useExitAnimation } from '../../components/ui';
+import { IconButton, ScrollArea, useExitAnimation } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { LessonToc, type TocEntryLike } from './LessonToc';
 
@@ -94,7 +94,10 @@ export function TocSheet({ open, onClose, toc, active, onNavigate }: TocSheetPro
             onClick={onClose}
           />
         </div>
-        <div className="overflow-y-auto p-2">
+        <ScrollArea
+          rootClassName="flex min-h-0 flex-col"
+          className="min-h-0 flex-1 overflow-y-auto p-2"
+        >
           <LessonToc
             toc={toc}
             active={active}
@@ -103,7 +106,7 @@ export function TocSheet({ open, onClose, toc, active, onNavigate }: TocSheetPro
               onNavigate(slug);
             }}
           />
-        </div>
+        </ScrollArea>
       </div>
     </div>
   );

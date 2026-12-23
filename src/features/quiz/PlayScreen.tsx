@@ -17,6 +17,7 @@ import {
   ConfirmDialog,
   IconButton,
   Modal,
+  ScrollArea,
   TextField,
   cx,
   useMediaQuery,
@@ -475,14 +476,16 @@ export function PlayScreen({
       </div>
 
       {wide && (
-        <aside
-          ref={asideRef}
+        <ScrollArea
+          as="aside"
+          viewportRef={asideRef}
           aria-label={t('quiz.play.grid')}
-          className="sticky top-[calc(4.5rem+env(safe-area-inset-top))] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-4"
+          rootClassName="sticky top-[calc(4.5rem+env(safe-area-inset-top))] flex max-h-[calc(100dvh-6rem)] flex-col rounded-2xl border border-border bg-surface"
+          className="min-h-0 flex-1 overflow-y-auto p-4"
         >
           <h2 className="mb-3 text-sm font-semibold">{t('quiz.play.grid')}</h2>
           {grid}
-        </aside>
+        </ScrollArea>
       )}
 
       {!wide && (

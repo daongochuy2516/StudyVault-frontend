@@ -16,6 +16,7 @@ import {
   EmptyState,
   LoadError,
   PageSkeleton,
+  ScrollArea,
   cx,
   useNotify,
 } from '../../../components/ui';
@@ -175,7 +176,7 @@ function Editor({ space, rights }: { space: Space; rights: SpaceRights }) {
         </div>
       </header>
 
-      <div className="-mx-4 overflow-x-auto px-4">
+      <ScrollArea axis="x" rootClassName="-mx-4" className="overflow-x-auto px-4">
         <div
           role="tablist"
           aria-label={t('admin.editor.tabs')}
@@ -211,7 +212,7 @@ function Editor({ space, rights }: { space: Space; rights: SpaceRights }) {
             );
           })}
         </div>
-      </div>
+      </ScrollArea>
 
       {tabs.map((x) =>
         visited.has(x.id) ? (

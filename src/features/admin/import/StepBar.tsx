@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { cx } from '../../../components/ui';
+import { ScrollArea, cx } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import type { TranslationKey } from '../../../i18n/vi';
 import { WIZARD_STEPS, type WizardStep } from './steps';
@@ -41,7 +41,13 @@ export function StepBar({ current, blockers, completed, onSelect }: StepBarProps
   return (
     // `relative`: các span sr-only (position absolute) lấy khung cuộn này làm khối chứa, nếu không
     // chúng thoát khỏi overflow và kéo cả trang cuộn ngang ở 375px (bắt được ở P4-33).
-    <nav aria-label={t('import.steps')} className="relative -mx-4 overflow-x-auto px-4">
+    <ScrollArea
+      as="nav"
+      axis="x"
+      aria-label={t('import.steps')}
+      rootClassName="-mx-4"
+      className="relative overflow-x-auto px-4"
+    >
       <ol className="flex min-w-max gap-1">
         {WIZARD_STEPS.map((step, i) => {
           const active = step === current;
@@ -92,6 +98,6 @@ export function StepBar({ current, blockers, completed, onSelect }: StepBarProps
           );
         })}
       </ol>
-    </nav>
+    </ScrollArea>
   );
 }

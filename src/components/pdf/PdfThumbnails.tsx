@@ -4,6 +4,7 @@ import { cx } from '../ui/cx';
 import { usePageCanvas, type PageLoader, type PageRetainer } from './usePageCanvas';
 import { computeLayout, visibleRange } from './virtual';
 import { PDF_TO_CSS, type Size } from './zoom';
+import { ScrollArea } from '../ui';
 
 const THUMB_WIDTH = 112;
 const LABEL = 24;
@@ -132,14 +133,15 @@ export function PdfThumbnails({
   }
 
   return (
-    <div
-      ref={scrollerRef}
+    <ScrollArea
+      viewportRef={scrollerRef}
+      rootClassName="h-full"
       className="h-full overflow-y-auto overscroll-contain"
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
     >
       <div className="relative" style={{ height: layout.total }}>
         {items}
       </div>
-    </div>
+    </ScrollArea>
   );
 }

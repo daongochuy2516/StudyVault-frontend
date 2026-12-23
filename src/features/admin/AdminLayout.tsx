@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
-import { cx } from '../../components/ui';
+import { ScrollArea, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { ADMIN_NAV, visibleNav } from './nav';
 
@@ -13,7 +13,13 @@ export default function AdminLayout() {
         <h1 className="text-xl font-semibold text-text sm:text-2xl">{t('admin.title')}</h1>
         {/* Cuộn ngang trên điện thoại thay vì xuống dòng: giữ thanh tab một hàng, dễ quét mắt.
             -mx-4 px-4 cho tab tràn sát mép màn hình khi cuộn. */}
-        <nav aria-label={t('admin.nav.label')} className="-mx-4 overflow-x-auto px-4">
+        <ScrollArea
+          as="nav"
+          axis="x"
+          aria-label={t('admin.nav.label')}
+          rootClassName="-mx-4"
+          className="overflow-x-auto px-4"
+        >
           <ul className="flex min-w-max gap-1 border-b border-border">
             {tabs.map((tab) => (
               <li key={tab.id}>
@@ -35,7 +41,7 @@ export default function AdminLayout() {
               </li>
             ))}
           </ul>
-        </nav>
+        </ScrollArea>
       </div>
       <Outlet />
     </div>

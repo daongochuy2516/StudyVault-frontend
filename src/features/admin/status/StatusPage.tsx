@@ -11,7 +11,7 @@ import {
 } from '../../../api/ops';
 import { errorMessage } from '../../../api/errors';
 import { queryKeys } from '../../../api/keys';
-import { Badge, Button, LoadError, PageSkeleton } from '../../../components/ui';
+import { Badge, Button, LoadError, PageSkeleton, ScrollArea } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import { env } from '../../../lib/env';
 import { formatBytes, formatCount, formatRelative } from '../../../lib/format';
@@ -412,7 +412,7 @@ function CronCard({ data }: { data: AdminStatus }) {
       ) : jobs.length === 0 ? (
         <Note tone="muted">{t('ops.cron.empty')}</Note>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollArea axis="x" className="overflow-x-auto">
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="text-xs text-muted">
               <tr>
@@ -461,7 +461,7 @@ function CronCard({ data }: { data: AdminStatus }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </Card>
   );
@@ -485,7 +485,7 @@ function DatabaseCard({ data }: { data: AdminStatus }) {
         ))}
       </dl>
       <h4 className="text-sm font-medium text-text">{t('ops.db.tables')}</h4>
-      <div className="overflow-x-auto">
+      <ScrollArea axis="x" className="overflow-x-auto">
         <table className="w-full min-w-[24rem] text-left text-sm">
           <thead className="text-xs text-muted">
             <tr>
@@ -516,7 +516,7 @@ function DatabaseCard({ data }: { data: AdminStatus }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
     </Card>
   );
 }

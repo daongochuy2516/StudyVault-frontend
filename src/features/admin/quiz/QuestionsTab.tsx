@@ -6,14 +6,15 @@ import {
   Button,
   Checkbox,
   ConfirmDialog,
+  DESKTOP_QUERY,
   EmptyState,
   Modal,
+  ScrollArea,
   Select,
   Switch,
   TextField,
   cx,
   useMediaQuery,
-  DESKTOP_QUERY,
 } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import { formatCount } from '../../../lib/format';
@@ -394,9 +395,13 @@ export function QuestionsTab({ quiz, active = true }: QuestionsTabProps) {
       )}
       {list}
       {showPanel && (
-        <aside className="w-full shrink-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-[26rem] lg:overflow-y-auto">
+        <ScrollArea
+          as="aside"
+          rootClassName="w-full shrink-0 lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100vh-6rem)] lg:w-[26rem] lg:flex-col"
+          className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        >
           <QuestionEditor key={session} {...editorProps} question={openQuestion} variant="panel" />
-        </aside>
+        </ScrollArea>
       )}
       {!isWide && (
         <QuestionEditor
