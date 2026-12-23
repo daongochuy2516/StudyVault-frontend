@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import workerConfig from '../../../worker/cloudflare.config.ts?raw';
 import worker, { type Env } from '../../../worker/src/index.ts';
 
 // Lớp vỏ Worker studyvault-web (D-64): chỉ định tuyến; logic thẻ OG có test riêng ở core.test.ts.
@@ -61,6 +62,31 @@ describe('worker/src/index.ts', () => {
       expect(headers.get('apikey')).toBe('sb_publishable_test');
       expect(headers.get('authorization')).toBeNull();
     }
+  });
+
+  it.each(['/assets/index-cu.js', '/assets/index-cu.css', '/pdfjs/1.0.0/cmaps/cu.bcmap'])(
+    'file băm bị thiếu %s: 404 không lưu cache, không trả index.html',
+    async (path) => {
+      const res = await worker.fetch(req(path), env);
+      expect(res.status).toBe(404);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(await res.text()).not.toContain('<html');
+      expect(assets).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['/', '/admin', '/assets', '/s/assets/bai-1'])(
+    'đường dẫn trang %s vẫn trả index.html',
+    async (path) => {
+      const res = await worker.fetch(req(path), env);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain('<title>StudyVault</title>');
+      expect(assets.mock.calls.map(([r]) => new URL(r.url).pathname)).toEqual(['/index.html']);
+    },
+  );
+
+  it("cấu hình để file thiếu tới được Worker (notFoundHandling 'none')", () => {
+    expect(workerConfig).toMatch(/^\s*notFoundHandling: 'none',$/m);
   });
 
   it('lỗi ngoài dự kiến khi dựng thẻ OG: vẫn trả trang', async () => {

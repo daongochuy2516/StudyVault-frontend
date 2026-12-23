@@ -1,7 +1,7 @@
 /*
   Mỗi lần deploy thay toàn bộ file: bản mới lên thì chunk cũ (assets/<tên>-<hash>.js) không còn, tab
   đang mở bản cũ bấm sang trang lazy sẽ lỗi "Failed to fetch dynamically imported module" (máy chủ
-  trả index.html thay cho file JS → lỗi MIME). Cách chữa: tải lại trang một lần để lấy bản mới.
+  trả 404, bản dự phòng trên Netlify trả index.html → lỗi MIME). Cách chữa: tải lại trang một lần để lấy bản mới.
   Chặn vòng lặp bằng sessionStorage: trong 60 giây chỉ tải lại một lần.
 */
 

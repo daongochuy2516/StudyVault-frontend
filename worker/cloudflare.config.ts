@@ -12,11 +12,13 @@ export default defineConfig({
     domains: ['studyvault.daongochuy.qzz.io'],
     observability: { enabled: true, redactQueryString: true },
     assets: {
-      // SPA: đường dẫn không phải file trả index.html (200). 'none': /index.html và
-      // /email-templates/*.html trả thẳng, không chuyển hướng bỏ đuôi .html.
+      // 'none': /index.html và /email-templates/*.html trả thẳng, không chuyển hướng bỏ đuôi .html.
       htmlHandling: 'none',
-      notFoundHandling: 'single-page-application',
-      // Chỉ /s/* chạy mã trước (thẻ OG, D-41). File tĩnh khác miễn phí, không tính vào hạn mức.
+      // Không có file khớp thì chạy src/index.ts: đường dẫn trang trả index.html, file băm bị thiếu
+      // trả 404. Đừng đổi về 'single-page-application': khi có runWorkerFirst nó trả index.html cho
+      // cả /assets/* bị thiếu, kèm cache một năm (trang trắng ngay sau khi deploy).
+      notFoundHandling: 'none',
+      // /s/* chạy mã trước (thẻ OG, D-41). File tĩnh có thật miễn phí, không tính vào hạn mức.
       runWorkerFirst: ['/s/*'],
     },
     env: {
