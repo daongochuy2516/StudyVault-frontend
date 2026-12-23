@@ -150,6 +150,9 @@ export const queryKeys = {
     health: (fn: string) => ['sv', 'ops', 'health', fn] as const,
     // 027_backup_requests: các lần sao lưu lên R2 (list_backups, chỉ admin).
     backups: ['sv', 'ops', 'backups'] as const,
+    // Edge Function `restore` (D-67): quyền + các lần khôi phục; các bản sao lưu có trên R2.
+    restore: ['sv', 'ops', 'restore'] as const,
+    restoreBackups: ['sv', 'ops', 'restore', 'backups'] as const,
   },
   // Lượt xem (021_ops_stats): space_view_stats theo (không gian, số ngày), site_view_top.
   views: {

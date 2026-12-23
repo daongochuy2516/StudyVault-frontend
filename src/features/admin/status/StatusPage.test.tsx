@@ -47,6 +47,10 @@ vi.mock('../../../api/ops', async (importOriginal) => {
       refetch: vi.fn<() => void>(),
     }),
     useRequestBackup: () => ({ mutate: h.requestBackup, isPending: false }),
+    useRestoreStatus: () => ({
+      data: { configured: false, trusted: false, requests: [] },
+      isError: false,
+    }),
     useFunctionHealth: (name: string) => ({
       data: h.health[name],
       isPending: false,

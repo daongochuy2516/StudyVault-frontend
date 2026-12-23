@@ -9,14 +9,17 @@ export async function invokeFunction<T>(name: string, body: Record<string, unkno
     if (error instanceof FunctionsHttpError) {
       const res = error.context as Response;
       let code = 'unknown';
+      let detail: string | undefined;
       try {
         const json: unknown = await res.json();
         if (json && typeof json === 'object' && 'error' in json && typeof json.error === 'string')
           code = json.error;
+        if (json && typeof json === 'object' && 'detail' in json && typeof json.detail === 'string')
+          detail = json.detail;
       } catch {
         // thân không phải JSON
       }
-      throw new ApiError(code, res.status);
+      throw new ApiError(code, res.status, { detail });
     }
     throw new ApiError('network', undefined, { cause: error });
   }

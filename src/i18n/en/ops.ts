@@ -52,6 +52,53 @@ export const ops = {
   'ops.r2.status.failed': 'Failed',
   'ops.r2.by': 'by {name}',
   'ops.r2.recent': 'Recent backups',
+
+  'ops.restore.title': 'Restore from R2',
+  'ops.restore.body': 'Replaces all data with a backup from R2. Needs a code sent by email.',
+  'ops.restore.off':
+    'Turned off. To turn it on, add the allowed admin emails to STUDYVAULT_RESTORE_ADMINS in .env on the server.',
+  'ops.restore.notTrusted':
+    'This account is not allowed to restore. The list of allowed admins can only be changed on the server.',
+  'ops.restore.button': 'Choose a backup',
+  'ops.restore.recent': 'Recent restores',
+  'ops.restore.status.pending': 'Waiting for server',
+  'ops.restore.status.running': 'Restoring',
+  'ops.restore.status.done': 'Done',
+  'ops.restore.status.failed': 'Failed, old data kept',
+  'ops.restore.row': 'To the backup from {time}',
+  'ops.restore.safety': 'Backup taken before the restore: {file}',
+  'ops.restore.pick': 'Backups on R2',
+  'ops.restore.empty': 'No backups on R2 yet.',
+  'ops.restore.old':
+    'Older than the current database structure: migrations must be run again after the restore.',
+  'ops.restore.lose':
+    'Everything changed since the backup will be lost: lessons, questions, accounts, progress. The server saves a copy of the current data first.',
+  'ops.restore.down':
+    'The site goes down for about a minute and you may have to log in again. Images and PDFs on R2 do not change.',
+  'ops.restore.send': 'Send a code to {email}',
+  'ops.restore.code': 'Confirmation code',
+  'ops.restore.codeHint':
+    'The 6-digit code just sent to {email}, valid for 10 minutes. Check Spam too.',
+  'ops.restore.target': 'Restore to the backup from {time}',
+  'ops.restore.back': 'Choose another backup',
+  'ops.restore.confirm': 'Restore the system',
+  'ops.restore.working':
+    'Confirmed. The server starts within about a minute and the site will go down for a while. Do not edit anything until it finishes.',
+  'ops.restore.reload': 'Reload the page',
+  'ops.restore.done': 'Restore finished. Reload the page to see the restored data.',
+  'ops.restore.failed': 'The restore failed and the data is unchanged. Error: {error}',
+  'ops.restore.signedOut':
+    'Your session is no longer valid, usually because the data has been replaced. Reload the page and log in again.',
+  'ops.restore.error.notConfigured': 'Restore is turned off on the server.',
+  'ops.restore.error.notTrusted': 'This account is not allowed to restore.',
+  'ops.restore.error.notReady':
+    'The database does not have the restore feature. If you just restored an old backup, run the migrations again.',
+  'ops.restore.error.inProgress': 'Another restore is in progress.',
+  'ops.restore.error.emailFailed': 'The email could not be sent. Try again.',
+  'ops.restore.error.codeExpired': 'This code no longer works. Send a new one.',
+  'ops.restore.error.codeWrong': 'Wrong code.',
+  'ops.restore.error.codeWrongLeft': 'Wrong code. {n} attempts left.',
+  'ops.restore.error.wait': 'Wait {s} more seconds before sending another code.',
   'ops.backup.containersBad': 'Problems: {names}',
 
   // Services

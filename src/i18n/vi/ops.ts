@@ -54,6 +54,53 @@ export const ops = {
   'ops.r2.by': 'bởi {name}',
   'ops.r2.recent': 'Các lần gần nhất',
 
+  // Khôi phục từ R2 (D-67)
+  'ops.restore.title': 'Khôi phục từ R2',
+  'ops.restore.body':
+    'Thay toàn bộ dữ liệu bằng một bản sao lưu trên R2. Cần mã xác nhận gửi qua email.',
+  'ops.restore.off':
+    'Đang tắt. Bật bằng cách ghi email admin được phép vào STUDYVAULT_RESTORE_ADMINS trong .env trên máy chủ.',
+  'ops.restore.notTrusted':
+    'Tài khoản này không được phép khôi phục. Danh sách admin được phép chỉ sửa được trên máy chủ.',
+  'ops.restore.button': 'Chọn bản khôi phục',
+  'ops.restore.recent': 'Các lần khôi phục',
+  'ops.restore.status.pending': 'Đang chờ máy chủ',
+  'ops.restore.status.running': 'Đang khôi phục',
+  'ops.restore.status.done': 'Xong',
+  'ops.restore.status.failed': 'Lỗi, giữ dữ liệu cũ',
+  'ops.restore.row': 'Về bản {time}',
+  'ops.restore.safety': 'Bản lưu trước khi khôi phục: {file}',
+  'ops.restore.pick': 'Bản sao lưu trên R2',
+  'ops.restore.empty': 'Chưa có bản sao lưu nào trên R2.',
+  'ops.restore.old': 'Cũ hơn cấu trúc database hiện tại: khôi phục xong phải chạy lại migration.',
+  'ops.restore.lose':
+    'Mọi thay đổi sau thời điểm sao lưu sẽ mất: bài học, câu hỏi, tài khoản, tiến độ học. Máy chủ tự lưu một bản hiện tại trước khi thay.',
+  'ops.restore.down':
+    'Web ngừng khoảng một phút và bạn có thể phải đăng nhập lại. File ảnh, PDF trên R2 không thay đổi.',
+  'ops.restore.send': 'Gửi mã tới {email}',
+  'ops.restore.code': 'Mã xác nhận',
+  'ops.restore.codeHint': 'Mã 6 số vừa gửi tới {email}, dùng được trong 10 phút. Xem cả mục Spam.',
+  'ops.restore.target': 'Khôi phục về bản {time}',
+  'ops.restore.back': 'Chọn bản khác',
+  'ops.restore.confirm': 'Khôi phục hệ thống',
+  'ops.restore.working':
+    'Đã xác nhận. Máy chủ bắt đầu trong khoảng 1 phút, web sẽ ngừng một lúc. Đừng sửa gì cho tới khi xong.',
+  'ops.restore.reload': 'Tải lại trang',
+  'ops.restore.done': 'Đã khôi phục xong. Tải lại trang để xem dữ liệu mới.',
+  'ops.restore.failed': 'Không khôi phục được, dữ liệu giữ nguyên như trước. Lỗi: {error}',
+  'ops.restore.signedOut':
+    'Phiên đăng nhập không còn hiệu lực, thường là do dữ liệu đã được thay. Tải lại trang rồi đăng nhập lại.',
+  'ops.restore.error.notConfigured': 'Khôi phục đang tắt trên máy chủ.',
+  'ops.restore.error.notTrusted': 'Tài khoản này không được phép khôi phục.',
+  'ops.restore.error.notReady':
+    'Database chưa có phần khôi phục. Nếu vừa khôi phục một bản cũ thì cần chạy lại migration.',
+  'ops.restore.error.inProgress': 'Đang có một lần khôi phục khác.',
+  'ops.restore.error.emailFailed': 'Không gửi được email. Thử lại.',
+  'ops.restore.error.codeExpired': 'Mã không còn dùng được. Gửi mã mới.',
+  'ops.restore.error.codeWrong': 'Mã không đúng.',
+  'ops.restore.error.codeWrongLeft': 'Mã không đúng. Còn {n} lần thử.',
+  'ops.restore.error.wait': 'Đợi {s} giây nữa rồi gửi lại mã.',
+
   // Dịch vụ
   'ops.services.title': 'Dịch vụ',
   'ops.services.r2': 'Kho file R2 (Edge Function files)',

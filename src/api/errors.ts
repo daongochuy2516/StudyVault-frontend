@@ -104,6 +104,14 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
   // 018_duplicate + Edge Function `files` action `copy` (W4, D-44)
   asset_name_conflict: 'duplicate.error.assetConflictShort',
   invalid_pairs: 'error.invalidInput',
+  // Edge Function `restore` (D-67)
+  restore_not_configured: 'ops.restore.error.notConfigured',
+  restore_not_trusted: 'ops.restore.error.notTrusted',
+  restore_not_ready: 'ops.restore.error.notReady',
+  restore_in_progress: 'ops.restore.error.inProgress',
+  email_failed: 'ops.restore.error.emailFailed',
+  code_expired: 'ops.restore.error.codeExpired',
+  code_wrong: 'ops.restore.error.codeWrong',
   // 023_exam_grading (D-51)
   expired: 'examGrading.error.expired',
   not_submitted: 'examGrading.error.notSubmitted',

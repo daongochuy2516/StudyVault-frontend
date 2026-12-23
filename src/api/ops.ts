@@ -161,6 +161,82 @@ export function useRequestBackup() {
   });
 }
 
+// Khôi phục từ R2 (Edge Function `restore`, 029_restore_requests, D-67) -----------------------
+// Chỉ admin có email trong STUDYVAULT_RESTORE_ADMINS (.env trên VPS). Mọi bước qua Edge Function;
+// restore-r2.sh trên VPS tráo database, web ngừng vài chục giây.
+
+const restoreRequestSchema = z.object({
+  id: num,
+  object_key: z.string(),
+  status: z.enum(['pending', 'running', 'done', 'failed']),
+  requested_at: z.string(),
+  finished_at: z.string().nullable(),
+  safety_backup: z.string().nullable(),
+  error: z.string().nullable(),
+});
+export type RestoreRequest = z.infer<typeof restoreRequestSchema>;
+
+const restoreStatusSchema = z.object({
+  configured: z.boolean(),
+  trusted: z.boolean(),
+  email: z.string().optional(),
+  requests: z.array(restoreRequestSchema),
+});
+export type RestoreStatus = z.infer<typeof restoreStatusSchema>;
+
+const restoreBackupsSchema = z.object({
+  backups: z.array(z.object({ key: z.string(), size: z.number() })),
+});
+export type RestoreBackup = z.infer<typeof restoreBackupsSchema>['backups'][number];
+
+const restoreCodeSchema = z.object({ id: num, expires_at: z.string() });
+
+/** Thời điểm chụp (UTC) ghi trong tên bản sao lưu, dạng ISO; tên lạ → null. */
+export function backupKeyTime(key: string): string | null {
+  const m = /-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.tar\.enc$/.exec(key);
+  return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z` : null;
+}
+
+/** `poll`: vừa xác nhận khôi phục, hỏi lại mỗi 5 giây kể cả khi API đang ngừng. */
+export function useRestoreStatus(poll: boolean) {
+  return useQuery({
+    queryKey: queryKeys.ops.restore,
+    queryFn: async () =>
+      parse(restoreStatusSchema, await invokeFunction('restore', { action: 'status' })),
+    retry: false,
+    refetchInterval: (query) =>
+      poll || query.state.data?.requests.some(isRestoreOpen) ? 5000 : false,
+  });
+}
+
+export function isRestoreOpen(r: Pick<RestoreRequest, 'status'>): boolean {
+  return r.status === 'pending' || r.status === 'running';
+}
+
+export function useRestoreBackups(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.ops.restoreBackups,
+    queryFn: async () =>
+      parse(restoreBackupsSchema, await invokeFunction('restore', { action: 'list' })).backups,
+    enabled,
+    staleTime: 0,
+  });
+}
+
+export function useSendRestoreCode() {
+  return useMutation({
+    mutationFn: async (key: string) =>
+      parse(restoreCodeSchema, await invokeFunction('restore', { action: 'send-code', key })),
+  });
+}
+
+export function useConfirmRestore() {
+  return useMutation({
+    mutationFn: (v: { id: number; code: string }) =>
+      invokeFunction<unknown>('restore', { action: 'confirm', ...v }),
+  });
+}
+
 // Edge Function ---------------------------------------------------------------------------
 
 export const HEALTH_FUNCTIONS = ['files', 'admin-users'] as const;
