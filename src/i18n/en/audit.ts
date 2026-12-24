@@ -104,6 +104,8 @@ export const audit = {
   'audit.diff.fields': 'Changed fields: {list}',
   'audit.diff.password':
     'The space password was set or changed. The log never stores the password or its hash.',
+  'audit.diff.passwordAccount':
+    'An admin reset the password of this account. The log never stores the password or its hash.',
   'audit.diff.passwordCleared': 'The space password was removed.',
   'audit.diff.undo': 'Undid an import (mode: {mode}, imported {time}).',
   'audit.diff.undoStats':
@@ -117,7 +119,7 @@ export const audit = {
   'audit.help.intro':
     'StudyVault records every important change right in the database, including changes made outside the website. Things the system runs on its own (scheduled cleanup, maintenance) show “System” as the actor.',
   'audit.help.what':
-    'Recorded: creating / editing / deleting spaces and items, moving to trash, restoring, publishing, quiz questions and sections (one entry per write, so importing 1000 questions is one entry), lessons, files, images, members, space password changes, undoing imports, invite codes, account role / lock / name, site settings, prompt templates.',
+    'Recorded: creating / editing / deleting spaces and items, moving to trash, restoring, publishing, quiz questions and sections (one entry per write, so importing 1000 questions is one entry), lessons, files, images, members, space password changes, undoing imports, invite codes, account role / lock / name, admins resetting a password or confirming an email, site settings, prompt templates.',
   'audit.help.notLogged':
     'Not recorded: attempts, learning progress, review, bookmarks, personal notes and last visit. Reordering or edits that only change timestamps are not recorded either.',
   'audit.help.privacy':

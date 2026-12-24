@@ -101,6 +101,8 @@ export const audit = {
   'audit.diff.fields': 'Trường đã đổi: {list}',
   'audit.diff.password':
     'Mật khẩu của không gian đã được đặt hoặc đổi. Nhật ký không bao giờ lưu mật khẩu hay mã băm của nó.',
+  'audit.diff.passwordAccount':
+    'Admin đã đặt lại mật khẩu của tài khoản này. Nhật ký không bao giờ lưu mật khẩu hay mã băm của nó.',
   'audit.diff.passwordCleared': 'Mật khẩu của không gian đã được gỡ.',
   'audit.diff.undo': 'Hoàn tác lần nhập kiểu {mode} (nhập lúc {time}).',
   'audit.diff.undoStats': 'Lần nhập đó: thêm {inserted}, sửa {updated}, xoá {deleted} câu.',
@@ -113,7 +115,7 @@ export const audit = {
   'audit.help.intro':
     'StudyVault tự ghi lại mọi thay đổi quan trọng ngay trong cơ sở dữ liệu, kể cả thay đổi không đi qua trang web. Việc hệ thống tự chạy (dọn dẹp định kỳ, bảo trì) hiện người làm là “Hệ thống”.',
   'audit.help.what':
-    'Được ghi: tạo / sửa / xoá không gian và mục, chuyển vào thùng rác, khôi phục, xuất bản, câu hỏi và phần của quiz (gộp một dòng cho mỗi lần ghi, ví dụ nhập 1000 câu là một dòng), bài học, file, ảnh, thành viên, đổi mật khẩu không gian, hoàn tác lần nhập, mã mời, vai trò / khoá / tên tài khoản, cài đặt site, mẫu prompt.',
+    'Được ghi: tạo / sửa / xoá không gian và mục, chuyển vào thùng rác, khôi phục, xuất bản, câu hỏi và phần của quiz (gộp một dòng cho mỗi lần ghi, ví dụ nhập 1000 câu là một dòng), bài học, file, ảnh, thành viên, đổi mật khẩu không gian, hoàn tác lần nhập, mã mời, vai trò / khoá / tên tài khoản, admin đặt lại mật khẩu hoặc xác nhận email hộ, cài đặt site, mẫu prompt.',
   'audit.help.notLogged':
     'Không ghi: lượt làm bài, tiến độ học, ôn tập, dấu trang, ghi chú cá nhân và lần truy cập gần nhất. Đổi thứ tự hay thời điểm sửa đơn thuần cũng không ghi.',
   'audit.help.privacy':

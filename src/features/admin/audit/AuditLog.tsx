@@ -118,7 +118,13 @@ export function DiffPanel({ row, id }: { row: AuditRow; id: string }) {
       body = (
         <p className="flex items-start gap-2 text-sm text-text">
           <Lock className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
-          {t(view.cleared ? 'audit.diff.passwordCleared' : 'audit.diff.password')}
+          {t(
+            row.entity === 'profiles'
+              ? 'audit.diff.passwordAccount'
+              : view.cleared
+                ? 'audit.diff.passwordCleared'
+                : 'audit.diff.password',
+          )}
         </p>
       );
       break;

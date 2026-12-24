@@ -144,6 +144,14 @@ describe('AuditPage', () => {
     expect(screen.getByText('Câu số: 1, 2, 3 …')).toBeTruthy();
   });
 
+  it('đổi mật khẩu tài khoản không bị ghi nhầm là mật khẩu không gian (D-71)', async () => {
+    h.rows = [row({ id: '1', action: 'password_change', entity: 'profiles', diff: {} })];
+    renderAt('/admin/audit');
+    await userEvent.click(screen.getByRole('button', { name: /Xem chi tiết/ }));
+    expect(screen.getByText(/đặt lại mật khẩu của tài khoản này/)).toBeTruthy();
+    expect(screen.queryByText(/Mật khẩu của không gian/)).toBeNull();
+  });
+
   it('bộ lọc đọc từ URL; bấm người làm / không gian thì lọc, có chip bỏ lọc', async () => {
     h.rows = [row({})];
     renderAt('/admin/audit?entity=items&from=2026-12-01');
