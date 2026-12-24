@@ -1683,6 +1683,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      audit_account_event: {
+        Args: { p_event: string; p_user: string }
+        Returns: boolean
+      }
       audit_actor: {
         Args: Record<PropertyKey, never>
         Returns: Record<string, unknown>
