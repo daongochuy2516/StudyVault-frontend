@@ -30,6 +30,8 @@ export const quiz = {
   'quiz.setup.options': 'Options',
   'quiz.setup.count': 'Questions',
   'quiz.setup.countAll': 'All',
+  'quiz.setup.countCustom': 'Other',
+  'quiz.setup.countCustomLabel': 'Enter another number of questions',
   'quiz.setup.rangeFrom': 'From question',
   'quiz.setup.rangeTo': 'To question',
   'quiz.setup.rangeHint': 'Leave empty to include all. This section has questions {min}–{max}.',

@@ -108,6 +108,43 @@ describe('SetupScreen (Phase 5)', () => {
     expect(planned()).toBe('3');
   });
 
+  it('số câu: có chip 50, nhập số khác, xoá trống thì về mặc định của quiz', async () => {
+    const user = userEvent.setup();
+    const quiz = makeQuiz(80, 0);
+    quiz.settings = { ...quiz.settings, defaultCount: 40 };
+    render(<Harness quiz={quiz} />);
+    const planned = () => screen.getByText('câu sẽ được làm').previousElementSibling?.textContent;
+    const chip = (name: string) => screen.getByRole('button', { name });
+    const input = screen.getByRole('textbox', { name: 'Nhập số câu khác' });
+    await user.click(chip('50'));
+    expect(planned()).toBe('50');
+    expect(input).toHaveValue('');
+
+    await user.type(input, '0a37');
+    expect(input).toHaveValue('37');
+    expect(planned()).toBe('37');
+    expect(chip('50')).toHaveAttribute('aria-pressed', 'false');
+
+    // Số trùng một chip vẫn nằm trong ô; nhiều hơn số câu có thì làm hết.
+    await user.clear(input);
+    expect(planned()).toBe('40');
+    expect(chip('40')).toHaveAttribute('aria-pressed', 'true');
+    await user.type(input, '200');
+    expect(input).toHaveValue('200');
+    expect(planned()).toBe('80');
+
+    await user.click(chip('20'));
+    expect(input).toHaveValue('');
+    expect(planned()).toBe('20');
+  });
+
+  it('số câu tự nhập đã lưu từ lần trước hiện lại trong ô', () => {
+    const quiz = makeQuiz(80, 0);
+    const draft = { ...initialDraft(quiz, null), count: 37 };
+    render(<Harness quiz={quiz} draft={draft} />);
+    expect(screen.getByRole('textbox', { name: 'Nhập số câu khác' })).toHaveValue('37');
+  });
+
   it('quiz không có thẻ / độ khó thì không hiện bộ lọc', () => {
     render(<Harness quiz={makeQuiz(3, 0)} />);
     expect(screen.queryByRole('group', { name: 'Thẻ' })).not.toBeInTheDocument();

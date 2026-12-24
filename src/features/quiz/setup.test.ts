@@ -87,7 +87,7 @@ describe('setup', () => {
         shuffleOptions: true,
       }),
     ).toMatchObject({ mode: 'exam', count: 40, shuffleQuestions: false });
-    expect(countChoices(quiz)).toEqual([20, 30, 40, 60, 100, null]);
+    expect(countChoices(quiz)).toEqual([20, 30, 40, 50, 60, 100, null]);
     expect(timeChoices(quiz)).toEqual([null, 15, 20, 30, 45, 60]);
   });
 });

@@ -24,6 +24,8 @@ export const quiz = {
   'quiz.setup.options': 'Tuỳ chỉnh',
   'quiz.setup.count': 'Số câu',
   'quiz.setup.countAll': 'Tất cả',
+  'quiz.setup.countCustom': 'Số khác',
+  'quiz.setup.countCustomLabel': 'Nhập số câu khác',
   'quiz.setup.rangeFrom': 'Từ câu',
   'quiz.setup.rangeTo': 'Đến câu',
   'quiz.setup.rangeHint': 'Để trống để lấy hết. Phần này có câu {min}–{max}.',

@@ -30,9 +30,9 @@ export interface SetupDraft {
   difficulties: (1 | 2 | 3)[];
 }
 
-/** L4: 20 / 40 / 60 / 100 / Tất cả; thêm số mặc định của quiz nếu khác. */
+/** L4: 20 / 40 / 50 / 60 / 100 / Tất cả; thêm số mặc định của quiz nếu khác. */
 export function countChoices(quiz: AnyQuiz): (number | null)[] {
-  const base = [20, 40, 60, 100];
+  const base = [20, 40, 50, 60, 100];
   const d = quiz.settings.defaultCount;
   if (d !== null && d > 0 && !base.includes(d)) base.push(d);
   return [...base.sort((a, b) => a - b), null];

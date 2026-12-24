@@ -16,7 +16,7 @@ import {
   Timer,
   Undo2,
 } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Badge, Button, Radio, RadioGroup, Switch, TextField, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import type { TranslationKey } from '../../i18n/vi';
@@ -39,6 +39,7 @@ import {
   type SetupDraft,
 } from './setup';
 import type { PlayerQuiz, QuizMode } from './types';
+import { parsePositiveInt } from './util';
 
 export interface ResumeInfo {
   mode: QuizMode;
@@ -177,6 +178,63 @@ function Chip({
       {pressed && <Check className="size-4" aria-hidden="true" />}
       {children}
     </button>
+  );
+}
+
+/** Chip số câu có sẵn, kèm ô nhập số khác. */
+function CountPicker({
+  choices,
+  fallback,
+  count,
+  onCount,
+}: {
+  choices: (number | null)[];
+  /** Số câu dùng lại khi xoá trống ô nhập. */
+  fallback: number | null;
+  count: number | null;
+  onCount: (count: number | null) => void;
+}) {
+  // Giữ chữ đang gõ để gõ "50" không bị xoá ô khi số trùng một chip.
+  const [text, setText] = useState('');
+  const typing = text !== '' && parsePositiveInt(text) === count;
+  const custom = typing || !choices.includes(count);
+  const value = typing ? text : custom ? String(count) : '';
+
+  return (
+    <div role="group" aria-labelledby="quiz-count-label" className="flex flex-wrap gap-2">
+      {choices.map((c) => (
+        <Chip
+          key={c ?? 'all'}
+          pressed={!custom && count === c}
+          onClick={() => {
+            setText('');
+            onCount(c);
+          }}
+        >
+          {c === null ? t('quiz.setup.countAll') : c}
+        </Chip>
+      ))}
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        aria-label={t('quiz.setup.countCustomLabel')}
+        placeholder={t('quiz.setup.countCustom')}
+        value={value}
+        onChange={(e) => {
+          // Chỉ nhận chữ số, không bắt đầu bằng 0: ô luôn trống hoặc là số câu hợp lệ.
+          const next = e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 5);
+          setText(next);
+          onCount(parsePositiveInt(next) ?? fallback);
+        }}
+        className={cx(
+          'min-h-11 w-28 rounded-lg border px-3 text-center text-base font-medium tabular-nums transition-colors placeholder:font-normal placeholder:text-muted sm:min-h-9 sm:text-sm',
+          custom
+            ? 'border-accent bg-accent-soft text-accent'
+            : 'border-border bg-surface text-text hover:border-muted',
+        )}
+      />
+    </div>
   );
 }
 
@@ -512,13 +570,12 @@ export function SetupScreen({
           <h3 id="quiz-count-label" className="text-sm font-medium">
             {t('quiz.setup.count')}
           </h3>
-          <div role="group" aria-labelledby="quiz-count-label" className="flex flex-wrap gap-2">
-            {countChoices(quiz).map((c) => (
-              <Chip key={c ?? 'all'} pressed={draft.count === c} onClick={() => set({ count: c })}>
-                {c === null ? t('quiz.setup.countAll') : c}
-              </Chip>
-            ))}
-          </div>
+          <CountPicker
+            choices={countChoices(quiz)}
+            fallback={quiz.settings.defaultCount}
+            count={draft.count}
+            onCount={(count) => set({ count })}
+          />
         </div>
 
         {tags.length > 0 && (
