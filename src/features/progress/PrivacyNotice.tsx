@@ -1,20 +1,14 @@
 import { ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router';
-import { cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 
 /**
- * Dòng quyền riêng tư (P5-10c, D-20): admin xem được lịch sử làm bài. Dùng ở /me và hộp thoại
- * "Dữ liệu của tôi" của quiz; `bordered` = khung viền (trên trang), không viền trong hộp thoại.
+ * Dòng quyền riêng tư (P5-10c, D-20): admin xem được lịch sử làm bài. Dùng ở hộp thoại
+ * "Dữ liệu của tôi" của quiz; trang /me không hiện (chủ dự án yêu cầu 2026-12-24).
  */
-export function PrivacyNotice({ bordered = true }: { bordered?: boolean }) {
+export function PrivacyNotice() {
   return (
-    <p
-      className={cx(
-        'flex items-start gap-2 rounded-xl bg-surface-2 p-3 text-sm text-muted',
-        bordered && 'border border-border',
-      )}
-    >
+    <p className="flex items-start gap-2 rounded-xl bg-surface-2 p-3 text-sm text-muted">
       <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
       <span>
         {t('progress.privacy')}{' '}

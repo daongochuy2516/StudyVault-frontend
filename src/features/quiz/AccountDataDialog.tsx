@@ -107,7 +107,7 @@ export function AccountDataDialog({
             </Button>
           </section>
 
-          <PrivacyNotice bordered={false} />
+          <PrivacyNotice />
         </div>
       </Modal>
 

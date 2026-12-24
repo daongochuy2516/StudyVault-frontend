@@ -153,15 +153,6 @@ describe('MePage', () => {
     expect(screen.getByText('Đã đọc xong 1 bài')).toBeVisible();
   });
 
-  it('có thông báo quyền riêng tư dẫn tới /help#du-lieu (D-20)', () => {
-    renderPage();
-    expect(screen.getByText(/Admin xem được lịch sử làm bài của bạn/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Tìm hiểu thêm' })).toHaveAttribute(
-      'href',
-      '/help#du-lieu',
-    );
-  });
-
   it('xoá tiến độ một quiz sau khi xác nhận', async () => {
     const user = userEvent.setup();
     renderPage();

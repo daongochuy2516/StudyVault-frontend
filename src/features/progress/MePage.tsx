@@ -6,7 +6,6 @@ import { Button, ConfirmDialog, LoadError, PageSkeleton, useNotify } from '../..
 import { t } from '../../i18n/t';
 import { MyAnnotationsSections } from '../lesson/annotations/MyAnnotations';
 import { DueTodayCard } from './DueTodayCard';
-import { PrivacyNotice } from './PrivacyNotice';
 import { ProgressOverview, type OverviewQuiz } from './ProgressOverview';
 
 /**
@@ -57,8 +56,6 @@ export default function MePage() {
         <h1 className="text-2xl font-semibold text-text sm:text-3xl">{t('progress.me.title')}</h1>
         <p className="text-muted">{t('progress.me.subtitle')}</p>
       </header>
-
-      <PrivacyNotice />
 
       <DueTodayCard />
 
