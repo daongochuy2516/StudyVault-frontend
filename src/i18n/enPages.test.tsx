@@ -15,7 +15,7 @@ import { getLocale, setLocale } from './locale';
 
 vi.mock('../api/auth', () => ({
   signIn: vi.fn<typeof import('../api/auth').signIn>(),
-  resendConfirmation: vi.fn(),
+  resendConfirmation: vi.fn<typeof import('../api/auth').resendConfirmation>(),
   signOut: vi.fn<typeof import('../api/auth').signOut>(),
   fetchProfile: vi.fn<typeof import('../api/auth').fetchProfile>(),
   getSession: vi.fn<typeof import('../api/auth').getSession>(),
