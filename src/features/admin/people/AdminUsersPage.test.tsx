@@ -29,6 +29,7 @@ const USERS: AdminUser[] = [
     last_seen_at: null,
     last_sign_in_at: null,
     invite_code: 'ABCDEFGHIJKL',
+    email_confirmed: false,
   },
   {
     id: 'u3',
@@ -55,6 +56,7 @@ function mutation() {
 const mocks = vi.hoisted(() => ({
   update: null as unknown as ReturnType<typeof mutation>,
   remove: null as unknown as ReturnType<typeof mutation>,
+  confirmEmail: null as unknown as ReturnType<typeof mutation>,
   refreshProfile: vi.fn<() => Promise<void>>(),
   signOut: vi.fn<() => Promise<void>>(),
 }));
@@ -68,6 +70,7 @@ vi.mock('../../../api/adminUsers', () => ({
     update: mocks.update,
     resetPassword: mutation(),
     remove: mocks.remove,
+    confirmEmail: mocks.confirmEmail,
   }),
 }));
 
@@ -116,11 +119,28 @@ function rowOf(name: string) {
 beforeEach(() => {
   mocks.update = mutation();
   mocks.remove = mutation();
+  mocks.confirmEmail = mutation();
   mocks.refreshProfile.mockReset();
   mocks.signOut.mockReset().mockResolvedValue(undefined);
 });
 
 describe('AdminUsersPage', () => {
+  it('chưa xác nhận email: có nhãn và nút, xác nhận qua hộp thoại (D-70)', async () => {
+    const user = userEvent.setup();
+    mocks.confirmEmail.mutateAsync.mockResolvedValue({ ok: true });
+    renderPage();
+    // email_confirmed thiếu (Edge Function cũ) = coi như đã xác nhận: chỉ một dòng có nhãn và nút.
+    expect(screen.getAllByText('Chưa xác nhận email')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Xác nhận email' })).toHaveLength(1);
+    await user.click(rowOf('Nguyễn Đức An').getByRole('button', { name: 'Xác nhận email' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText(/an@x\.vn đúng là của người này/)).toBeInTheDocument();
+    expect(mocks.confirmEmail.mutateAsync).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole('button', { name: 'Xác nhận email' }));
+    expect(mocks.confirmEmail.mutateAsync).toHaveBeenCalledWith('u2');
+    expect(await screen.findByText('Đã xác nhận email cho Nguyễn Đức An')).toBeInTheDocument();
+  });
+
   it('liệt kê người dùng, đánh dấu chính mình, khoá, mã mời theo nhóm', () => {
     renderPage();
     expect(screen.getAllByRole('row')).toHaveLength(4);

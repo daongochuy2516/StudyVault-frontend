@@ -36,6 +36,8 @@ export const people = {
   'people.users.clearSearch': 'Clear search',
   'people.users.you': 'You',
   'people.users.locked': 'Locked',
+  'people.users.unconfirmed': 'Email not confirmed',
+  'people.users.confirmEmail': 'Confirm email',
   'people.users.noEmail': 'No email',
   'people.users.never': 'Never signed in',
   'people.users.viaAdmin': 'Created by admin',
@@ -94,6 +96,11 @@ export const people = {
   'people.unlock.success': 'Unlocked {name}',
 
   // Reset password
+  'people.confirmEmail.title': 'Confirm the email of {name}?',
+  'people.confirmEmail.message':
+    'The account can sign in right away with its current password, without the link in the email. Only confirm if you are sure {email} belongs to this person.',
+  'people.confirmEmail.confirm': 'Confirm email',
+  'people.confirmEmail.success': 'Email confirmed for {name}',
   'people.reset.title': 'Reset password',
   'people.reset.description':
     'Set a new password for {name}. The old password stops working immediately.',

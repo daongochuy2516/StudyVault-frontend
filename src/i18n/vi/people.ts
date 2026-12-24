@@ -33,6 +33,8 @@ export const people = {
   'people.users.clearSearch': 'Xoá tìm kiếm',
   'people.users.you': 'Bạn',
   'people.users.locked': 'Đã khoá',
+  'people.users.unconfirmed': 'Chưa xác nhận email',
+  'people.users.confirmEmail': 'Xác nhận email',
   'people.users.noEmail': 'Không có email',
   'people.users.never': 'Chưa vào lần nào',
   'people.users.viaAdmin': 'Admin tạo',
@@ -89,6 +91,11 @@ export const people = {
   'people.unlock.success': 'Đã mở khoá {name}',
 
   // Đặt lại mật khẩu
+  'people.confirmEmail.title': 'Xác nhận email cho {name}?',
+  'people.confirmEmail.message':
+    'Tài khoản đăng nhập được ngay bằng mật khẩu đã đặt, không cần bấm liên kết trong thư. Chỉ xác nhận khi bạn chắc {email} đúng là của người này.',
+  'people.confirmEmail.confirm': 'Xác nhận email',
+  'people.confirmEmail.success': 'Đã xác nhận email cho {name}',
   'people.reset.title': 'Đặt lại mật khẩu',
   'people.reset.description': 'Đặt mật khẩu mới cho {name}. Mật khẩu cũ hết tác dụng ngay.',
   'people.reset.submit': 'Đặt mật khẩu',

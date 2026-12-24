@@ -3,6 +3,8 @@ import {
   Lock,
   LockOpen,
   Mail,
+  MailCheck,
+  MailWarning,
   Search,
   ShieldCheck,
   Trash2,
@@ -48,7 +50,7 @@ export default function AdminUsersPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
-  const { update, remove } = useAdminUserMutations();
+  const { update, remove, confirmEmail } = useAdminUserMutations();
   const notify = useNotify();
   const navigate = useNavigate();
 
@@ -58,6 +60,7 @@ export default function AdminUsersPage() {
   const reset = useDialog<AdminUser>();
   const lock = useDialog<AdminUser>();
   const del = useDialog<AdminUser>();
+  const confirm = useDialog<AdminUser>();
 
   // Ô tìm giữ giá trị riêng: setParams chạy trong transition nên nếu ô bám thẳng vào URL, React
   // đặt lại DOM mỗi lần gõ (nhảy con trỏ, rơi chữ). URL chỉ là bản ghi theo sau.
@@ -106,6 +109,7 @@ export default function AdminUsersPage() {
     onLock: lock.show,
     onReset: reset.show,
     onDelete: del.show,
+    onConfirmEmail: confirm.show,
   };
 
   async function confirmLock(u: AdminUser) {
@@ -119,6 +123,16 @@ export default function AdminUsersPage() {
     } catch (e) {
       notify.error(errorMessage(e));
       throw e; // ConfirmDialog giữ hộp thoại mở để thử lại hoặc huỷ
+    }
+  }
+
+  async function confirmUserEmail(u: AdminUser) {
+    try {
+      await confirmEmail.mutateAsync(u.id);
+      notify.success(t('people.confirmEmail.success', { name: u.display_name }));
+    } catch (e) {
+      notify.error(errorMessage(e));
+      throw e;
     }
   }
 
@@ -235,6 +249,7 @@ export default function AdminUsersPage() {
 
   const lockTarget = lock.value;
   const delTarget = del.value;
+  const confirmTarget = confirm.value;
 
   return (
     <div className="space-y-5">
@@ -291,6 +306,19 @@ export default function AdminUsersPage() {
           onConfirm={() => confirmLock(lockTarget)}
         />
       )}
+      {confirmTarget && (
+        <ConfirmDialog
+          key={`m${confirm.key}`}
+          open={confirm.open}
+          onClose={confirm.hide}
+          title={t('people.confirmEmail.title', { name: confirmTarget.display_name })}
+          message={t('people.confirmEmail.message', {
+            email: confirmTarget.email ?? t('people.users.noEmail'),
+          })}
+          confirmLabel={t('people.confirmEmail.confirm')}
+          onConfirm={() => confirmUserEmail(confirmTarget)}
+        />
+      )}
       {delTarget && (
         <ConfirmDialog
           key={`d${del.key}`}
@@ -320,6 +348,7 @@ interface UserActionHandlers {
   onLock: (u: AdminUser) => void;
   onReset: (u: AdminUser) => void;
   onDelete: (u: AdminUser) => void;
+  onConfirmEmail: (u: AdminUser) => void;
 }
 
 interface ListProps {
@@ -335,6 +364,11 @@ function UserBadges({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
       {user.disabled && (
         <Badge tone="danger" icon={<Lock className="size-3" aria-hidden="true" />}>
           {t('people.users.locked')}
+        </Badge>
+      )}
+      {user.email_confirmed === false && (
+        <Badge tone="warning" icon={<MailWarning className="size-3" aria-hidden="true" />}>
+          {t('people.users.unconfirmed')}
         </Badge>
       )}
     </>
@@ -380,6 +414,13 @@ function UserActions({ user, actions }: { user: AdminUser; actions: UserActionHa
       aria-label={t('people.users.actionsFor', { name: user.display_name })}
       className="flex items-center gap-1"
     >
+      {user.email_confirmed === false && (
+        <IconButton
+          label={t('people.users.confirmEmail')}
+          icon={<MailCheck className="size-4" aria-hidden="true" />}
+          onClick={() => actions.onConfirmEmail(user)}
+        />
+      )}
       <IconButton
         label={t('people.users.changeRole')}
         icon={<ShieldCheck className="size-4" aria-hidden="true" />}

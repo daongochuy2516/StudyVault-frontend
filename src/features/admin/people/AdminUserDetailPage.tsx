@@ -1,4 +1,4 @@
-import { ArrowLeft, Lock, UserX } from 'lucide-react';
+import { ArrowLeft, Lock, MailWarning, UserX } from 'lucide-react';
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useAdminUsers, type AdminUser } from '../../../api/adminUsers';
@@ -41,7 +41,16 @@ function InfoPanel({ user }: { user: AdminUser }) {
   const seen = user.last_seen_at ?? user.last_sign_in_at;
   return (
     <dl className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
-      <Field label={t('people.user.field.email')}>{user.email ?? t('people.users.noEmail')}</Field>
+      <Field label={t('people.user.field.email')}>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="break-all">{user.email ?? t('people.users.noEmail')}</span>
+          {user.email_confirmed === false && (
+            <Badge tone="warning" icon={<MailWarning className="size-3" aria-hidden="true" />}>
+              {t('people.users.unconfirmed')}
+            </Badge>
+          )}
+        </span>
+      </Field>
       <Field label={t('people.user.field.role')}>
         <Badge tone={ROLE_TONE[user.role]}>{t(ROLE_LABEL[user.role])}</Badge>
       </Field>

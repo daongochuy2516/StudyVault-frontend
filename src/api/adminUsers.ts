@@ -16,6 +16,8 @@ const userSchema = z.object({
   last_seen_at: z.string().nullable(),
   last_sign_in_at: z.string().nullable(),
   invite_code: z.string().nullable(),
+  /** Đã xác nhận email chưa (D-70). Thiếu = Edge Function bản cũ, coi như đã xác nhận. */
+  email_confirmed: z.boolean().optional(),
 });
 export type AdminUser = z.infer<typeof userSchema>;
 
@@ -115,6 +117,12 @@ export function useAdminUserMutations() {
     resetPassword: useMutation({
       mutationFn: (input: { id: string; password: string }) =>
         invokeFunction('admin-users', { action: 'reset-password', ...input }),
+      // Đặt lại mật khẩu cũng xác nhận email (D-70): nhãn "Chưa xác nhận" phải mất.
+      onSuccess: invalidate,
+    }),
+    confirmEmail: useMutation({
+      mutationFn: (id: string) => invokeFunction('admin-users', { action: 'confirm-email', id }),
+      onSuccess: invalidate,
     }),
     invite: useMutation({ mutationFn: inviteUser, onSuccess: invalidate }),
     sendLink: useMutation({ mutationFn: sendWelcomeLink }),
