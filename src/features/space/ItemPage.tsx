@@ -14,6 +14,7 @@ import { NotFoundPage } from '../errors/NotFoundPage';
 import { LinkCard } from './LinkCard';
 import { recordRecent, useRecentScope } from './recent';
 import { ItemTypeIcon, itemTypeLabel } from './spaceArt';
+import type { QuizMode } from '../quiz/types';
 import type { GateAccess } from './types';
 
 // Trình làm quiz là chunk riêng: trang không gian / mục link không phải tải engine + các màn quiz.
@@ -85,6 +86,8 @@ interface QuizItemView {
   title: string;
   summary: string | null;
   isDraft: boolean;
+  /** Chế độ theo danh sách mục; quiz lưu offline không có. */
+  modes?: QuizMode[] | null;
 }
 
 /**
@@ -103,6 +106,7 @@ function QuizItem({ access, quiz }: { access: GateAccess; quiz: QuizItemView }) 
           summary={quiz.summary}
           isDraft={quiz.isDraft}
           backHref={`/s/${space.slug}`}
+          modes={quiz.modes}
           offline={offlineContext(access, {
             itemSlug: quiz.slug,
             title: quiz.title,
@@ -228,6 +232,7 @@ function renderItem(access: GateAccess, item: Item): ReactNode {
           title: item.title,
           summary: item.summary,
           isDraft: item.status === 'draft',
+          modes: item.quizzes?.modes,
         }}
       />
     );

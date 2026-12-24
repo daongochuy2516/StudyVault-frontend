@@ -58,6 +58,18 @@ async function choose(page: Page, texts: string[]) {
   if (await check.isVisible()) await check.click();
 }
 
+test('mở quiz lần đầu chỉ tải nội dung đề một lần', async ({ page }) => {
+  const modes: unknown[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/rpc/get_quiz_content')) {
+      modes.push((r.postDataJSON() as { p_mode: unknown }).p_mode);
+    }
+  });
+  await openSetup(page);
+  await page.waitForLoadState('networkidle');
+  expect(modes).toEqual(['practice']);
+});
+
 test('luyện tập 5 câu, rồi làm lại câu sai', async ({ page }) => {
   await openSetup(page);
   await pickMode(page, 'Luyện tập');

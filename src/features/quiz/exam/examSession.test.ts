@@ -177,6 +177,16 @@ describe('contentMode', () => {
     expect(readModeHint(s, 'b')).toBeNull();
   });
 
+  it('danh sách mục cho biết chế độ thì theo đó, hơn cả gợi ý cũ', () => {
+    const s = createMemoryStorage();
+    expect(initialContentMode(s, 'a', false, ['practice', 'exam'])).toBe('practice');
+    expect(initialContentMode(s, 'a', false, ['exam'])).toBe('questions');
+    expect(initialContentMode(s, 'a', true, ['exam'])).toBe('practice');
+    writeModeHint(s, 'a', 'practice');
+    expect(initialContentMode(s, 'a', false, ['exam'])).toBe('questions');
+    expect(initialContentMode(s, 'a', false, null)).toBe('practice');
+  });
+
   it('dữ liệu hỏng thì bỏ qua; giữ tối đa 200 quiz mới ghi nhất', () => {
     const s = createMemoryStorage({ [MODE_HINT_KEY]: '{nope' });
     expect(readModeHint(s, 'a')).toBeNull();

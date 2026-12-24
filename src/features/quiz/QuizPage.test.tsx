@@ -34,7 +34,7 @@ import { createRevealStore } from '../../lib/offline/revealStore';
 import { memoryStore } from '../../lib/offline/store';
 import { MODE_HINT_KEY } from './contentMode';
 import QuizPage, { QuizPlayer } from './QuizPage';
-import { DEFAULT_QUIZ_SETTINGS, type QuizData } from './types';
+import { DEFAULT_QUIZ_SETTINGS, type QuizData, type QuizMode } from './types';
 
 const ITEM = 'item-1';
 
@@ -222,7 +222,7 @@ function LocationProbe() {
   return <output data-testid="location">{location.search}</output>;
 }
 
-function renderQuiz(search = '') {
+function renderQuiz(search = '', modes?: QuizMode[] | null) {
   const router = createMemoryRouter(
     [
       {
@@ -235,6 +235,7 @@ function renderQuiz(search = '') {
               summary={null}
               isDraft={false}
               backHref="/s/triet"
+              modes={modes}
             />
             <LocationProbe />
           </>
@@ -1345,6 +1346,26 @@ describe('Bài thi đã nộp chưa có điểm (FA review)', () => {
 });
 
 describe('Chế độ nội dung (FA review)', () => {
+  it('biết chế độ từ danh sách mục: lần đầu mở chỉ tải một bản', () => {
+    const { unmount } = renderQuiz('', ['practice', 'exam']);
+    expect(screen.getByRole('radio', { name: /Luyện tập/ })).toBeInTheDocument();
+    expect([...requestedModes]).toEqual(['practice']);
+    unmount();
+
+    localStorage.clear();
+    requestedModes.clear();
+    quizState = { ...quizState, data: withSettings({ modes: ['exam'], examAccountsOnly: false }) };
+    renderQuiz('', ['exam']);
+    expect([...requestedModes]).toEqual(['questions']);
+  });
+
+  it('danh sách mục cũ ghi còn luyện tập mà quiz đã thành chỉ thi: đổi sang questions', async () => {
+    quizState = { ...quizState, data: withSettings({ modes: ['exam'], examAccountsOnly: false }) };
+    renderQuiz('', ['practice', 'exam']);
+    expect(await screen.findByRole('radio', { name: /Thi thử/ })).toBeChecked();
+    expect([...requestedModes]).toEqual(['practice', 'questions']);
+  });
+
   it('gợi ý practice cũ cho quiz đã thành chỉ thi: bị từ chối thì dùng questions và ghi lại gợi ý', async () => {
     localStorage.setItem(MODE_HINT_KEY, JSON.stringify({ [ITEM]: 'practice' }));
     quizState = { ...quizState, data: withSettings({ modes: ['exam'], examAccountsOnly: false }) };

@@ -51,7 +51,9 @@ vi.mock('../files/HtmlItemView', () => ({
     </p>
   ),
 }));
-vi.mock('../quiz/QuizPage', () => ({ default: () => <p>Quiz</p> }));
+vi.mock('../quiz/QuizPage', () => ({
+  default: (p: { modes?: string[] | null }) => <p>Quiz {p.modes?.join('+') ?? 'chưa rõ'}</p>,
+}));
 
 const space: AccessSpace = {
   id: 'sp1',
@@ -117,6 +119,12 @@ beforeEach(() => {
 });
 
 describe('ItemPage: điều phối theo loại mục', () => {
+  it('quiz → trang quiz nhận chế độ từ danh sách mục (khỏi tải đề hai lần)', async () => {
+    h.items = [item('quiz', { quizzes: { question_count: 3, modes: ['practice', 'exam'] } })];
+    renderAt('quiz');
+    expect(await screen.findByText('Quiz practice+exam')).toBeInTheDocument();
+  });
+
   it('bài học → trình đọc bài học (tự vẽ tiêu đề)', async () => {
     renderAt('lesson');
     expect(await screen.findByText('Bài học id-lesson · Mục lesson · nháp')).toBeInTheDocument();

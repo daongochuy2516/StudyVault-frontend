@@ -87,6 +87,7 @@ import {
   type PlayerQuestion,
   type PlayerQuiz,
   type QuizData,
+  type QuizMode,
 } from './types';
 import { initialReviewFilter, useQuizParams, type QuizView } from './useQuizView';
 import { isDialogOpen } from './util';
@@ -957,6 +958,8 @@ function OfflineCopyBanner({ cachedAt }: { cachedAt: number }) {
 export interface QuizPageEntryProps extends QuizPageProps {
   /** Lưu quiz để làm lại khi mất mạng (trang mục của người học, P6-20). */
   offline?: OfflineQuizContext;
+  /** Chế độ của quiz theo danh sách mục (null / thiếu = chưa rõ). */
+  modes?: readonly QuizMode[] | null;
 }
 
 function isModeRefused(error: unknown): boolean {
@@ -970,12 +973,17 @@ function isModeRefused(error: unknown): boolean {
 /**
  * Nội dung quiz đúng chế độ cho người xem (D-51): quiz cho luyện tập (hoặc người xem sửa được) →
  * `practice` (có đáp án); quiz chỉ thi → `questions` (phiếu thi, không bao giờ xin `practice`).
- * Chế độ lần trước nhớ trong contentMode.ts; lần đầu xin `questions` rồi đọc settings.
+ * Chế độ lấy từ danh sách mục hoặc lần mở trước (contentMode.ts); không có thì xin `questions` rồi
+ * đọc settings.
  */
-function useContentModeQuiz(itemId: string, offline: OfflineQuizContext | undefined) {
+function useContentModeQuiz(
+  itemId: string,
+  offline: OfflineQuizContext | undefined,
+  modes: readonly QuizMode[] | null | undefined,
+) {
   const canEdit = offline?.access.can_edit === true;
   const [initial] = useState<LearnerContentMode>(() =>
-    initialContentMode(quizStorage(), itemId, canEdit),
+    initialContentMode(quizStorage(), itemId, canEdit, modes),
   );
   const first = useLearnerQuiz(itemId, initial, offline);
   const firstData = first.data;
@@ -1000,8 +1008,8 @@ function useContentModeQuiz(itemId: string, offline: OfflineQuizContext | undefi
 }
 
 /** Trình làm quiz của người học (/s/:space/:item, mục loại quiz). Tải lười từ ItemPage. */
-export default function QuizPage({ offline, ...props }: QuizPageEntryProps) {
-  const { query, data, canEdit } = useContentModeQuiz(props.itemId, offline);
+export default function QuizPage({ offline, modes, ...props }: QuizPageEntryProps) {
+  const { query, data, canEdit } = useContentModeQuiz(props.itemId, offline, modes);
   const account = useAccountIdentity();
   const cachedAt = offlineCopyCachedAt(data);
 

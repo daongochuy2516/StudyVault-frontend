@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+import type { QuizMode } from '../features/quiz/types';
 import type { Tables } from '../lib/database.types';
 import { db } from './client';
 import { ApiError, fromPostgrest } from './errors';
@@ -8,24 +10,44 @@ import { restoreItem, trashItem } from './trash';
 export type ItemType = 'quiz' | 'lesson' | 'pdf' | 'html' | 'link';
 export const ITEM_TYPES: readonly ItemType[] = ['quiz', 'lesson', 'pdf', 'html', 'link'];
 export type Link = Tables<'links'>;
-export type QuizMeta = Pick<Tables<'quizzes'>, 'question_count'>;
+export type QuizMeta = Pick<Tables<'quizzes'>, 'question_count'> & {
+  /**
+   * `settings.modes`: trang quiz biết ngay phải xin nội dung có đáp án hay phiếu thi, khỏi tải đề hai
+   * lần. null = dữ liệu lạ, chưa rõ.
+   */
+  modes?: QuizMode[] | null;
+};
 export type Item = Tables<'items'> & {
   links: Pick<Link, 'url' | 'note_md'> | null;
-  /** Mục quiz: số câu (hiện ở trang không gian). Không phải quiz / chưa có dòng quizzes → null. */
+  /** Mục quiz: số câu (hiện ở trang không gian), chế độ. Không phải quiz / chưa có dòng quizzes → null. */
   quizzes?: QuizMeta | null;
 };
 
-const ITEM_COLUMNS = '*, links(url, note_md), quizzes(question_count)';
+const ITEM_COLUMNS = '*, links(url, note_md), quizzes(question_count, modes:settings->modes)';
+
+type QuizMetaRow = Pick<Tables<'quizzes'>, 'question_count'> & { modes?: unknown };
 
 type ItemRow = Tables<'items'> & {
   links: Pick<Link, 'url' | 'note_md'> | Pick<Link, 'url' | 'note_md'>[] | null;
-  quizzes?: QuizMeta | QuizMeta[] | null;
+  quizzes?: QuizMetaRow | QuizMetaRow[] | null;
 };
+
+const modesSchema = z
+  .array(z.enum(['practice', 'exam']))
+  .nullable()
+  .catch(null);
+
+/** Cài đặt không ghi chế độ = cả hai, giống `quiz_modes` của 023. */
+function toModes(raw: unknown): QuizMode[] | null {
+  const modes = modesSchema.parse(raw ?? []);
+  return modes?.length === 0 ? ['practice', 'exam'] : modes;
+}
 
 /** links / quizzes là quan hệ 1-1 (item_id là khoá chính) nhưng kiểu sinh tự động ghi mảng: chuẩn hoá. */
 function toItem(row: ItemRow): Item {
   const links = Array.isArray(row.links) ? (row.links[0] ?? null) : row.links;
-  const quizzes = Array.isArray(row.quizzes) ? (row.quizzes[0] ?? null) : (row.quizzes ?? null);
+  const meta = Array.isArray(row.quizzes) ? (row.quizzes[0] ?? null) : (row.quizzes ?? null);
+  const quizzes = meta && { ...meta, modes: toModes(meta.modes) };
   return { ...row, links, quizzes };
 }
 
