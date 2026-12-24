@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
 import type { AuthState } from '../../auth/AuthContext';
 import { ToastProvider } from '../../components/ui';
+import { t } from '../../i18n/t';
 import { LoginPage } from './LoginPage';
 
 const api = vi.hoisted(() => ({
@@ -13,6 +14,8 @@ const api = vi.hoisted(() => ({
   signOut: vi.fn<typeof import('../../api/auth').signOut>(),
   fetchProfile: vi.fn<typeof import('../../api/auth').fetchProfile>(),
   getSession: vi.fn<typeof import('../../api/auth').getSession>(),
+  resendConfirmation: vi.fn<typeof import('../../api/auth').resendConfirmation>(),
+  appUrl: vi.fn<typeof import('../../api/auth').appUrl>(),
 }));
 vi.mock('../../api/auth', () => api);
 vi.mock('../../components/Turnstile', () => ({ Turnstile: () => null, isCaptchaEnabled: false }));
@@ -64,6 +67,7 @@ describe('LoginPage', () => {
     authState.current = { ...guest };
     for (const fn of Object.values(api)) fn.mockReset();
     api.signOut.mockResolvedValue(undefined);
+    api.appUrl.mockImplementation((path) => 'https://app.vidu.vn' + path);
   });
 
   it('đã đăng nhập thì chuyển thẳng tới ?next=', () => {
@@ -117,6 +121,24 @@ describe('LoginPage', () => {
     expect(api.signOut).not.toHaveBeenCalled();
   });
 
+  /** Đăng nhập đúng mật khẩu bằng tài khoản chưa xác nhận email. */
+  async function loginUnconfirmed(url = '/login') {
+    const user = userEvent.setup();
+    api.signIn.mockRejectedValueOnce(new ApiError('email_not_confirmed', 400));
+    renderAt(url);
+    await user.type(screen.getByLabelText(/^Email/), ' moi@vidu.vn ');
+    await user.type(screen.getByLabelText(/^Mật khẩu/), 'matkhau123');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    expect(await screen.findByText('Email chưa được xác nhận')).toBeInTheDocument();
+    return user;
+  }
+
+  it('email chưa xác nhận, cờ email tắt: chỉ liên hệ admin, không có nút gửi lại', async () => {
+    await loginUnconfirmed();
+    expect(screen.getByText('Liên hệ admin để được xác nhận email.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gửi lại thư xác nhận' })).toBeNull();
+  });
+
   it('link đăng ký giữ ?next=', () => {
     renderAt('/login?next=%2Fs%2Fhoa-hoc');
     expect(screen.getByRole('link', { name: 'Đăng ký' })).toHaveAttribute(
@@ -135,6 +157,31 @@ describe('LoginPage', () => {
   describe('cờ email bật (D-48)', () => {
     afterEach(() => {
       vi.unstubAllEnvs();
+    });
+
+    it('email chưa xác nhận: báo rõ, gửi lại thư về đúng ?next=, sửa email thì ẩn', async () => {
+      vi.stubEnv('VITE_EMAIL_AUTH_ENABLED', 'true');
+      api.resendConfirmation.mockResolvedValue(undefined);
+      const user = await loginUnconfirmed('/login?next=%2Fs%2Fhoa-hoc');
+      expect(screen.getByText(/gửi tới moi@vidu\.vn/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Gửi lại thư xác nhận' }));
+      expect(await screen.findByText(/Đã gửi lại thư xác nhận/)).toBeInTheDocument();
+      expect(api.resendConfirmation.mock.calls[0]?.[0]).toEqual({
+        email: 'moi@vidu.vn',
+        emailRedirectTo: 'https://app.vidu.vn/s/hoa-hoc',
+        captchaToken: undefined,
+      });
+      await user.type(screen.getByLabelText(/^Email/), 'x');
+      expect(screen.queryByText('Email chưa được xác nhận')).toBeNull();
+    });
+
+    it('gửi lại hỏng thì báo lỗi, khung vẫn còn để thử lại', async () => {
+      vi.stubEnv('VITE_EMAIL_AUTH_ENABLED', 'true');
+      api.resendConfirmation.mockRejectedValueOnce(new ApiError('network'));
+      const user = await loginUnconfirmed();
+      await user.click(screen.getByRole('button', { name: 'Gửi lại thư xác nhận' }));
+      expect(await screen.findByText(t('error.network'))).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Gửi lại thư xác nhận' })).toBeEnabled();
     });
 
     it('"Quên mật khẩu?" là link sang /forgot-password, mang theo email đã gõ qua state', async () => {

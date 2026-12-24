@@ -28,6 +28,7 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
   unauthorized: 'error.unauthorized',
   not_found: 'error.notFound',
   invalid_credentials: 'error.invalidCredentials',
+  email_not_confirmed: 'error.emailNotConfirmed',
   email_exists: 'error.emailExists',
   user_already_exists: 'error.emailExists',
   weak_password: 'error.weakPassword',

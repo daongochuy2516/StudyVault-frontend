@@ -63,6 +63,20 @@ export async function signUp(
   return { needsConfirmation: data.session === null };
 }
 
+/** Gửi lại thư xác nhận đăng ký. Gửi dày quá thì GoTrue trả 429 (`rate_limited`). */
+export async function resendConfirmation(input: {
+  email: string;
+  emailRedirectTo: string;
+  captchaToken?: string;
+}) {
+  const { error } = await db().auth.resend({
+    type: 'signup',
+    email: input.email.trim(),
+    options: { emailRedirectTo: input.emailRedirectTo, captchaToken: input.captchaToken },
+  });
+  if (error) throw fromAuth(error);
+}
+
 // ---- Liên kết qua email: đặt lại mật khẩu, lời mời (P6-06, D-48) ------------------------------
 
 /** URL tuyệt đối của một trang trong app, để GoTrue chuyển về sau khi bấm link trong email. */

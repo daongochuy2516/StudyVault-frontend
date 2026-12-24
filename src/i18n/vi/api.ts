@@ -7,6 +7,7 @@ export const api = {
   'error.unauthorized': 'Phiên đăng nhập đã hết hạn. Đăng nhập lại.',
   'error.notFound': 'Không tìm thấy.',
   'error.invalidCredentials': 'Email hoặc mật khẩu không đúng.',
+  'error.emailNotConfirmed': 'Email chưa được xác nhận.',
   'error.emailExists': 'Email này đã có tài khoản.',
   'error.weakPassword': 'Mật khẩu cần ít nhất 8 ký tự.',
   'error.inviteInvalid': 'Mã mời không hợp lệ.',

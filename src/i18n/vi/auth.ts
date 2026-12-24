@@ -6,6 +6,12 @@ export const auth = {
   'auth.login.submit': 'Đăng nhập',
   'auth.login.success': 'Đăng nhập thành công',
   'auth.login.disabled': 'Tài khoản đã bị khoá',
+  'auth.login.unconfirmed.title': 'Email chưa được xác nhận',
+  'auth.login.unconfirmed.body':
+    'Mở thư xác nhận gửi tới {email} và bấm liên kết trong đó, rồi đăng nhập lại. Không thấy thư thì xem mục Spam.',
+  'auth.login.unconfirmed.askAdmin': 'Liên hệ admin để được xác nhận email.',
+  'auth.login.unconfirmed.resend': 'Gửi lại thư xác nhận',
+  'auth.login.unconfirmed.sent': 'Đã gửi lại thư xác nhận. Dùng liên kết trong thư mới nhất.',
   'auth.login.noAccount': 'Có mã mời?',
   'auth.login.toSignup': 'Đăng ký',
   'auth.login.forgot': 'Quên mật khẩu?',

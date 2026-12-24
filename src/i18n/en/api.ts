@@ -9,6 +9,7 @@ export const api = {
   'error.unauthorized': 'Your session has expired. Sign in again.',
   'error.notFound': 'Not found.',
   'error.invalidCredentials': 'Wrong email or password.',
+  'error.emailNotConfirmed': 'This email has not been confirmed yet.',
   'error.emailExists': 'This email already has an account.',
   'error.weakPassword': 'Password must be at least 8 characters.',
   'error.inviteInvalid': 'Invalid invite code.',

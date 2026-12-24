@@ -8,6 +8,12 @@ export const auth = {
   'auth.login.submit': 'Sign in',
   'auth.login.success': 'Signed in',
   'auth.login.disabled': 'This account has been locked',
+  'auth.login.unconfirmed.title': 'Email not confirmed yet',
+  'auth.login.unconfirmed.body':
+    'Open the confirmation email sent to {email} and click its link, then sign in again. If you cannot find it, check Spam.',
+  'auth.login.unconfirmed.askAdmin': 'Contact an admin to get your email confirmed.',
+  'auth.login.unconfirmed.resend': 'Resend confirmation email',
+  'auth.login.unconfirmed.sent': 'Confirmation email sent again. Use the link in the newest one.',
   'auth.login.noAccount': 'Have an invite code?',
   'auth.login.toSignup': 'Sign up',
   'auth.login.forgot': 'Forgot password?',

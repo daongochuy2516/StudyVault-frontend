@@ -1,8 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
-import { Info, LogIn } from 'lucide-react';
+import { CircleAlert, Info, LogIn, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
-import { fetchProfile, getSession, signIn, signOut } from '../../api/auth';
+import {
+  appUrl,
+  fetchProfile,
+  getSession,
+  resendConfirmation,
+  signIn,
+  signOut,
+} from '../../api/auth';
 import { ApiError, errorMessage } from '../../api/errors';
 import { useAuth } from '../../auth/AuthContext';
 import { Turnstile, isCaptchaEnabled } from '../../components/Turnstile';
@@ -35,6 +42,11 @@ async function signInChecked(input: LoginInput): Promise<void> {
   }
 }
 
+/** Đúng mật khẩu nhưng chưa bấm link trong thư đăng ký (GoTrue kiểm mật khẩu trước). */
+function isUnconfirmed(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'email_not_confirmed';
+}
+
 /** Tài khoản bị khoá: GoTrue trả 'user_banned' (bị ban), hoặc signInChecked tự ném khi profile.disabled. */
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'user_banned') return t('auth.login.disabled');
@@ -55,14 +67,32 @@ export function LoginPage() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [showForgot, setShowForgot] = useState(false);
+  // Email vừa đăng nhập bị từ chối vì chưa xác nhận: hiện khung giải thích ngay trong form.
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
 
   const login = useMutation({
     mutationFn: signInChecked,
     // Đặt ở cấp useMutation (không ở mutate): AuthProvider có thể báo isAccount và <Navigate> bên
     // dưới gỡ trang này trước khi mutation xong, callback cấp mutate khi đó sẽ không chạy.
     onSuccess: () => notify.success(t('auth.login.success')),
-    onError: (error) => notify.error(loginErrorMessage(error)),
+    onError: (error, input) => {
+      if (isUnconfirmed(error)) setUnconfirmed(input.email.trim());
+      else notify.error(loginErrorMessage(error));
+    },
   });
+
+  const resend = useMutation({
+    mutationFn: resendConfirmation,
+    onSuccess: () => notify.success(t('auth.login.unconfirmed.sent')),
+    onError: (error) => notify.error(errorMessage(error)),
+    onSettled: refreshCaptcha,
+  });
+
+  /** Token Turnstile chỉ dùng được một lần: lấy token mới cho lần gửi sau. */
+  function refreshCaptcha() {
+    setCaptchaToken(null);
+    setCaptchaReset((k) => k + 1);
+  }
 
   // Đã đăng nhập sẵn (mở /login từ link cũ): đưa thẳng về trang đích.
   if (auth.status === 'ready' && auth.isAccount) {
@@ -86,17 +116,27 @@ export function LoginPage() {
       notify.error(t('auth.captcha.required'));
       return;
     }
+    setUnconfirmed(null);
     login.mutate(
       { email, password, captchaToken: captchaToken ?? undefined },
       {
         onSuccess: () => void navigate(next, { replace: true }),
-        onSettled: () => {
-          // Token Turnstile chỉ dùng được một lần: lấy token mới cho lần thử sau.
-          setCaptchaToken(null);
-          setCaptchaReset((k) => k + 1);
-        },
+        onSettled: refreshCaptcha,
       },
     );
+  }
+
+  function onResend(target: string) {
+    if (isCaptchaEnabled && !captchaToken) {
+      notify.error(t('auth.captcha.required'));
+      return;
+    }
+    // Giống lúc đăng ký: link trong thư đưa về đúng trang đích.
+    resend.mutate({
+      email: target,
+      emailRedirectTo: appUrl(next),
+      captchaToken: captchaToken ?? undefined,
+    });
   }
 
   return (
@@ -126,6 +166,7 @@ export function LoginPage() {
           error={errors.email}
           onChange={(e) => {
             setEmail(e.target.value);
+            setUnconfirmed(null);
             if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
           }}
         />
@@ -179,11 +220,39 @@ export function LoginPage() {
             </>
           )}
         </div>
+        {unconfirmed && (
+          <div role="alert" className="space-y-3 rounded-lg bg-surface-2 px-3 py-3 text-sm">
+            <div className="flex items-start gap-2">
+              <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium text-text">{t('auth.login.unconfirmed.title')}</p>
+                <p className="break-words text-muted">
+                  {isEmailAuthEnabled()
+                    ? t('auth.login.unconfirmed.body', { email: unconfirmed })
+                    : t('auth.login.unconfirmed.askAdmin')}
+                </p>
+              </div>
+            </div>
+            {isEmailAuthEnabled() && (
+              <Button
+                variant="secondary"
+                className="w-full"
+                loading={resend.isPending}
+                disabled={login.isPending}
+                icon={<Send className="size-4" aria-hidden="true" />}
+                onClick={() => onResend(unconfirmed)}
+              >
+                {t('auth.login.unconfirmed.resend')}
+              </Button>
+            )}
+          </div>
+        )}
         <Turnstile onToken={setCaptchaToken} resetKey={captchaReset} action="login" />
         <Button
           type="submit"
           className="w-full"
           loading={login.isPending}
+          disabled={resend.isPending}
           icon={<LogIn className="size-4" aria-hidden="true" />}
         >
           {t('auth.login.submit')}

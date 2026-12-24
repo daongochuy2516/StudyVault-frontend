@@ -87,6 +87,15 @@ describe('fromAuth', () => {
       'invalid_credentials',
     );
   });
+
+  it('chưa xác nhận email → thông báo riêng, không rơi về lỗi chung', () => {
+    const e = fromAuth({
+      code: 'email_not_confirmed',
+      message: 'Email not confirmed',
+      status: 400,
+    });
+    expect(errorKey(e)).toBe('error.emailNotConfirmed');
+  });
 });
 
 describe('mã lỗi 009 (bài học, file, asset)', () => {
