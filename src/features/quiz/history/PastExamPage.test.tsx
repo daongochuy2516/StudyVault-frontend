@@ -325,6 +325,37 @@ describe('bài đã nộp', () => {
     expect(await screen.findByRole('textbox', { name: 'Nhập số câu khác' })).toHaveValue('2');
   });
 
+  it('tab khác vừa bắt đầu bài mới: mở bài cũ hay màn kết quả ở tab này không đè bài đó', async () => {
+    const user = userEvent.setup();
+    const old = submitted({ q1: 'a' }, '2026-12-01T03:00:00Z');
+    // Điểm lưu trên máy khác câu trả lời của server: màn kết quả sẽ muốn ghi lại.
+    saveLocal({ finishedAt: 5, exam: { status: 'graded', sessionId: old } });
+    const { router } = renderAt('?view=history');
+    await waitFor(() => expect(pastLinks()).toHaveLength(1));
+    const live = openOnServer();
+    saveLocal({ answers: { q1: 'b' }, exam: { status: 'open', sessionId: live } });
+    const written = localStorage.getItem(sessionKey(ITEM));
+
+    await user.click(pastLinks()[0]!);
+    await screen.findByText('Đề câu một');
+    expect(localStorage.getItem(sessionKey(ITEM))).toBe(written);
+
+    await router.navigate('/s/thpt/de?view=result');
+    await waitFor(() => expect(screen.queryByText('Đề câu một')).toBeNull());
+    expect(localStorage.getItem(sessionKey(ITEM))).toBe(written);
+  });
+
+  it('màn kết quả vẫn cập nhật điểm lưu trên máy theo server', async () => {
+    const id = submitted({ q1: 'b' }, '2026-12-01T03:00:00Z');
+    saveLocal({ finishedAt: 5, exam: { status: 'graded', sessionId: id } });
+    renderAt('?view=result');
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(sessionKey(ITEM))!).session.exam.grade).toMatchObject({
+        sessionId: id,
+      }),
+    );
+  });
+
   it('bài đã mở rồi bị xoá: lần hỏi lại báo không tìm thấy, không hiện bản trong cache', async () => {
     const id = submitted({ q1: 'b' }, '2026-12-01T03:00:00Z');
     const { client } = renderAt(`?view=history&exam=${id}`);

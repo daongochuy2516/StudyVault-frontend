@@ -174,6 +174,8 @@ describe('useSessionReveal', () => {
       useSessionReveal({
         session: gradedSession('a'.repeat(64)),
         quizId: 'qz',
+        storage: localStorage,
+        owner: 'u1',
         active: true,
         commit: () => undefined,
       }),
@@ -193,6 +195,8 @@ describe('useSessionReveal', () => {
       useSessionReveal({
         session: gradedSession('a'.repeat(64)),
         quizId: 'qz',
+        storage: localStorage,
+        owner: 'u1',
         active: true,
         commit: () => undefined,
       }),
@@ -209,6 +213,8 @@ describe('useSessionReveal', () => {
       useSessionReveal({
         session: gradedSession(),
         quizId: 'qz',
+        storage: localStorage,
+        owner: 'u1',
         active: true,
         commit: () => undefined,
       }),

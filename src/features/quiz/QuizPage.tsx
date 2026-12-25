@@ -669,6 +669,8 @@ function QuizPlayerCore({
   const reveal = useSessionReveal({
     session,
     quizId: itemId,
+    storage,
+    owner,
     active: view === 'result' || view === 'review',
     commit,
   });

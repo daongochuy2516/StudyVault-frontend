@@ -123,6 +123,12 @@ export function newerSavedExam(
   return saved && saved.savedAt > since ? saved : null;
 }
 
+/** Bản lưu trên máy vẫn là của lần làm này: tab khác đã mở bài mới hơn thì không được ghi đè. */
+export function ownsSavedSession(storage: StorageLike, session: Session, owner: string): boolean {
+  const saved = loadSession(storage, session.itemId, owner);
+  return !saved || saved.session.attemptId === session.attemptId;
+}
+
 /** Lệch dưới mức này coi như khớp (độ trễ mạng), khỏi chỉnh đồng hồ. */
 export const CLOCK_TOLERANCE_MS = 1500;
 

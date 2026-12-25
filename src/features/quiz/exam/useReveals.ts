@@ -17,9 +17,15 @@ import {
   saveReveal,
 } from '../../../api/offline';
 import type { RevealRecord } from '../../../lib/offline/revealStore';
-import type { Session } from '../engine';
+import type { Session, StorageLike } from '../engine';
 import { answerKeyFrom, type AnswerKey } from '../types';
-import { gradeFromResult, isServerExam, revealedEntries, sameGrade } from './examSession';
+import {
+  gradeFromResult,
+  isServerExam,
+  ownsSavedSession,
+  revealedEntries,
+  sameGrade,
+} from './examSession';
 
 /** Ref ảnh (`name` + `storage_path`) được mở kèm đáp án. */
 export interface RevealAsset {
@@ -78,11 +84,13 @@ function stateOf(result: Pick<ExamResult, 'reveal' | 'results' | 'assets'>): Rev
 export function useSessionReveal(opts: {
   session: Session | null;
   quizId: string;
-  /** Màn kết quả / xem lại đang mở: mới hỏi lại server. */
+  storage: StorageLike;
+  owner: string;
+  /** Màn kết quả / xem lại đang mở: mới hỏi lại server và cập nhật bản lưu. */
   active: boolean;
   commit: (next: Session) => void;
 }) {
-  const { session, quizId, active, commit } = opts;
+  const { session, quizId, storage, owner, active, commit } = opts;
   const graded = isServerExam(session) && session.exam.status === 'graded' ? session : null;
   const sessionId = graded?.exam.sessionId ?? graded?.exam.grade?.sessionId ?? null;
   const secret = graded?.exam.secret ?? null;
@@ -120,9 +128,10 @@ export function useSessionReveal(opts: {
   useEffect(() => {
     sessionRef.current = session;
   });
-  // Kết quả xem lại (công tắc đọc lúc xem): ghi vào IndexedDB, cập nhật điểm lưu kèm phiên.
+  // Kết quả xem lại (công tắc đọc lúc xem): ghi vào IndexedDB, cập nhật điểm lưu kèm phiên. Màn khác
+  // (bài đã nộp) cũng nạp cùng dữ liệu này vào cache, nên phải chờ `active`.
   useEffect(() => {
-    if (!reviewed) return;
+    if (!active || !reviewed) return;
     void storeReveal(quizId, reviewed, secret ?? undefined, identity);
     const current = sessionRef.current;
     if (!isServerExam(current) || current.exam.status !== 'graded') return;
@@ -130,8 +139,9 @@ export function useSessionReveal(opts: {
     if (current.exam.sessionId !== reviewed.session_id || sameGrade(current.exam.grade, grade)) {
       return;
     }
+    if (!ownsSavedSession(storage, current, owner)) return;
     commit({ ...current, exam: { ...current.exam, grade } });
-  }, [reviewed, quizId, secret, commit, identity]);
+  }, [active, reviewed, quizId, secret, storage, owner, commit, identity]);
 
   /** Vừa chấm xong: dùng ngay kết quả (không đợi IndexedDB / server). */
   const setResult = useCallback(
