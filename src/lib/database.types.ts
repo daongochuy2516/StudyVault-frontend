@@ -1730,6 +1730,7 @@ export type Database = {
       can_edit_space: { Args: { p_space_id: string }; Returns: boolean }
       can_manage_space: { Args: { p_space_id: string }; Returns: boolean }
       can_read_content_object: { Args: { p_path: string }; Returns: boolean }
+      can_read_item_rows: { Args: { p_item_id: string }; Returns: boolean }
       can_view_asset: {
         Args: { p_item_id: string; p_space_id: string }
         Returns: boolean
