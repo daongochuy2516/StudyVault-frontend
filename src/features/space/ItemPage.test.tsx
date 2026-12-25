@@ -125,6 +125,18 @@ describe('ItemPage: điều phối theo loại mục', () => {
     expect(await screen.findByText('Quiz practice+exam')).toBeInTheDocument();
   });
 
+  it('bài đã nộp mở từ /me: đường dẫn đầu trang về /me; mở chỗ khác hay sang màn khác: về không gian', async () => {
+    h.items = [item('quiz', { quizzes: { question_count: 3, modes: ['exam'] } })];
+    const first = renderAt('quiz?view=history&exam=e1&from=me');
+    expect(screen.getByRole('link', { name: 'Tiến độ của tôi' })).toHaveAttribute('href', '/me');
+    first.unmount();
+    for (const search of ['?view=history&exam=e1', '?view=setup&from=me', '']) {
+      const { unmount } = renderAt(`quiz${search}`);
+      expect(screen.getByRole('link', { name: 'Triết học' })).toHaveAttribute('href', '/s/triet');
+      unmount();
+    }
+  });
+
   it('bài học → trình đọc bài học (tự vẽ tiêu đề)', async () => {
     renderAt('lesson');
     expect(await screen.findByText('Bài học id-lesson · Mục lesson · nháp')).toBeInTheDocument();

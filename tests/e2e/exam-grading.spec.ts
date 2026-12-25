@@ -756,6 +756,11 @@ for (const paper of [false, true]) {
       await expect(page.locator(`a[href*="exam=${old}"]`)).toContainText(
         paper ? 'Đề PDF kín E2E' : 'Quiz kín E2E',
       );
+      // Mở từ /me thì nút quay lại đưa về /me, không phải không gian.
+      await page.locator(`a[href*="exam=${old}"]`).click();
+      await expect(page.getByTestId('past-exam-score')).toBeVisible();
+      await page.getByRole('navigation', { name: 'Đường dẫn' }).getByRole('link').click();
+      await expect(page).toHaveURL(/\/me$/);
 
       await rpc(
         'save_quiz_settings',

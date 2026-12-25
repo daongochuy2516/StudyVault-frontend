@@ -326,7 +326,7 @@ describe('MePage', () => {
     const section = screen.getByRole('region', { name: 'Bài thi đã nộp' });
     expect(within(section).getAllByRole('link')).toHaveLength(5);
     const link = within(section).getByRole('link', { name: /Đề 0/ });
-    expect(link).toHaveAttribute('href', '/s/triet-hoc/trac-nghiem?view=history&exam=s0');
+    expect(link).toHaveAttribute('href', '/s/triet-hoc/trac-nghiem?view=history&exam=s0&from=me');
     expect(link).toHaveTextContent('8/10 đúng · 01:05 · Triết học');
     expect(link).toHaveTextContent('Nộp trễ');
     await user.click(within(section).getByRole('button', { name: 'Xem thêm 2 bài' }));

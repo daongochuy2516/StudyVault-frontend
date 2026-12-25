@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronLeft, Hammer } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { isUnreachable, useOfflineItem } from '../../api/offline';
 import { useSpaceItems, type Item } from '../../api/items';
 import { useRecordView } from '../../api/views';
@@ -14,6 +14,7 @@ import { NotFoundPage } from '../errors/NotFoundPage';
 import { LinkCard } from './LinkCard';
 import { recordRecent, useRecentScope } from './recent';
 import { ItemTypeIcon, itemTypeLabel } from './spaceArt';
+import { openedFromMe } from '../quiz/history/links';
 import type { QuizMode } from '../quiz/types';
 import type { GateAccess } from './types';
 
@@ -25,14 +26,16 @@ const PdfItemView = lazy(() => import('../files/PdfItemView'));
 const HtmlItemView = lazy(() => import('../files/HtmlItemView'));
 
 function BackLink({ space }: { space: GateAccess['space'] }) {
+  const [params] = useSearchParams();
+  const fromMe = openedFromMe(params);
   return (
     <nav aria-label={t('item.breadcrumb')} className="print:hidden">
       <Link
-        to={`/s/${space.slug}`}
+        to={fromMe ? '/me' : `/s/${space.slug}`}
         className="-ml-2 inline-flex h-11 max-w-full items-center gap-1 rounded-lg px-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-text sm:h-9"
       >
         <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{space.title}</span>
+        <span className="truncate">{fromMe ? t('progress.me.title') : space.title}</span>
       </Link>
     </nav>
   );

@@ -22,7 +22,7 @@ import { withRevealedKey } from '../paper/paperSession';
 import { ReviewScreen } from '../ReviewScreen';
 import { useQuizParams } from '../useQuizView';
 import { formatDuration } from '../util';
-import { HISTORY_SEARCH } from './links';
+import { HISTORY_SEARCH, openedFromMe } from './links';
 import { changedAnswerCount, pastExamSession } from './pastExam';
 import { PastExamFlags, PastExamList, submittedLabel } from './PastExams';
 
@@ -89,6 +89,17 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
+/** Nút về danh sách của quiz. Mở từ /me thì không vẽ: đường dẫn đầu trang đã đưa về /me. */
+function BackToList() {
+  const [params] = useSearchParams();
+  if (openedFromMe(params)) return null;
+  return (
+    <div className="-ml-2">
+      <BackLink to={HISTORY_SEARCH}>{t('examGrading.history.title')}</BackLink>
+    </div>
+  );
+}
+
 /** Khung của danh sách và các màn báo (lỗi, khoá…). `inList`: đang ở một bài, nút về danh sách. */
 function Shell({
   title,
@@ -102,11 +113,13 @@ function Shell({
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <header className="space-y-1">
-        <div className="-ml-2">
-          <BackLink to={inList ? HISTORY_SEARCH : '?view=setup'}>
-            {inList ? t('examGrading.history.title') : t('quiz.bank.back')}
-          </BackLink>
-        </div>
+        {inList ? (
+          <BackToList />
+        ) : (
+          <div className="-ml-2">
+            <BackLink to="?view=setup">{t('quiz.bank.back')}</BackLink>
+          </div>
+        )}
         <h1 className="text-xl font-semibold">{t('examGrading.history.title')}</h1>
         <p className="break-words text-muted">{title}</p>
       </header>
@@ -262,9 +275,7 @@ function PastExamReview({
   const header = (
     <header className="space-y-3">
       <div className="space-y-1">
-        <div className="-ml-2">
-          <BackLink to={HISTORY_SEARCH}>{t('examGrading.history.title')}</BackLink>
-        </div>
+        <BackToList />
         <h1 className="text-xl font-semibold break-words">{title}</h1>
         <p className="text-sm text-muted">{submittedLabel(result.submitted_at)}</p>
       </div>

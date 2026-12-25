@@ -230,6 +230,16 @@ describe('bài đã nộp', () => {
     expect(localStorage.getItem(sessionKey(ITEM))).toBeNull();
   });
 
+  it('mở từ /me: không có nút về danh sách của quiz, đổi bộ lọc vẫn nhớ chỗ mở', async () => {
+    const user = userEvent.setup();
+    const id = submitted({ q1: 'a' }, '2026-12-01T03:00:00Z');
+    const { router } = renderAt(`?view=history&exam=${id}&from=me`);
+    await screen.findByText('Đề câu một');
+    expect(screen.queryByRole('link', { name: 'Bài đã nộp' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Sai/ }));
+    expect(router.state.location.search).toBe(`?view=history&exam=${id}&from=me&filter=wrong`);
+  });
+
   it('chưa nộp bài nào: không có nút', async () => {
     renderAt('');
     await screen.findByRole('button', { name: /^Bắt đầu/ });

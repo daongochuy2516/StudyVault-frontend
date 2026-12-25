@@ -44,10 +44,10 @@ const VIEW_PARAMS: Record<QuizView, readonly string[]> = {
   result: [],
   review: ['filter'],
   bank: ['display', 'q'],
-  // Bài đã nộp (D-75): danh sách, thêm `exam=<phiên>` là xem lại một bài.
-  history: ['exam', 'filter'],
+  // Bài đã nộp (D-75): danh sách, thêm `exam=<phiên>` là xem lại một bài (`from=me`: mở từ /me).
+  history: ['exam', 'filter', 'from'],
 };
-const ALL_VIEW_PARAMS = ['filter', 'display', 'q', 'preset', 'exam'];
+const ALL_VIEW_PARAMS = ['filter', 'display', 'q', 'preset', 'exam', 'from'];
 
 export function useQuizParams() {
   const [params, setParams] = useSearchParams();

@@ -63,7 +63,7 @@ export function PastExamList({
       {exams.map((exam) => (
         <li key={exam.session_id}>
           <Link
-            to={pastExamHref(exam)}
+            to={pastExamHref(exam, showQuiz)}
             className="flex items-center gap-3 p-4 transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2 sm:gap-4"
           >
             <span className="w-14 shrink-0 text-xl font-semibold tabular-nums text-text">
