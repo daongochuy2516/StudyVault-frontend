@@ -23,7 +23,7 @@ import { ReviewScreen } from '../ReviewScreen';
 import { useQuizParams } from '../useQuizView';
 import { formatDuration } from '../util';
 import { HISTORY_SEARCH } from './links';
-import { pastExamSession } from './pastExam';
+import { changedAnswerCount, pastExamSession } from './pastExam';
 import { PastExamFlags, PastExamList, submittedLabel } from './PastExams';
 
 interface PastExamPageProps {
@@ -77,6 +77,15 @@ function BackLink({ to, children }: { to: string; children: ReactNode }) {
     >
       {children}
     </ButtonLink>
+  );
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 text-sm text-muted">
+      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0">{children}</span>
+    </p>
   );
 }
 
@@ -248,6 +257,7 @@ function PastExamReview({
   const assets = useMemo(() => mergeAssets(quiz.assets, result.assets), [quiz, result]);
   const exam = useMemo(() => ({ session_id: result.session_id }), [result.session_id]);
   const removed = session.questionOrder.filter((id) => !questionsById.has(id)).length;
+  const changed = changedAnswerCount(result, questionsById);
 
   const header = (
     <header className="space-y-3">
@@ -274,11 +284,11 @@ function PastExamReview({
           <PastExamFlags exam={result} />
         </div>
       </div>
+      {changed > 0 && (
+        <Notice>{t('examGrading.history.changed', { n: formatCount(changed) })}</Notice>
+      )}
       {removed > 0 && (
-        <p className="flex items-start gap-2 text-sm text-muted">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {t('examGrading.history.removed', { n: formatCount(removed) })}
-        </p>
+        <Notice>{t('examGrading.history.removed', { n: formatCount(removed) })}</Notice>
       )}
     </header>
   );

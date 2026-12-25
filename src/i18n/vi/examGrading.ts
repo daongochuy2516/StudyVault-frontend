@@ -122,4 +122,6 @@ export const examGrading = {
   'examGrading.history.goneBody':
     'Bài đã bị xoá, thuộc tài khoản khác, hoặc bạn không còn xem được quiz này.',
   'examGrading.history.removed': '{n} câu đã bị gỡ khỏi quiz nên không hiện ở đây.',
+  'examGrading.history.changed':
+    '{n} câu đã được sửa đáp án sau khi bạn nộp. Điểm và dấu đúng / sai là theo đáp án lúc nộp.',
 } as const;

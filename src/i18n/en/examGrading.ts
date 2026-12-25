@@ -128,4 +128,6 @@ export const examGrading = {
     'It was deleted, belongs to another account, or you can no longer view this quiz.',
   'examGrading.history.removed':
     '{n|# question was|# questions were} removed from the quiz and cannot be shown here.',
+  'examGrading.history.changed':
+    'The answer to {n|# question|# questions} was changed after you submitted. Your score and the correct / wrong marks follow the answers at that time.',
 } satisfies EnPart<typeof vi>;

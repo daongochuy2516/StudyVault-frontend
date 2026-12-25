@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -323,6 +323,24 @@ describe('bài đã nộp', () => {
     await user.click(await screen.findByRole('link', { name: 'Bài đã nộp (1)' }));
     await user.click(await screen.findByRole('link', { name: 'Thiết lập' }));
     expect(await screen.findByRole('textbox', { name: 'Nhập số câu khác' })).toHaveValue('2');
+  });
+
+  it('tác giả sửa đáp án sau khi nộp: báo điểm theo đáp án lúc nộp', async () => {
+    const id = submitted({ q1: 'b', q2: 'c' }, '2026-12-01T03:00:00Z');
+    const review = h.exam!.handle('get_exam_review', { p_session_id: id })!;
+    renderAt(`?view=history&exam=${id}`);
+    await screen.findByText('Đề câu một');
+    expect(screen.queryByText(/được sửa đáp án sau khi bạn nộp/)).toBeNull();
+    cleanup();
+
+    const data = structuredClone(review.data) as { results: { q: string; answer: unknown }[] };
+    data.results.find((r) => r.q === 'q1')!.answer = 'c';
+    h.exam!.intercept = (fn) => (fn === 'get_exam_review' ? { data, error: null } : null);
+    renderAt(`?view=history&exam=${id}`);
+    expect(
+      await screen.findByText(/^1 câu đã được sửa đáp án sau khi bạn nộp/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Bạn trả lời đúng 2/3 câu.')).toBeInTheDocument();
   });
 
   it('tab khác vừa bắt đầu bài mới: mở bài cũ hay màn kết quả ở tab này không đè bài đó', async () => {
