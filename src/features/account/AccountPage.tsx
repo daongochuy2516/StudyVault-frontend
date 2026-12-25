@@ -75,13 +75,7 @@ function ProfileSection({ profile, email }: { profile: Profile; email: string })
   return (
     <Section title={t('account.profile.title')} titleId={titleId}>
       <form noValidate onSubmit={onSubmit} className="space-y-4">
-        <TextField
-          label={t('auth.field.email')}
-          type="email"
-          value={email}
-          disabled
-          hint={t('account.profile.emailHint')}
-        />
+        <TextField label={t('auth.field.email')} type="email" value={email} disabled />
         <TextField
           label={t('auth.field.displayName')}
           name="display_name"

@@ -55,7 +55,6 @@ export const auth = {
   // Account
   'account.title': 'Account',
   'account.profile.title': 'Profile',
-  'account.profile.emailHint': 'Email cannot be changed. Contact an admin if you need to.',
   'account.profile.save': 'Save name',
   'account.profile.saved': 'Display name saved',
   'account.password.title': 'Change password',

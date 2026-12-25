@@ -53,7 +53,6 @@ export const auth = {
   // Tài khoản
   'account.title': 'Tài khoản',
   'account.profile.title': 'Thông tin',
-  'account.profile.emailHint': 'Email không đổi được. Cần đổi thì liên hệ admin.',
   'account.profile.save': 'Lưu tên',
   'account.profile.saved': 'Đã lưu tên hiển thị',
   'account.password.title': 'Đổi mật khẩu',
