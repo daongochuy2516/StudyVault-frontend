@@ -141,7 +141,8 @@ export interface SetupScreenProps {
   submittedExam?: SubmittedExamState | null;
   onOpenSubmitted?: () => void;
   onDiscard: () => void;
-  onOpenBank: () => void;
+  /** Không truyền = quiz không có Kho đáp án (chỉ thi, D-73): không hiện nút. */
+  onOpenBank?: () => void;
   onOpenData: () => void;
   /** Tài khoản: ôn tập đến hạn (P6-12). Khách / xem trước: không truyền. */
   dueReview?: DueReviewInfo;
@@ -336,14 +337,16 @@ export function SetupScreen({
           })}
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenBank}
-            icon={<BookOpenText className="size-4" aria-hidden="true" />}
-          >
-            {t('quiz.setup.bank')}
-          </Button>
+          {onOpenBank && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onOpenBank}
+              icon={<BookOpenText className="size-4" aria-hidden="true" />}
+            >
+              {t('quiz.setup.bank')}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

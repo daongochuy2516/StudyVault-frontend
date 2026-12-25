@@ -158,7 +158,13 @@ function hasUngradedExam(session: Session | null): boolean {
 }
 
 /** Màn nào thật sự hiện được với phiên đang có (URL lạ / thiếu phiên thì về màn hợp lý). */
-function resolveView(requested: QuizView | null, session: Session | null): QuizView {
+function resolveView(
+  requestedView: QuizView | null,
+  session: Session | null,
+  hasBank: boolean,
+): QuizView {
+  // Quiz chỉ thi không có kho đáp án (D-73): link cũ tới kho coi như không ghi màn.
+  const requested = requestedView === 'bank' && !hasBank ? null : requestedView;
   // Mở lại trang (không ghi màn) khi còn bài thi đã nộp chưa có điểm: tới màn chấm, đừng để bài
   // chờ chấm bị quên ở màn Thiết lập.
   if (requested === null && hasUngradedExam(session)) return 'result';
@@ -408,7 +414,7 @@ function QuizPlayerCore({
   const [bankFocus, setBankFocus] = useState(0);
   const [starting, setStarting] = useState(false);
 
-  const view = resolveView(params.requestedView, session);
+  const view = resolveView(params.requestedView, session, policy.bank);
   const viewRef = useRef(view);
   useEffect(() => {
     viewRef.current = view;
@@ -691,7 +697,7 @@ function QuizPlayerCore({
   // Ctrl / Cmd + K ngoài màn làm bài: mở Kho đáp án và đưa focus vào ô tìm (L19).
   // Màn làm bài tự xử lý (mở danh sách câu), không lộ đáp án giữa giờ thi.
   useEffect(() => {
-    if (view === 'play') return;
+    if (view === 'play' || !policy.bank) return;
     function onKey(e: KeyboardEvent) {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k' || e.isComposing) return;
       if (isDialogOpen()) return;
@@ -701,7 +707,7 @@ function QuizPlayerCore({
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [view, setView]);
+  }, [view, setView, policy.bank]);
 
   const openBank = () => {
     setBankFocus(0);
@@ -828,7 +834,7 @@ function QuizPlayerCore({
     content = (
       <AnswerBank
         quiz={bankQuiz}
-        mode={bank === 'locked' ? 'questions' : bank}
+        mode={bank === 'locked' || bank === 'off' ? 'questions' : bank}
         loading={bank === 'reveals' && bankReveals.loading}
         sectionTitles={sectionTitles}
         display={params.display}
@@ -899,7 +905,7 @@ function QuizPlayerCore({
         submittedExam={submittedExam}
         onOpenSubmitted={() => setView('result')}
         onDiscard={() => commit(null)}
-        onOpenBank={openBank}
+        onOpenBank={policy.bank ? openBank : undefined}
         onOpenData={() => setDataOpen(true)}
       />
     );

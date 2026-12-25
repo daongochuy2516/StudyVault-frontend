@@ -389,7 +389,6 @@ for (const who of ['guest', 'member'] as const) {
       await page.getByRole('button', { name: 'Bắt đầu' }).click();
       await expect(page).toHaveURL(/view=play/);
       await answerQuiz(page);
-      // Kho đáp án khi đang thi: không mở.
       const before = await net.take();
       expect(before.some((c) => c.url.includes('/rpc/start_exam'))).toBe(true);
       expect(leaks(before, fx), 'trước khi nộp').toEqual([]);
@@ -399,8 +398,11 @@ for (const who of ['guest', 'member'] as const) {
       await expect(
         page.getByText('Người soạn chưa cho xem đáp án sau khi nộp', { exact: false }),
       ).toBeVisible();
+      // Quiz chỉ thi không có kho đáp án (D-73): link tới kho về màn Thiết lập, không có nút.
       await page.goto(`/s/${SPACE_SLUG}/${fx.slug}?view=bank`);
-      await expect(page.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toBeVisible();
+      await expect(page).toHaveURL(/view=setup/);
+      await expect(page.getByRole('button', { name: 'Bắt đầu' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Kho đáp án' })).toHaveCount(0);
       await page.waitForLoadState('networkidle');
       const off = await net.take();
       expect(off.some((c) => c.url.includes('/rpc/submit_exam'))).toBe(true);
@@ -419,12 +421,19 @@ for (const who of ['guest', 'member'] as const) {
         { p_item_id: fx.id, p_settings: { showExplanationInExam: true } },
         fx.admin,
       );
-      await page.goto(`/s/${SPACE_SLUG}/${fx.slug}?view=bank`);
+      await page.goto(`/s/${SPACE_SLUG}/${fx.slug}?view=review`);
       for (const s of S_EXPL) await expect(page.getByText(s).first()).toBeVisible();
       await page.waitForLoadState('networkidle');
       const on = (await net.take()).map((c) => c.body).join('\n');
       for (const s of [...S_EXPL, S_ANSWER, fx.explPath])
         expect(on, `công tắc bật: ${s}`).toContain(s);
+      // Xem lại bài đã nộp thì được, còn kho đáp án thì server không trả gì.
+      if (bearer)
+        expect(await rpc('my_revealed_answers', { p_quiz_id: fx.id }, bearer)).toEqual({
+          reveal: false,
+          answers: [],
+          assets: [],
+        });
     } finally {
       await purgeItem({ api: API, key: KEY, bearer: fx.admin }, fx.id);
     }

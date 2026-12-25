@@ -67,7 +67,7 @@ export const search = {
   'search.help.scope':
     'Chỉ nội dung đã xuất bản mà bạn được xem mới hiện. Không gian không liệt kê trên trang chủ chỉ hiện khi bạn là thành viên, người biên tập, hoặc đã mở khoá bằng mật khẩu. Bản nháp và thùng rác không bao giờ hiện, kể cả với admin.',
   'search.help.questions':
-    'Câu hỏi khớp theo đề và các phương án; bấm vào sẽ mở Kho đáp án của quiz ở đúng câu. Đáp án và lời giải thích không bao giờ được dùng để tìm.',
+    'Câu hỏi khớp theo đề và các phương án; bấm vào sẽ mở Kho đáp án của quiz ở đúng câu. Câu của quiz chỉ thi thử không hiện trong kết quả. Đáp án và lời giải thích không bao giờ được dùng để tìm.',
   'search.help.filters':
     'Lọc theo loại (Không gian, Bài học, Quiz, Câu hỏi, Khác) nằm trên địa chỉ trang, nên có thể chia sẻ link kết quả.',
   'search.help.open': 'Mở trang tìm kiếm',

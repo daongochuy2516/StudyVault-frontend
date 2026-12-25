@@ -22,10 +22,9 @@ export interface QuizPolicy {
   secret: boolean;
   /** Công tắc "sau khi nộp bài thi: cho xem đáp án và giải thích" (`showExplanationInExam`). */
   reveal: boolean;
-  /**
-   * Kho đáp án đầy đủ cho người học: quiz chỉ luyện tập, hoặc quiz cả hai bật công tắc `openBank`.
-   * Quiz kín không bao giờ (server không gửi đáp án).
-   */
+  /** Có Kho đáp án (D-73): quiz có luyện tập, hoặc người xem sửa được quiz. Quiz kín: không có. */
+  bank: boolean;
+  /** Kho đáp án đầy đủ cho người học: quiz chỉ luyện tập, hoặc quiz cả hai bật công tắc `openBank`. */
   openBank: boolean;
   /** Chỉ tài khoản được thi (`examAccountsOnly`; thiếu thì suy theo chế độ như server). */
   accountsOnly: boolean;
@@ -69,6 +68,7 @@ export function quizPolicy(settings: QuizSettings, opts: { canEdit?: boolean } =
     exam: kind !== 'practice' || canEdit,
     secret,
     reveal: settings.showExplanationInExam,
+    bank: practice,
     openBank: kind === 'practice' || (kind === 'both' && settings.openBank === true),
     accountsOnly: settings.examAccountsOnly ?? defaultExamAccountsOnly(settings.modes),
     canEdit,
@@ -79,17 +79,18 @@ export function quizPolicy(settings: QuizSettings, opts: { canEdit?: boolean } =
 
 /**
  * Kho đáp án hiện gì:
+ * - `off`: không có kho (quiz chỉ thi, D-73): không nút, không màn; server cũng không trả.
  * - `full`: mọi câu kèm đáp án và lời giải (quiz chỉ luyện tập, quiz cả hai bật `openBank`,
  *   người soạn).
- * - `reveals`: đáp án chỉ của các câu đã có trong một lần nộp bài thi (công tắc bật). Quiz kín: server
- *   chặn (`my_revealed_answers`, khách: `get_exam_review` của các phiên mình giữ bí mật). Quiz cả hai:
- *   chỉ là luật giao diện theo công tắc, không phải ranh giới bí mật (luyện tập vẫn hiện đáp án).
+ * - `reveals`: đáp án chỉ của các câu đã có trong một lần nộp bài thi (công tắc bật). Chỉ là luật giao
+ *   diện của quiz cả hai, không phải ranh giới bí mật (luyện tập vẫn hiện đáp án).
  * - `questions`: chỉ câu hỏi (công tắc tắt).
  * - `locked`: đang có bài thi dở (chưa nộp).
  */
-export type BankMode = 'full' | 'reveals' | 'questions' | 'locked';
+export type BankMode = 'off' | 'full' | 'reveals' | 'questions' | 'locked';
 
 export function bankMode(policy: QuizPolicy, opts: { examInProgress: boolean }): BankMode {
+  if (!policy.bank) return 'off';
   if (opts.examInProgress) return 'locked';
   if (policy.canEdit || policy.openBank) return 'full';
   return policy.reveal ? 'reveals' : 'questions';

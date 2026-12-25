@@ -94,34 +94,43 @@ describe('bankMode', () => {
     ).toBe('locked');
   });
 
+  it('quiz chỉ thi: người học không có kho, kể cả bật openBank / xem đáp án hay đang thi dở', () => {
+    for (const extra of [
+      {},
+      { openBank: true },
+      { showExplanationInExam: true },
+      { openBank: true, showExplanationInExam: true },
+    ]) {
+      const policy = quizPolicy(settings(['exam'], extra));
+      expect(policy.bank).toBe(false);
+      expect(bankMode(policy, idle)).toBe('off');
+      expect(bankMode(policy, { examInProgress: true })).toBe('off');
+    }
+    expect(quizPolicy(settings(['exam']), { canEdit: true }).bank).toBe(true);
+    expect(quizPolicy(settings(['practice'])).bank).toBe(true);
+    expect(quizPolicy(DEFAULT_QUIZ_SETTINGS).bank).toBe(true);
+  });
+
   it('chỉ luyện tập và người soạn: đủ đáp án', () => {
     expect(bankMode(quizPolicy(settings(['practice'])), idle)).toBe('full');
     expect(bankMode(quizPolicy(settings(['exam']), { canEdit: true }), idle)).toBe('full');
   });
 
-  it('openBank: quiz cả hai mở đủ kho cho người học; quiz chỉ thi vẫn kín; đang thi dở vẫn khoá', () => {
+  it('openBank: quiz cả hai mở đủ kho cho người học; đang thi dở vẫn khoá', () => {
     const both = quizPolicy(settings(['practice', 'exam'], { openBank: true }));
     expect(bankMode(both, idle)).toBe('full');
     expect(bankMode(both, { examInProgress: true })).toBe('locked');
-    expect(bankMode(quizPolicy(settings(['exam'], { openBank: true })), idle)).toBe('questions');
-    expect(
-      bankMode(
-        quizPolicy(settings(['exam'], { openBank: true, showExplanationInExam: true })),
-        idle,
-      ),
-    ).toBe('reveals');
     expect(bankMode(quizPolicy(settings(['practice', 'exam'], { openBank: false })), idle)).toBe(
       'questions',
     );
   });
 
-  it('chỉ thi và cả hai theo công tắc', () => {
-    for (const modes of [['exam'], ['practice', 'exam']] as QuizMode[][]) {
-      expect(bankMode(quizPolicy(settings(modes)), idle)).toBe('questions');
-      expect(bankMode(quizPolicy(settings(modes, { showExplanationInExam: true })), idle)).toBe(
-        'reveals',
-      );
-    }
+  it('cả hai theo công tắc', () => {
+    const modes: QuizMode[] = ['practice', 'exam'];
+    expect(bankMode(quizPolicy(settings(modes)), idle)).toBe('questions');
+    expect(bankMode(quizPolicy(settings(modes, { showExplanationInExam: true })), idle)).toBe(
+      'reveals',
+    );
   });
 });
 

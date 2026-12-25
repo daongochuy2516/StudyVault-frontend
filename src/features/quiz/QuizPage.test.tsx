@@ -1226,10 +1226,34 @@ describe('Kho đáp án', () => {
     expect(screen.queryByText('Theo định nghĩa của Lênin.')).not.toBeInTheDocument();
   });
 
-  it('quiz chỉ thi, công tắc bật: chỉ đáp án của câu đã có trong bài mình nộp (reveals)', async () => {
+  it('quiz chỉ thi: không có kho (nút, link cũ, Ctrl K), kể cả khi bật xem đáp án', async () => {
+    const user = userEvent.setup();
     quizState = {
       ...quizState,
-      data: withSettings({ modes: ['exam'], examAccountsOnly: false, showExplanationInExam: true }),
+      data: withSettings({
+        modes: ['exam'],
+        examAccountsOnly: false,
+        showExplanationInExam: true,
+        openBank: true,
+      }),
+    };
+    renderQuiz('?view=bank&q=vat&display=cards');
+    // Link cũ tới kho về màn Thiết lập, bỏ tham số của kho.
+    await waitFor(() => expect(urlParams().get('view')).toBe('setup'));
+    expect(urlParams().get('q')).toBeNull();
+    expect(urlParams().get('display')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Bắt đầu' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Kho đáp án' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Vật chất là gì?')).not.toBeInTheDocument();
+    await user.keyboard('{Control>}k{/Control}');
+    expect(urlParams().get('view')).toBe('setup');
+    expect(examServer().calls.map((c) => c.fn)).not.toContain('my_revealed_answers');
+  });
+
+  it('quiz cả hai, công tắc bật: chỉ đáp án của câu đã có trong bài mình nộp (reveals)', async () => {
+    quizState = {
+      ...quizState,
+      data: withSettings({ showExplanationInExam: true }),
     };
     // Bài đã nộp chỉ gồm Chương 1 (q1, q2): mở lại trang thì chấm và lưu đáp án được mở.
     let s = buildSession(quiz, config({ mode: 'exam', sectionIds: ['s1'] }), 1, Date.now());

@@ -180,7 +180,7 @@ export const quizAdmin = {
     'Shows right or wrong right after each question. No exam mode.',
   'quizAdmin.settings.kind.exam': 'Exam mode only',
   'quizAdmin.settings.kind.examHint':
-    'Answers are never sent to the learner’s device before submitting; the server grades the exam. No practice, wrong-answer list or review.',
+    'Answers are never sent to the learner’s device before submitting; the server grades the exam. No practice, answer bank, wrong-answer list or review.',
   'quizAdmin.settings.bothNote':
     'If a quiz allows practice, anyone who can open it can see the answers in Practice, even with the switches below off. To keep answers secret (a real exam), choose Exam mode only.',
   'quizAdmin.settings.examSwitchNote':
@@ -203,7 +203,7 @@ export const quizAdmin = {
   'quizAdmin.settings.range': 'Enter a number from 1 to {max}, or leave blank.',
   'quizAdmin.settings.showExplanation': 'After submitting an exam: show answers and explanations',
   'quizAdmin.settings.showExplanationHint':
-    'On: after submitting, learners see right or wrong, the correct answer and the explanation for every question of that attempt, including unanswered ones; the answer bank shows answers for questions that appeared in a submitted attempt. Off (default): learners only see their score and their own choices. Applies to exams already submitted too: turning it off stops showing them, but answers learners have already seen cannot be taken back.',
+    'On: after submitting, learners see right or wrong, the correct answer and the explanation for every question of that attempt, including unanswered ones; if the quiz also has practice, the answer bank shows answers for submitted questions too. Off (default): learners only see their score and their own choices. Applies to exams already submitted too: turning it off stops showing them, but answers learners have already seen cannot be taken back.',
   'quizAdmin.settings.showExplanationPracticeOnly':
     'A practice-only quiz has no exam mode. Practice always shows answers and explanations.',
   'quizAdmin.settings.openBank': 'Let learners see the full answer bank',
@@ -212,7 +212,7 @@ export const quizAdmin = {
   'quizAdmin.settings.openBankPracticeOnly':
     'A practice-only quiz always shows the full answer bank.',
   'quizAdmin.settings.openBankExamOnly':
-    'An exam-only quiz keeps its answers secret, so the full bank cannot be opened.',
+    'An exam-only quiz has no answer bank. To have one, allow practice as well.',
   'quizAdmin.settings.accountsOnly': 'Accounts only',
   'quizAdmin.settings.accountsOnlyHint':
     'On: guests who are not signed in cannot take the exam. On by default for exam-only quizzes to make answer guessing harder. Off: guests can take it too, with a limit on attempts per network (10 exams per 24 hours across all quizzes); guest results are kept for 12 hours only.',

@@ -23,7 +23,7 @@ export interface AnswerBankProps {
    * bài thi mới có đáp án; `questions` không câu nào có đáp án.
    */
   quiz: PlayerQuiz;
-  mode?: Exclude<BankMode, 'locked'>;
+  mode?: Exclude<BankMode, 'off' | 'locked'>;
   /** Đang tải đáp án đã mở (chế độ `reveals`). */
   loading?: boolean;
   sectionTitles: ReadonlyMap<string, string>;

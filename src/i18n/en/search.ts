@@ -68,7 +68,7 @@ export const search = {
   'search.help.scope':
     'Only published content you can view appears. Spaces not listed on the home page appear only if you are a member, an editor, or have unlocked them with a password. Drafts and trash never appear, not even for admins.',
   'search.help.questions':
-    'Questions match on their text and options; clicking one opens the quiz’s Answer bank at that question. Answers and explanations are never searched.',
+    'Questions match on their text and options; clicking one opens the quiz’s Answer bank at that question. Questions from exam-only quizzes are not shown. Answers and explanations are never searched.',
   'search.help.filters':
     'The type filter (Spaces, Lessons, Quizzes, Questions, Other) is part of the page address, so you can share a link to the results.',
   'search.help.open': 'Open search',

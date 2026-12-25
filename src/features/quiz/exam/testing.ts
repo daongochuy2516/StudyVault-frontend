@@ -232,9 +232,11 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
           return { data: result(id, s, true), error: null };
         }
         default: {
-          // my_revealed_answers: câu đã có trong một lần nộp của tài khoản, khi công tắc bật.
+          // my_revealed_answers: câu đã có trong một lần nộp của tài khoản, khi công tắc bật; quiz
+          // chỉ thi luôn rỗng (034).
           const quiz = getQuiz();
-          const reveal = quiz.settings.showExplanationInExam;
+          const reveal =
+            quiz.settings.showExplanationInExam && quiz.settings.modes.includes('practice');
           const seen = new Set<string>();
           for (const s of server.sessions.values())
             if (s.owner === 'account' && s.submittedAt !== null)
