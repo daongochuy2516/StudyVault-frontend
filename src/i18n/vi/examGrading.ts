@@ -66,6 +66,18 @@ export const examGrading = {
     'Chưa lưu được câu trả lời mới lên máy chủ. Bạn cứ làm tiếp, trang sẽ tự gửi lại; cần có mạng trước khi hết giờ để các câu này được tính.',
   'examGrading.fixed.autoHint':
     'Máy chủ nộp bài lúc hết giờ và chấm các câu trả lời đã lưu tới lúc đó.',
+  // Quiz chỉ thi: server chỉ giao đề khi bấm Bắt đầu (D-74)
+  'examGrading.paper.setupHint':
+    'Đề chỉ hiện sau khi bấm Bắt đầu. Cần có mạng lúc bắt đầu và lúc nộp bài.',
+  'examGrading.paper.needOnline':
+    'Đang mất mạng nên chưa nhận được đề. Có mạng rồi hãy bấm Bắt đầu, giờ làm bài chưa chạy.',
+  'examGrading.paper.startLost':
+    'Chưa nhận được đề, nhưng giờ làm bài có thể đã chạy. Có mạng thì bấm Bắt đầu lại ngay: bạn vào đúng bài này, không mất thêm lượt.',
+  'examGrading.paper.loadFailed': 'Câu trả lời của bạn vẫn còn. Có mạng lại, đề sẽ tự tải.',
+  'examGrading.paper.goneTitle': 'Không còn đề của bài này',
+  'examGrading.paper.goneReview':
+    'Bài thi này không còn trên máy chủ nên không xem lại từng câu được. Điểm vẫn ở màn kết quả.',
+  'examGrading.paper.back': 'Quay lại',
   // Màn kết quả / xem lại / kho đáp án theo công tắc showExplanationInExam
   'examGrading.result.late': 'Nộp trễ',
   'examGrading.result.lateHint': 'Bài nộp sau khi hết giờ hơn 2 phút: vẫn được chấm.',

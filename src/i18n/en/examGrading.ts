@@ -70,6 +70,18 @@ export const examGrading = {
     'Your latest answers are not saved on the server yet. Keep going, the page will retry; you need a connection before time runs out for them to count.',
   'examGrading.fixed.autoHint':
     'The server submitted the exam when time ran out and graded the answers saved by then.',
+  'examGrading.paper.setupHint':
+    'Questions appear only after you press start. You need a connection to start and to submit.',
+  'examGrading.paper.needOnline':
+    'You are offline, so the questions cannot be loaded. Press start once you are back online. The clock has not started.',
+  'examGrading.paper.startLost':
+    'The questions did not arrive, but the clock may already be running. Press start again as soon as you are online: you return to this same exam without using another attempt.',
+  'examGrading.paper.loadFailed':
+    'Your answers are still here. The questions will load once you are back online.',
+  'examGrading.paper.goneTitle': 'The questions of this exam are no longer available',
+  'examGrading.paper.goneReview':
+    'This exam is no longer on the server, so you cannot review each question. Your score is still on the result screen.',
+  'examGrading.paper.back': 'Go back',
   'examGrading.result.late': 'Late',
   'examGrading.result.lateHint': 'Submitted more than 2 minutes after time ran out: still graded.',
   'examGrading.result.unverified': 'Taken offline',

@@ -12,6 +12,7 @@ import {
   readOfflineLibrary,
   readQuizReveals,
   saveReveal,
+  purgeSavedExamPapers,
   setOfflineCacheForTesting,
   setRevealCacheForTesting,
   useOfflineSignOutPurge,
@@ -306,34 +307,37 @@ describe('getQuizWithOfflineCopy', () => {
     await expect(getQuizWithOfflineCopy(ITEM, CTX)).rejects.toMatchObject({ code: 'network' });
   });
 
-  it('phiếu thi (questions) của quiz cho luyện tập không ghi đè bản practice; quiz chỉ thi thì lưu', async () => {
+  it('bản setup của quiz cho luyện tập không ghi đè bản practice; quiz chỉ thi thì lưu', async () => {
     fake.uid = ANON;
     server(OK);
     await getQuizWithOfflineCopy(ITEM, CTX, 'practice');
     await settle();
-    const sheet = {
-      ...QUIZ,
-      answers_included: false,
-      questions: QUIZ.questions.map((x) => ({ ...x, answer: null, explanation_md: null })),
-    };
-    // Hai query (dò settings + practice) cùng tải lại khi có mạng; bản questions về sau.
+    const sheet = { ...QUIZ, has_paper: false, paper_pages: null };
+    // Hai query (dò settings + practice) cùng tải lại khi có mạng; bản setup về sau.
     server(() => ({ data: sheet }));
-    await getQuizWithOfflineCopy(ITEM, CTX, 'questions');
+    await getQuizWithOfflineCopy(ITEM, CTX, 'setup');
     await settle();
     const copy = await readOfflineQuiz(ITEM);
     expect(copy?.answers_included).toBe(true);
     expect(copy?.questions[0]?.answer).toBe('a');
 
-    // Quiz thành chỉ thi: bản phiếu thi thay bản cũ (không còn đáp án trên máy).
+    // Quiz thành chỉ thi: bản setup thay bản cũ (không còn đề, đáp án trên máy).
     server(() => ({ data: { ...sheet, settings: { ...QUIZ.settings, modes: ['exam'] } } }));
-    await getQuizWithOfflineCopy(ITEM, CTX, 'questions');
+    await getQuizWithOfflineCopy(ITEM, CTX, 'setup');
     await settle();
     const exam = await readOfflineQuiz(ITEM);
     expect(exam?.answers_included).toBe(false);
-    expect(exam?.questions[0]?.answer).toBeNull();
+    expect(exam?.questions[0]).toMatchObject({
+      answer: null,
+      hidden: true,
+      stem_md: '',
+      options: [],
+    });
+    const raw = await store.get('quizzes', `${ANON}:${ITEM}`);
+    expect(JSON.stringify(raw)).not.toContain(QUIZ.questions[0]!.stem_md);
   });
 
-  it('quiz vừa thành chỉ thi (practice bị từ chối): xoá bản practice có đáp án, giữ phiếu thi', async () => {
+  it('quiz vừa thành chỉ thi (practice bị từ chối): xoá bản practice có đáp án, giữ bản setup', async () => {
     const REFUSED = () => ({
       error: { code: '42501', message: 'forbidden', details: 'mode_not_allowed:practice' },
     });
@@ -348,21 +352,37 @@ describe('getQuizWithOfflineCopy', () => {
     });
     expect(store.dump().quizzes).toEqual([]);
 
-    // Bản phiếu thi (không đáp án) của quiz chỉ thi: lần dò practice cũ bị từ chối không xoá nó.
+    // Bản setup (không có đề) của quiz chỉ thi: lần dò practice cũ bị từ chối không xoá nó.
     const sheet = {
       ...QUIZ,
       settings: { ...QUIZ.settings, modes: ['exam'] },
-      answers_included: false,
-      questions: QUIZ.questions.map((x) => ({ ...x, answer: null, explanation_md: null })),
+      has_paper: false,
+      paper_pages: null,
     };
     server(() => ({ data: sheet }));
-    await getQuizWithOfflineCopy(ITEM, CTX, 'questions');
+    await getQuizWithOfflineCopy(ITEM, CTX, 'setup');
     await settle();
     server(REFUSED);
     await expect(getQuizWithOfflineCopy(ITEM, CTX, 'practice')).rejects.toMatchObject({
       code: 'forbidden',
     });
     expect((await readOfflineQuiz(ITEM))?.answers_included).toBe(false);
+  });
+
+  it('đề quiz chỉ thi do bản cũ lưu (questions): xoá của mọi danh tính, giữ bản practice', async () => {
+    fake.uid = ANON;
+    server(OK);
+    await getQuizWithOfflineCopy(ITEM, CTX);
+    await settle();
+    const rec = (await store.get('quizzes', `${ANON}:${ITEM}`)) as Record<string, unknown>;
+    await store.put('quizzes', `${ACCOUNT}:de-thi`, { ...rec, mode: 'questions' });
+    await store.put('quizzes', `${ANON}:de-thi`, { ...rec, mode: 'questions' });
+    await purgeSavedExamPapers();
+    expect(store.dump().quizzes).toEqual([`${ANON}:${ITEM}`]);
+    // Tab cũ còn mở lưu lại sau lần dọn trước: lần mở app sau vẫn xoá.
+    await store.put('quizzes', `${ANON}:de-thi`, { ...rec, mode: 'questions' });
+    await purgeSavedExamPapers();
+    expect(store.dump().quizzes).toEqual([`${ANON}:${ITEM}`]);
   });
 
   it('không lưu khi space_access không phải ok', async () => {

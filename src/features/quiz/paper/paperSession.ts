@@ -13,6 +13,7 @@ import {
   type SessionConfig,
   type StorageLike,
 } from '../engine';
+import { loadExamPaper, withExamPaper } from '../exam/examPaper';
 import { isServerExam } from '../exam/examSession';
 import type { AnswerKey, PlayerQuestion, PlayerQuiz, QuestionBase, QuizMode } from '../types';
 import type { QuizView } from '../useQuizView';
@@ -145,18 +146,19 @@ export function resolvePaperView(requested: QuizView | null, session: Session | 
  * máy chủ lúc nộp. Khách cần bí mật của phiên (server chỉ giữ sha256).
  */
 export function loadPaperSession(
-  quiz: PlayerQuiz,
+  sheet: PlayerQuiz,
   storage: StorageLike,
   owner: string,
   opts: { keyed: boolean; guest: boolean },
 ): Session | null {
-  const saved = loadSession(storage, quiz.item_id, owner);
+  const saved = loadSession(storage, sheet.item_id, owner);
   if (!saved) return null;
-  let session = restoreSession(saved, quiz);
+  const paper = loadExamPaper(storage, sheet.item_id, owner, saved.session.attemptId);
+  let session = restoreSession(saved, withExamPaper(sheet, paper));
   if (session && session.config.mode === 'practice' && !opts.keyed) {
-    // Bản lưu offline là phiếu thi (không đáp án): chưa làm tiếp được, nhưng đừng xoá phiên luyện
+    // Bản lưu offline không có đáp án: chưa làm tiếp được, nhưng đừng xoá phiên luyện
     // tập dở chỉ vì bản này. Bản online không đáp án nghĩa là đề đã thành chỉ thi: xoá.
-    if (offlineCopyCachedAt(quiz) !== null) return null;
+    if (offlineCopyCachedAt(sheet) !== null) return null;
     session = null;
   }
   if (session && session.config.mode === 'exam' && !session.exam) {
@@ -169,7 +171,7 @@ export function loadPaperSession(
           };
   }
   if (!session) {
-    clearSession(storage, quiz.item_id, owner);
+    clearSession(storage, sheet.item_id, owner);
     return null;
   }
   if (session.attemptId && session === saved.session) return session;

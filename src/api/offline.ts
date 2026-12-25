@@ -363,10 +363,23 @@ export function useOfflineItem(spaceSlug: string, itemSlug: string, enabled = tr
 }
 
 /**
+ * Xoá đề quiz chỉ thi mà bản frontend trước D-74 đã lưu offline. Chạy mỗi lần mở app: một tab cũ còn mở
+ * có thể lưu lại sau lần dọn trước.
+ */
+export async function purgeSavedExamPapers(): Promise<void> {
+  try {
+    await offlineCache().purgeExamPapers();
+  } catch {
+    /* lần mở sau thử lại */
+  }
+}
+
+/**
  * Phiên kết thúc trên máy này (đăng xuất, hoặc đăng nhập tài khoản khác thay phiên cũ): xoá bản
  * lưu offline và đáp án đã mở (revealStore) của danh tính cũ. Gắn một lần ở PwaUpdater (AppLayout bọc mọi trang).
  */
 export function useOfflineSignOutPurge(): void {
+  useEffect(() => void purgeSavedExamPapers(), []);
   useEffect(() => {
     let last: string | null = null;
     return onAuthChange((event, session) => {

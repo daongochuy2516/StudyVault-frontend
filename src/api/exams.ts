@@ -4,10 +4,12 @@ import { z } from 'zod';
 import { answerKeyFrom, type AnswerKey, type KeyEntry } from '../features/quiz/types';
 import { ApiError } from './errors';
 import { queryKeys } from './keys';
+import { quizContentSchema, toSheetContent } from './quizSchemas';
 import { callRpc } from './untyped';
 
-// Bài thi chấm trên máy chủ (023_exam_grading, D-51). Trình duyệt nhận phiếu thi không đáp án
-// (get_quiz_content 'questions'), mở phiên (start_exam; offline thì tạo muộn lúc nộp), nộp bằng
+// Bài thi chấm trên máy chủ (023_exam_grading, D-51). Mở phiên bằng start_exam (quiz cả hai: offline
+// thì tạo muộn lúc nộp; quiz chỉ thi: đề nằm trong phản hồi start_exam, lấy lại bằng get_exam_paper,
+// D-74), nộp bằng
 // submit_exam (≤ 500 câu mỗi lần, phần lưu nháp không trả điểm), xem lại bằng get_exam_review.
 // Đáp án / lời giải chỉ có sau khi nộp và khi công tắc showExplanationInExam bật (server đọc lúc xem).
 // RPC chưa có trong database.types.ts (sinh lại sau khi 023 lên prod): gọi qua callRpc, mọi kết
@@ -20,6 +22,10 @@ export const EXAM_MAX_QUESTIONS = 2000;
 
 const choiceSchema = z.union([z.string(), z.array(z.string())]).nullable();
 const answerSchema = z.union([z.string(), z.array(z.string())]);
+
+/** Đề của một phiên thi: như phiếu thi, chỉ các câu trong phiên (035, D-74). */
+const examPaperSchema = quizContentSchema.transform(toSheetContent);
+export type ExamPaper = z.infer<typeof examPaperSchema>;
 
 export const examStartSchema = z.object({
   session_id: z.string(),
@@ -38,6 +44,8 @@ export const examStartSchema = z.object({
   submitted: z.boolean().optional(),
   /** Quiz cố định thời gian (030): server giữ giờ, quá hạn chỉ chấm câu đã lưu. */
   strict: z.boolean().optional(),
+  /** Đề của các câu trong phiên (035), chỉ khi xin `paper`. Không có đáp án. */
+  content: examPaperSchema.optional(),
 });
 export type ExamStart = z.infer<typeof examStartSchema>;
 
@@ -165,6 +173,8 @@ export interface StartExamInput {
   time_limit_s: number | null;
   /** Cấu hình phiên (≤ 4 KB, như attempts.config). */
   config: Record<string, unknown>;
+  /** Quiz chỉ thi: xin đề của phiên ngay trong phản hồi (035, D-74). */
+  paper?: boolean;
 }
 
 function startBody(input: StartExamInput): Record<string, unknown> {
@@ -178,16 +188,32 @@ function startBody(input: StartExamInput): Record<string, unknown> {
   };
   if (input.client_id) body.client_id = input.client_id;
   if (input.secret) body.secret = input.secret;
+  if (input.paper) body.paper = true;
   return body;
 }
 
 /**
  * Mở phiên thi (online). Quiz chỉ luyện tập → forbidden detail `mode_not_allowed:exam`; khách thi quiz
  * chỉ tài khoản → forbidden detail `accounts_only`; vượt giới hạn → rate_limited (detail = giây).
+ * Xin `paper` mà phản hồi không có đề thì coi như phản hồi hỏng: bấm lại nhận đúng phiên đó.
  */
 export async function startExam(input: StartExamInput): Promise<ExamStart> {
   const data = await callRpc('start_exam', { p_payload: startBody(input) });
-  return parse(examStartSchema, data);
+  const start = parse(examStartSchema, data);
+  if (input.paper && !start.content) throw new ApiError(BAD_RESPONSE);
+  return start;
+}
+
+/**
+ * Đề của phiên mình, đang làm hay đã nộp (tải lại trang, xem lại). Phiên người khác / sai bí mật /
+ * phiên đã bị dọn → 'not_found'.
+ */
+export async function getExamPaper(sessionId: string, secret?: string | null): Promise<ExamPaper> {
+  const data = await callRpc('get_exam_paper', {
+    p_session_id: sessionId,
+    p_secret: secret ?? null,
+  });
+  return parse(z.object({ content: examPaperSchema }), data).content;
 }
 
 /** Giờ còn lại của phiên theo server (mở lại trang, có mạng lại). Sai bí mật / hết phiên → not_found. */

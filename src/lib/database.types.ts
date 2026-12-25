@@ -1886,6 +1886,7 @@ export type Database = {
       }
       exam_headers: { Args: Record<PropertyKey, never>; Returns: Json }
       exam_limits: { Args: Record<PropertyKey, never>; Returns: Json }
+      exam_paper_json: { Args: { p_session_id: string }; Returns: Json }
       exam_rate_hit: {
         Args: { p_key: string; p_scope: string }
         Returns: undefined
@@ -1954,6 +1955,10 @@ export type Database = {
       finalize_expired_exams: { Args: { p_limit?: number }; Returns: number }
       get_embedded_questions: {
         Args: { p_lesson_item_id: string; p_refs: Json }
+        Returns: Json
+      }
+      get_exam_paper: {
+        Args: { p_secret?: string; p_session_id: string }
         Returns: Json
       }
       get_exam_review: {
@@ -2141,6 +2146,7 @@ export type Database = {
         Returns: string
       }
       quiz_settings_clean: { Args: { p_settings: Json }; Returns: Json }
+      quiz_setup_json: { Args: { p_item_id: string }; Returns: Json }
       quiz_stats: { Args: { p_quiz_id: string }; Returns: Json }
       quiz_text_array: { Args: { p_value: Json }; Returns: string[] }
       readable_content_objects: {

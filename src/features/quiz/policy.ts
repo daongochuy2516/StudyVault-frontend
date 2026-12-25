@@ -29,7 +29,7 @@ export interface QuizPolicy {
   /** Chỉ tài khoản được thi (`examAccountsOnly`; thiếu thì suy theo chế độ như server). */
   accountsOnly: boolean;
   canEdit: boolean;
-  /** Chế độ get_quiz_content trang người học cần: có đáp án khi được luyện tập, không thì phiếu thi. */
+  /** Chế độ get_quiz_content trang người học cần: có đáp án khi được luyện tập, không thì chưa có đề. */
   contentMode: Exclude<QuizContentMode, 'edit'>;
   /** Có danh sách câu sai / ôn tập ngắt quãng / "làm lại câu sai" (quiz không kín). */
   tracksWrong: boolean;
@@ -72,7 +72,7 @@ export function quizPolicy(settings: QuizSettings, opts: { canEdit?: boolean } =
     openBank: kind === 'practice' || (kind === 'both' && settings.openBank === true),
     accountsOnly: settings.examAccountsOnly ?? defaultExamAccountsOnly(settings.modes),
     canEdit,
-    contentMode: practice ? 'practice' : 'questions',
+    contentMode: practice ? 'practice' : 'setup',
     tracksWrong: !secret,
   };
 }

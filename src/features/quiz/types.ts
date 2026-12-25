@@ -88,6 +88,8 @@ export interface QuestionBase {
   sort_order: number;
   /** Chỉ có khi người xem soạn được (admin). Người học nhận mảng rỗng. */
   flags: string[];
+  /** Quiz chỉ thi chưa giao đề (D-74): chỉ id / số / phần / thẻ / độ khó là thật, còn lại để trống. */
+  hidden?: boolean;
 }
 
 /** Câu có đáp án: get_quiz_content chế độ `practice` / `edit`, get_quiz cũ, bản xem trước. */
@@ -97,7 +99,7 @@ export interface QuizQuestion extends QuestionBase {
 }
 
 /**
- * Câu của phiếu thi (get_quiz_content chế độ `questions`): server gửi `answer` và `explanation_md`
+ * Câu của phiếu thi (đề của phiên: start_exam / get_exam_paper): server gửi `answer` và `explanation_md`
  * là null, `has_explanation` cho biết câu có lời giải (để hiện "lời giải mở sau khi nộp").
  * Sau khi nộp, `applyKey` điền đáp án từ kết quả chấm vào các câu được mở.
  */
@@ -117,7 +119,7 @@ export type PlayerQuestion = QuestionBase & {
   has_explanation?: boolean;
 };
 
-/** Quiz mà trình làm bài dùng (get_quiz_content `practice` hoặc `questions`, bản xem trước). */
+/** Quiz mà trình làm bài dùng (get_quiz_content `practice` hoặc `setup`, bản xem trước). */
 export type PlayerQuiz = QuizShape<PlayerQuestion>;
 
 /** Câu đã có đáp án (câu của QuizQuestion, hoặc câu phiếu thi đã được mở). */
@@ -164,6 +166,14 @@ export interface QuizShape<Q extends QuestionBase = QuizQuestion> {
   answers_included?: boolean;
   assets?: QuizAssetRef[];
   paper?: QuizPaper | null;
+  /**
+   * Chế độ `setup` (D-74): server giữ đề tới khi mở phiên thi. Đề của phiên điền vào bằng
+   * `withExamPaper` (exam/examPaper.ts), cờ này vẫn giữ true.
+   */
+  paper_hidden?: boolean;
+  /** Chế độ `setup`: quiz có đề PDF (đường dẫn chỉ có trong đề của phiên), và mấy trang. */
+  has_paper?: boolean;
+  paper_pages?: number | null;
 }
 
 /** Quiz có đáp án (get_quiz_content `edit` / `practice`). RPC cũ get_quiz không còn trả đáp án cho người học (026). */
@@ -176,8 +186,11 @@ export type QuizContent<Q extends QuestionBase = QuizQuestion | SheetQuestion> =
   paper: QuizPaper | null;
 };
 
-/** Chế độ của get_quiz_content (D-51). */
-export type QuizContentMode = 'edit' | 'practice' | 'questions';
+/**
+ * Chế độ của get_quiz_content (D-51, D-74): `setup` = quiz chỉ thi, không có chữ nào của đề. Chế độ
+ * `questions` của server chỉ còn cho bản frontend cũ.
+ */
+export type QuizContentMode = 'edit' | 'practice' | 'setup';
 
 /**
  * Đáp án (và lời giải) của một câu được mở sau khi nộp bài thi: kết quả chấm (`exam_result.results`

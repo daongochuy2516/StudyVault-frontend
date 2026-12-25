@@ -3,7 +3,7 @@ import { openDB, type IDBPDatabase } from 'idb';
 /*
   Kho key → value cho bản lưu offline (P6-20, D-40). Ba bảng:
   - `quizzes`: `${danh tính}:${itemId}` → quiz (get_quiz_content đúng như server trả: practice hoặc
-    questions) + ngữ cảnh mục.
+    setup) + ngữ cảnh mục.
   - `access`: `${danh tính}:${slug không gian}` → kết quả space_access + bảng slug mục → item.
   - `reveals` (v2, batch E): `${danh tính}:…` → đáp án / ref ảnh được mở sau khi nộp bài thi (FA:
     revealStore.ts, LRU, xoá khi đăng xuất). Không bao giờ chứa đáp án chưa được mở.

@@ -1,4 +1,5 @@
 // Bản nháp của màn Thiết lập (P2-30) và cách đổi sang SessionConfig. Hàm thuần.
+import { z } from 'zod';
 import type { GuestPrefs, SessionConfig } from './engine';
 import type { QuestionBase, QuizMode, QuizSettings, QuizShape } from './types';
 import { parsePositiveInt } from './util';
@@ -108,6 +109,35 @@ export function initialDraft(
     tags: [],
     difficulties: [],
   };
+}
+
+const draftSchema: z.ZodType<SetupDraft> = z.object({
+  sectionIds: z.array(z.string()),
+  mode: z.enum(['practice', 'exam']),
+  count: z.number().nullable(),
+  rangeFrom: z.string(),
+  rangeTo: z.string(),
+  timeMin: z.number().nullable(),
+  shuffleQuestions: z.boolean(),
+  shuffleOptions: z.boolean(),
+  tags: z.array(z.string()),
+  difficulties: z.array(z.union([z.literal(1), z.literal(2), z.literal(3)])),
+});
+
+/**
+ * Bản nháp của lần bấm Bắt đầu chưa có phản hồi (đọc từ máy): điền lại đúng như lúc bấm, để bấm lại sau
+ * khi tải lại trang vào đúng phiên đó. Không có / hỏng / chế độ không còn được dùng → `fallback`.
+ */
+export function restoredDraft(
+  saved: unknown,
+  fallback: SetupDraft,
+  quiz: AnyQuiz,
+  rights?: ModeRights,
+): SetupDraft {
+  const parsed = draftSchema.safeParse(saved);
+  return parsed.success && allowedModes(quiz, rights).includes(parsed.data.mode)
+    ? parsed.data
+    : fallback;
 }
 
 /**

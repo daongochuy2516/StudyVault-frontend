@@ -1,7 +1,7 @@
 import { FileX } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
 import { errorMessage } from '../../../api/errors';
-import { useSignedFileUrl } from '../../../api/files';
+import { useSignedFileUrl, type ExamSignContext } from '../../../api/files';
 import { PdfViewerLazy } from '../../../components/pdf';
 import type { PdfPageRequest } from '../../../components/pdf/PdfViewer';
 import type { PdfErrorKind } from '../../../components/pdf/types';
@@ -22,12 +22,14 @@ const FRAME =
 export interface PaperPdfProps {
   paper: QuizPaper;
   title: string;
+  /** Phiên thi: đề của quiz chỉ thi chỉ ký được theo phiên (D-74). */
+  exam?: ExamSignContext | null;
   pageRequest?: PdfPageRequest | null;
 }
 
 /** File đề của quiz (item_files): URL ký một lần suốt lượt xem, ký lại khi mở file lỗi mạng. */
-export function PaperPdf({ paper, title, pageRequest }: PaperPdfProps) {
-  const signed = useSignedFileUrl(paper.storage_path);
+export function PaperPdf({ paper, title, exam, pageRequest }: PaperPdfProps) {
+  const signed = useSignedFileUrl(paper.storage_path, { exam });
   const latest = useRef(signed);
   useEffect(() => {
     latest.current = signed;

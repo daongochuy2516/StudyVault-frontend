@@ -3,12 +3,13 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { fakeGuestNetwork } from './support/guestNet';
 import { purgeItem } from './support/trash';
 
-// Batch E (D-51, D-53): quiz chỉ thi (kín) chấm trên máy chủ. Quét mạng: ghi lại MỌI phản hồi của
+// Batch E (D-51, D-53) + giấu đề (D-74): quiz chỉ thi (kín) chấm trên máy chủ. Trước khi bấm Bắt đầu,
+// không phản hồi nào có chữ, ảnh hay file của đề. Quét mạng: ghi lại MỌI phản hồi của
 // Supabase (/rest/v1, /functions/v1) từ lúc mở quiz tới trước khi nộp, với khách và tài khoản, rồi
 // khẳng định không có đáp án / lời giải / ảnh chỉ dùng trong lời giải nào đi qua mạng. Sau khi nộp,
 // công tắc showExplanationInExam tắt: vẫn không có; bật lên: đáp án + lời giải của MỌI câu trong lần
 // nộp (kể cả câu bỏ trống) mới hiện. Làm cho cả quiz thường và đề thi PDF. Cần Supabase local có
-// seed và migration 023–025 (E2E_SUPABASE=1). Quiz tạo bằng REST với quyền admin, xoá khi xong.
+// seed và migration tới 035 (E2E_SUPABASE=1). Quiz tạo bằng REST với quyền admin, xoá khi xong.
 test.skip(!process.env.E2E_SUPABASE, 'Cần Supabase local có seed (E2E_SUPABASE=1)');
 
 const API = (process.env.VITE_SUPABASE_URL ?? 'http://localhost:54321').replace(/\/$/, '');
@@ -28,6 +29,8 @@ const STEMS = [
   'Câu LEAK hai: điền câu trả lời',
   'Câu LEAK ba: chọn nhiều',
 ];
+const OPTIONS = ['Phương án Alpha', 'Phương án Beta', 'Gamma', 'Delta', 'Epsilon'];
+const PDF_NAME = 'de-thi.pdf';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -98,6 +101,7 @@ interface Fixture {
   /** storage_path của ảnh chỉ dùng trong lời giải câu 1. */
   explPath: string;
   explName: string;
+  stemName: string;
   stemPath: string;
 }
 
@@ -160,12 +164,12 @@ async function createQuiz(
           1,
           'single',
           `${STEMS[0]} ![](asset:${stemName})`,
-          ['Phương án Alpha', 'Phương án Beta'],
+          OPTIONS.slice(0, 2),
           'b',
           `${S_EXPL[0]} ![](asset:${explName})`,
         ),
         q(2, 'short_text', STEMS[1]!, [], [S_ANSWER], S_EXPL[1]!),
-        q(3, 'multiple', STEMS[2]!, ['Gamma', 'Delta', 'Epsilon'], ['a', 'c'], S_EXPL[2]!),
+        q(3, 'multiple', STEMS[2]!, OPTIONS.slice(2), ['a', 'c'], S_EXPL[2]!),
       ];
   await rpc(
     'import_quiz',
@@ -187,10 +191,10 @@ async function createQuiz(
       {
         p_item_id: id,
         p_file: {
-          storage_path: `${PUBLIC_SPACE}/${id}/de-thi.pdf`,
+          storage_path: `${PUBLIC_SPACE}/${id}/${PDF_NAME}`,
           mime: 'application/pdf',
           size_bytes: pdf.length,
-          original_name: 'de-thi.pdf',
+          original_name: PDF_NAME,
           page_count: 1,
           allow_download: false,
         },
@@ -206,7 +210,7 @@ async function createQuiz(
     },
     admin,
   );
-  return { id, slug, admin, explPath, explName, stemPath };
+  return { id, slug, admin, explPath, explName, stemName, stemPath };
 }
 
 let pdfBytes: Buffer | null = null;
@@ -338,6 +342,35 @@ function leaks(captured: Captured[], fx: Fixture): string[] {
   return found;
 }
 
+/** Chữ, ảnh, file PDF của đề có trong các phản hồi: trước khi bấm Bắt đầu phải rỗng (D-74). */
+function paperIn(captured: Captured[], fx: Fixture): string[] {
+  const needles = [...STEMS, ...OPTIONS, fx.stemName, PDF_NAME, 'stem_md', 'storage_path'];
+  return captured.flatMap((c) =>
+    needles
+      .filter((n) => c.body.includes(n))
+      .map((n) => `${c.url.replace(API, '').split('?')[0]}: chứa ${n}`),
+  );
+}
+
+/** Mọi phản hồi từ lúc mở trang tới trước khi bấm Bắt đầu: có dữ liệu Thiết lập, không có đề. */
+async function expectNoPaper(page: Page, net: ReturnType<typeof record>, fx: Fixture) {
+  await page.waitForLoadState('networkidle');
+  const setup = await net.take();
+  expect(setup.some((c) => c.url.includes('/rpc/get_quiz_content'))).toBe(true);
+  expect(paperIn(setup, fx), 'trước khi bấm Bắt đầu').toEqual([]);
+  expect(leaks(setup, fx), 'trước khi bấm Bắt đầu').toEqual([]);
+}
+
+/** Phản hồi ký `path` của hàm files. Gọi trước thao tác gây ra nó. */
+function signedFile(page: Page, path: string) {
+  return page.waitForResponse(
+    async (r) =>
+      r.url().includes('/functions/v1/files') &&
+      r.request().method() === 'POST' &&
+      (await r.text().catch(() => '')).includes(path),
+  );
+}
+
 async function login(page: Page, email: string) {
   await page.goto('/login?next=%2F');
   await page.getByLabel('Email').fill(email);
@@ -386,11 +419,27 @@ for (const who of ['guest', 'member'] as const) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz kín E2E');
       // Quiz chỉ thi: không có chế độ luyện tập.
       await expect(page.getByRole('radio', { name: 'Luyện tập' })).toHaveCount(0);
+      await expectNoPaper(page, net, fx);
+      // Mất mạng thì không bắt đầu được, báo rõ.
+      await context.setOffline(true);
+      await page.getByRole('button', { name: 'Bắt đầu' }).click();
+      await expect(
+        page.getByText('Đang mất mạng nên chưa nhận được đề', { exact: false }),
+      ).toBeVisible();
+      await context.setOffline(false);
+      const signed = signedFile(page, fx.stemPath);
       await page.getByRole('button', { name: 'Bắt đầu' }).click();
       await expect(page).toHaveURL(/view=play/);
       await answerQuiz(page);
+      await signed;
       const before = await net.take();
-      expect(before.some((c) => c.url.includes('/rpc/start_exam'))).toBe(true);
+      // Đề nằm ngay trong phản hồi start_exam, không gọi lần hai; ảnh đề ký được theo phiên.
+      const start = before.find((c) => c.url.includes('/rpc/start_exam'))!;
+      for (const s of [...STEMS, ...OPTIONS]) expect(start.body).toContain(s);
+      expect(before.some((c) => c.url.includes('/rpc/get_exam_paper'))).toBe(false);
+      expect(
+        before.some((c) => c.url.includes('/functions/v1/files') && c.body.includes(fx.stemPath)),
+      ).toBe(true);
       expect(leaks(before, fx), 'trước khi nộp').toEqual([]);
 
       await submit(page);
@@ -413,7 +462,7 @@ for (const who of ['guest', 'member'] as const) {
       const bearer = who === 'member' ? await token('member@studyvault.test') : null;
       expect(
         await rpc('readable_content_objects', { p_paths: [fx.explPath, fx.stemPath] }, bearer),
-      ).toEqual([fx.stemPath]);
+      ).not.toContain(fx.explPath);
 
       // Bật công tắc: xem lại hiện đáp án + lời giải của mọi câu của lần nộp, kể cả câu bỏ trống.
       await rpc(
@@ -462,7 +511,7 @@ test('quiz kín mặc định chỉ tài khoản: khách không bắt đầu đ�
     expect(leaks(await net.take(), fx)).toEqual([]);
     const content = (await rpc(
       'get_quiz_content',
-      { p_item_id: fx.id, p_mode: 'questions' },
+      { p_item_id: fx.id, p_mode: 'setup' },
       null,
     )) as { questions: { id: string }[] };
     const ids = content.questions.map((x) => x.id);
@@ -518,8 +567,12 @@ test('cố định 1 phút: câu trả lời tự lưu, tải lại trang vẫn 
       const raw = JSON.parse(localStorage.getItem(key)!);
       raw.session.startedAt += 40_000;
       localStorage.setItem(key, JSON.stringify(raw));
+      // Máy không còn giữ đề: phải lấy lại đề của đúng phiên từ server.
+      localStorage.removeItem(`${key}:paper`);
     }, fx.id);
+    const paper = page.waitForResponse((r) => r.url().includes('/rpc/get_exam_paper'));
     await page.reload();
+    expect((await paper).status()).toBe(200);
     await expect(timer).toHaveText(/^0?0:[0-5]\d$/);
 
     // Không bấm gì: hết giờ thì tự nộp và có điểm.
@@ -548,6 +601,9 @@ for (const who of ['guest', 'member'] as const) {
       else await fakeGuestNetwork(page);
       const net = record(page);
       await page.goto(`/s/${SPACE_SLUG}/${fx.slug}`);
+      await expect(page.getByRole('button', { name: 'Bắt đầu thi' })).toBeVisible();
+      await expectNoPaper(page, net, fx);
+      const signed = signedFile(page, PDF_NAME);
       await page.getByRole('button', { name: 'Bắt đầu thi' }).click();
       // Màn hẹp: đề và phiếu là hai ngăn, chuyển sang phiếu.
       const sheetPane = page.getByRole('button', { name: /^Phiếu trả lời/ });
@@ -557,9 +613,13 @@ for (const who of ['guest', 'member'] as const) {
       await page.getByRole('textbox', { name: 'Câu 2: câu trả lời' }).fill('khong biet');
       // Câu 3 để trống. Chưa nộp: không ô nào được đánh dấu là đáp án đúng.
       await expect(page.locator('[data-correct="true"]')).toHaveCount(0);
-      await page.waitForLoadState('networkidle');
+      await signed;
       const before = await net.take();
       expect(before.some((c) => c.url.includes('/rpc/start_exam'))).toBe(true);
+      // File đề chỉ được ký sau khi bắt đầu.
+      expect(
+        before.some((c) => c.url.includes('/functions/v1/files') && c.body.includes(PDF_NAME)),
+      ).toBe(true);
       expect(leaks(before, fx), 'trước khi nộp').toEqual([]);
 
       await submit(page);

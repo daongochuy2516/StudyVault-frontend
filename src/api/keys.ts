@@ -41,6 +41,8 @@ export const queryKeys = {
     all: ['sv', 'exams'] as const,
     /** get_exam_review của một phiên đã nộp. */
     review: (sessionId: string) => ['sv', 'exams', 'review', sessionId] as const,
+    /** Đề của một lượt thi (start_exam / get_exam_paper), khoá theo attemptId của phiên trên máy. */
+    paper: (attemptId: string) => ['sv', 'exams', 'paper', attemptId] as const,
     /** my_revealed_answers của một quiz (kho đáp án sau khi nộp). */
     reveals: (quizId: string) => ['sv', 'exams', 'reveals', quizId] as const,
   },
@@ -162,11 +164,11 @@ export const queryKeys = {
   },
   files: {
     all: ['sv', 'files'] as const,
-    /** URL đã ký cho nhiều đường dẫn; `examSession` = phiên thi kèm theo (ảnh lời giải, 024). */
+    /** URL đã ký cho nhiều đường dẫn; `examSession` = phiên thi kèm theo (ảnh đề, lời giải). */
     signed: (paths: readonly string[], examSession: string | null = null) =>
       ['sv', 'files', 'signed', [...paths].sort(), examSession] as const,
-    signedFile: (path: string, download: string | null) =>
-      ['sv', 'files', 'signed-file', path, download] as const,
+    signedFile: (path: string, download: string | null, examSession: string | null = null) =>
+      ['sv', 'files', 'signed-file', path, download, examSession] as const,
     /** Nội dung chữ của file (trang HTML) theo đường dẫn: đường dẫn có uuid nên không đổi nội dung. */
     text: (path: string) => ['sv', 'files', 'text', path] as const,
   },

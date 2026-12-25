@@ -49,6 +49,16 @@ import {
   type StorageLike,
 } from './engine';
 import {
+  clearPendingStart,
+  dealOptions,
+  loadExamPaper,
+  loadPendingStart,
+  pendingSetup,
+  savePendingStart,
+  useExamPaper,
+  withExamPaper,
+} from './exam/examPaper';
+import {
   applyExamStart,
   examStartInput,
   isServerExam,
@@ -58,18 +68,21 @@ import {
   withGrade,
 } from './exam/examSession';
 import { GradingPanel, rateLimitedMessage } from './exam/GradingPanel';
+import { PaperPending } from './exam/PaperPending';
 import { useExamClock } from './exam/useExamClock';
 import { useExamGrader } from './exam/useExamGrader';
 import { useBankReveals, useSessionReveal, type RevealAsset } from './exam/useReveals';
 import { AccountDataDialog } from './AccountDataDialog';
 import { GuestDataDialog } from './GuestDataDialog';
 import { PlayScreen } from './PlayScreen';
+import { QuizTimer } from './QuizTimer';
 import { bankMode, quizPolicy, reviewDetail, type BankMode } from './policy';
 import { ResultScreen } from './ResultScreen';
 import { CHOICE_FILTERS, ReviewScreen } from './ReviewScreen';
 import {
   draftToConfig,
   draftToPrefs,
+  restoredDraft,
   fixedTimeMin,
   initialDraft,
   onlyIdsConfig,
@@ -92,7 +105,7 @@ import {
 import { initialReviewFilter, useQuizParams, type QuizView } from './useQuizView';
 import { isDialogOpen } from './util';
 
-// Đề thi PDF (D-53): get_quiz_content có `paper` thì trang người học là PDF cạnh phiếu trả lời (FD2).
+// Đề thi PDF (D-53): get_quiz_content có `paper` (hoặc `has_paper` khi chưa giao đề) thì trang người học là PDF cạnh phiếu trả lời (FD2).
 const PaperExamPage = lazy(() => import('./paper/PaperExamPage'));
 
 export interface QuizPageProps {
@@ -116,18 +129,19 @@ function isKeyedQuiz(quiz: PlayerQuiz): quiz is QuizData {
  * thuộc cùng một lượt.
  */
 function loadInitialSession(
-  quiz: PlayerQuiz,
+  sheet: PlayerQuiz,
   storage: StorageLike,
   owner: string,
   opts: { keyed: boolean; serverExam: boolean; guest: boolean },
 ): Session | null {
-  const saved = loadSession(storage, quiz.item_id, owner);
+  const saved = loadSession(storage, sheet.item_id, owner);
   if (!saved) return null;
-  let session = restoreSession(saved, quiz);
+  const paper = loadExamPaper(storage, sheet.item_id, owner, saved.session.attemptId);
+  let session = restoreSession(saved, withExamPaper(sheet, paper));
   if (session && session.config.mode === 'practice' && !opts.keyed) {
-    // Bản lưu offline là phiếu thi (không đáp án): chưa làm tiếp được, nhưng đừng xoá phiên luyện
-    // tập dở chỉ vì bản này. Bản online không đáp án nghĩa là quiz đã thành chỉ thi: xoá.
-    if (offlineCopyCachedAt(quiz) !== null) return null;
+    // Bản lưu offline không có đáp án: chưa làm tiếp được, nhưng đừng xoá phiên luyện tập dở chỉ vì
+    // bản này. Bản online không đáp án nghĩa là quiz đã thành chỉ thi: xoá.
+    if (offlineCopyCachedAt(sheet) !== null) return null;
     session = null;
   }
   if (session && session.config.mode === 'exam' && opts.serverExam && !session.exam) {
@@ -143,7 +157,7 @@ function loadInitialSession(
   }
   if (session && session.exam && !opts.serverExam) session = null;
   if (!session) {
-    clearSession(storage, quiz.item_id, owner);
+    clearSession(storage, sheet.item_id, owner);
     return null;
   }
   if (session.attemptId && session === saved.session) return session;
@@ -182,7 +196,7 @@ function resolveView(
 }
 
 export interface QuizPlayerProps extends QuizPageProps {
-  /** Quiz có đáp án (luyện tập, xem trước) hoặc phiếu thi (quiz chỉ thi, D-51). */
+  /** Quiz có đáp án (luyện tập, xem trước) hoặc quiz chỉ thi chưa giao đề (D-74). */
   quiz: PlayerQuiz;
   /**
    * Kho lưu phiên dở / tiến độ; mặc định localStorage. Xem trước dữ liệu chưa lưu (wizard nhập)
@@ -365,7 +379,7 @@ function bankSheet(quiz: PlayerQuiz, key: AnswerKey): PlayerQuiz {
 }
 
 function QuizPlayerCore({
-  quiz,
+  quiz: sheet,
   itemId,
   title,
   summary,
@@ -385,8 +399,8 @@ function QuizPlayerCore({
   const { setView } = params;
   const isAccount = progress.kind === 'account';
 
-  const keyed = isKeyedQuiz(quiz);
-  const policy = useMemo(() => quizPolicy(quiz.settings, { canEdit }), [quiz.settings, canEdit]);
+  const keyed = isKeyedQuiz(sheet);
+  const policy = useMemo(() => quizPolicy(sheet.settings, { canEdit }), [sheet.settings, canEdit]);
   // Khách gặp quiz chỉ cho tài khoản thi: server từ chối start_exam (accounts_only), ẩn trước.
   const examAccountsOnly = serverExam && !isAccount && policy.accountsOnly && !canEdit;
   const rights = useMemo(
@@ -394,25 +408,23 @@ function QuizPlayerCore({
     [policy.practice, policy.exam, keyed, examAccountsOnly],
   );
 
-  const questionsById = useMemo(
-    () => new Map<string, PlayerQuestion>(quiz.questions.map((q) => [q.id, q])),
-    [quiz.questions],
-  );
-  const sectionTitles = useMemo(
-    () => new Map(quiz.sections.map((s) => [s.id, s.title || t('quiz.untitledSection')])),
-    [quiz.sections],
-  );
-
   const [session, setSession] = useState<Session | null>(() =>
-    loadInitialSession(quiz, storage, owner, { keyed, serverExam, guest: !isAccount }),
+    loadInitialSession(sheet, storage, owner, { keyed, serverExam, guest: !isAccount }),
   );
   const sessionRef = useRef(session);
   const [draft, setDraft] = useState<SetupDraft>(() =>
-    initialDraft(quiz, store.progress.prefs, rights),
+    restoredDraft(
+      pendingSetup(storage, sheet, owner),
+      initialDraft(sheet, store.progress.prefs, rights),
+      sheet,
+      rights,
+    ),
   );
   const [dataOpen, setDataOpen] = useState(false);
   const [bankFocus, setBankFocus] = useState(0);
   const [starting, setStarting] = useState(false);
+  /** Mất mạng lúc bấm Bắt đầu: báo cạnh nút (toast ở góc che đúng nút phải bấm lại). */
+  const [startError, setStartError] = useState<string | null>(null);
 
   const view = resolveView(params.requestedView, session, policy.bank);
   const viewRef = useRef(view);
@@ -443,6 +455,31 @@ function QuizPlayerCore({
     [itemId, owner, storage],
   );
 
+  // Quiz chỉ thi: `sheet` không có đề, `quiz` là sheet đã điền đề của phiên đang có (D-74).
+  const examPaper = useExamPaper({
+    quiz: sheet,
+    session,
+    storage,
+    owner,
+    view,
+    onOpened: useCallback(
+      (attemptId, opened) => {
+        const current = sessionRef.current;
+        if (current?.attemptId === attemptId) commit(applyExamStart(current, opened));
+      },
+      [commit],
+    ),
+  });
+  const { quiz, put: putPaper } = examPaper;
+  const questionsById = useMemo(
+    () => new Map<string, PlayerQuestion>(quiz.questions.map((q) => [q.id, q])),
+    [quiz.questions],
+  );
+  const sectionTitles = useMemo(
+    () => new Map(quiz.sections.map((s) => [s.id, s.title || t('quiz.untitledSection')])),
+    [quiz.sections],
+  );
+
   /** Theo bản lưu mới hơn của tab khác (chỉ đọc, không ghi lại, kẻo hai tab dội nhau). */
   const adoptSaved = useCallback(() => {
     const saved = newerSavedExam(storage, sessionRef.current, owner, savedAtRef.current);
@@ -454,18 +491,30 @@ function QuizPlayerCore({
     setSession(next);
   }, [storage, owner, quiz]);
 
-  // Quiz tải lại có nội dung khác (người soạn vừa sửa) trong lúc trang đang mở: đối chiếu phiên
+  // Quiz tải lại có nội dung khác (người soạn vừa sửa), hoặc đề của phiên vừa tới: đối chiếu phiên
   // như lúc mở lại trang, để câu bị xoá không làm màn làm bài trống.
-  const shownQuiz = useRef(quiz);
+  const shownQuiz = useRef({ quiz, sheet });
   useEffect(() => {
-    if (shownQuiz.current === quiz) return;
-    shownQuiz.current = quiz;
+    const shown = shownQuiz.current;
+    if (shown.quiz === quiz) return;
+    shownQuiz.current = { quiz, sheet };
     adoptSaved();
     const current = sessionRef.current;
     if (!current) return;
     const now = Date.now();
-    commit(restoreSession({ version: current.version, savedAt: now, session: current }, quiz, now));
-  }, [quiz, commit, adoptSaved]);
+    const next = restoreSession(
+      { version: current.version, savedAt: now, session: current },
+      quiz,
+      now,
+    );
+    if (shown.sheet !== sheet) {
+      commit(next);
+      return;
+    }
+    // Chỉ có đề của phiên thay đổi: không ghi lại bản lưu, kẻo đè bản mới hơn của tab khác.
+    sessionRef.current = next;
+    setSession(next);
+  }, [quiz, sheet, commit, adoptSaved]);
 
   const update = useCallback(
     (fn: (s: Session) => Session) => {
@@ -492,11 +541,9 @@ function QuizPlayerCore({
     [commit, questionsById, progress],
   );
 
-  /** Bài cố định thời gian vừa mở mà không nhận được phản hồi của start_exam. */
-  const lostStart = useRef<{ key: string; session: Session } | null>(null);
-
-  async function start(requested: SessionConfig) {
+  async function start(requested: SessionConfig, setup?: SetupDraft) {
     if (starting) return;
+    setStartError(null);
     // Bài thi cố định thời gian đang chạy trên server: làm nốt, không ghi đè bằng phiên khác.
     if (isStrictOpen(sessionRef.current)) {
       notify.info(t('examGrading.fixed.blocksStart'));
@@ -527,21 +574,36 @@ function QuizPlayerCore({
         ...next,
         exam: { status: 'open', ...(isAccount ? {} : { secret: newExamSecret() }) },
       };
-      const fixedTime = fixedTimeMin(quiz.settings) !== null;
+      const hidden = sheet.paper_hidden === true;
+      // Chỉ bắt đầu được khi có mạng: server giữ giờ (cố định thời gian) hoặc giữ đề (quiz chỉ thi).
+      const needsServer = hidden || fixedTimeMin(quiz.settings) !== null;
       const startKey = JSON.stringify([config, quiz.updated_at]);
-      const lost = lostStart.current?.key === startKey ? lostStart.current.session : null;
+      const lost = needsServer ? loadPendingStart(storage, itemId, owner, startKey) : null;
       if (lost) next = lost;
-      // Có mạng: mở phiên trên server ngay (bị từ chối thì biết trước khi làm). Mất mạng: làm
-      // offline, server tạo phiên muộn lúc nộp (thời gian do máy báo).
+      // Có mạng: mở phiên trên server ngay (bị từ chối thì biết trước khi làm). Mất mạng: quiz cả hai
+      // làm offline, server tạo phiên muộn lúc nộp (thời gian do máy báo).
       if (typeof navigator === 'undefined' || navigator.onLine !== false) {
         setStarting(true);
+        // Server có thể mở phiên mà phản hồi không về: lần bấm sau dùng lại khoá, nhận đúng phiên đó.
+        if (needsServer)
+          savePendingStart(storage, owner, {
+            key: startKey,
+            session: next,
+            quizAt: quiz.updated_at,
+            setup,
+          });
         try {
-          const opened = await startExam(examStartInput(next));
-          lostStart.current = null;
+          const opened = await startExam({ ...examStartInput(next), paper: hidden });
+          clearPendingStart(storage, itemId, owner);
           // Lần bấm trước đã mở phiên mà mất phản hồi, nay phiên đó quá hạn: mở bài mới.
           if (lost && (opened.submitted || (serverRemainingMs(opened) ?? 1) <= 0))
-            return await start(requested);
-          next = applyExamStart(next, opened);
+            return await start(requested, setup);
+          // Dùng lại lần bấm trước: bài không giới hạn giờ tính giờ từ lúc nhận được đề.
+          next = applyExamStart(lost ? { ...next, startedAt: Date.now() } : next, opened);
+          if (opened.content) {
+            next = dealOptions(next, withExamPaper(sheet, opened.content));
+            putPaper(next.attemptId!, opened.content);
+          }
           if (opened.submitted) {
             next = { ...finish(next), exam: { ...next.exam!, status: 'pending' } };
           }
@@ -551,20 +613,22 @@ function QuizPlayerCore({
             notify.error(rateLimitedMessage(cls.retryAfterS, !isAccount, 'start'));
             return;
           }
-          if (cls.kind !== 'network' || fixedTime) {
-            // Server có thể đã mở phiên: lần bấm sau dùng lại khoá để không bỏ lại phiên trống.
-            lostStart.current = cls.kind === 'network' ? { key: startKey, session: next } : null;
-            notify.error(
-              t(cls.kind === 'network' ? 'examGrading.fixed.startLost' : errorKey(error)),
+          if (cls.kind !== 'network') {
+            clearPendingStart(storage, itemId, owner);
+            notify.error(t(errorKey(error)));
+            return;
+          }
+          if (needsServer) {
+            setStartError(
+              t(hidden ? 'examGrading.paper.startLost' : 'examGrading.fixed.startLost'),
             );
             return;
           }
         } finally {
           setStarting(false);
         }
-      } else if (fixedTime) {
-        // Server giữ giờ: không làm offline rồi nộp sau được.
-        notify.error(t('examGrading.fixed.needOnline'));
+      } else if (needsServer) {
+        setStartError(t(hidden ? 'examGrading.paper.needOnline' : 'examGrading.fixed.needOnline'));
         return;
       }
     }
@@ -628,7 +692,7 @@ function QuizPlayerCore({
       if (isServerExam(done)) {
         // Chấm trên máy chủ: giữ bài trên máy (pending) tới khi có điểm; useExamGrader gửi đi.
         commit({ ...done, exam: { ...done.exam, status: 'pending' } });
-      } else if (keyed) {
+      } else if (isKeyedQuiz(quiz)) {
         commit(done);
         const local = summarize(done, quiz);
         // Bản xem trước: bài thi theo công tắc như bài thật (tắt = chỉ điểm, không ghi câu sai).
@@ -642,7 +706,7 @@ function QuizPlayerCore({
       if (timedOut) notify.info(t('quiz.play.timeUp'));
       setView('result', { replace: true });
     },
-    [commit, quiz, keyed, progress, policy, notify, setView],
+    [commit, quiz, progress, policy, notify, setView],
   );
 
   const clock = useExamClock({ sessionRef, session, commit, finish: finishNow, adoptSaved });
@@ -655,10 +719,10 @@ function QuizPlayerCore({
         ? summaryFromGrade(grade, session, quiz)
         : null;
     }
-    if (!keyed) return null;
+    if (!isKeyedQuiz(quiz)) return null;
     const local = summarize(session, quiz);
     return reviewDetail(policy, session.config.mode) === 'full' ? local : withoutDetail(local);
-  }, [session, quiz, keyed, policy]);
+  }, [session, quiz, policy]);
 
   // Câu hiện ở màn xem lại: bài thi có chi tiết thì điền đáp án được mở (phiếu thi không có sẵn).
   const reviewQuestions = useMemo(
@@ -714,8 +778,8 @@ function QuizPlayerCore({
     setView('bank');
   };
 
-  // Ảnh `asset:` của quiz + ảnh lời giải được mở (màn kết quả / xem lại / kho đáp án). Khách ký kèm
-  // phiên thi (bí mật) để server cho đọc ảnh lời giải của quiz kín.
+  // Ảnh `asset:` của quiz + ảnh lời giải được mở (màn kết quả / xem lại / kho đáp án). Ký kèm phiên thi
+  // để server cho đọc ảnh đề (từ lúc bắt đầu) và ảnh lời giải (sau khi nộp) của quiz chỉ thi.
   const sessionExam = isServerExam(session) ? session.exam : null;
   const assetList = useMemo(
     () =>
@@ -731,16 +795,36 @@ function QuizPlayerCore({
       const latest = bankReveals.latest;
       return latest?.secret ? { session_id: latest.sessionId, secret: latest.secret } : null;
     }
-    if ((view === 'result' || view === 'review') && sessionExam?.sessionId) {
+    if ((quiz.paper_hidden || view === 'result' || view === 'review') && sessionExam?.sessionId) {
       return sessionExam.secret
         ? { session_id: sessionExam.sessionId, secret: sessionExam.secret }
         : { session_id: sessionExam.sessionId };
     }
     return null;
-  }, [view, bankReveals.latest, sessionExam]);
+  }, [view, bankReveals.latest, sessionExam, quiz.paper_hidden]);
 
   let content: ReactNode = null;
-  if (view === 'play' && session) {
+  if (examPaper.missing && (view === 'play' || view === 'review')) {
+    content = (
+      <PaperPending
+        paper={examPaper}
+        timer={
+          view === 'play' && session && session.config.timeLimitSec !== null ? (
+            <QuizTimer session={session} onTimeUp={clock.onTimeUp} />
+          ) : undefined
+        }
+        onBack={() => setView(view === 'review' ? 'result' : 'setup')}
+        onDiscard={
+          view === 'play'
+            ? () => {
+                commit(null);
+                setView('setup');
+              }
+            : undefined
+        }
+      />
+    );
+  } else if (view === 'play' && session) {
     content = (
       <PlayScreen
         quiz={quiz}
@@ -865,9 +949,10 @@ function QuizPlayerCore({
         serverGraded={serverExam}
         examAccountsOnly={examAccountsOnly}
         starting={starting}
+        startError={startError}
         onStart={() => {
           store.update((p) => setPrefs(p, draftToPrefs(draft)));
-          void start(draftToConfig(draft, quiz));
+          void start(draftToConfig(draft, quiz), draft);
         }}
         wrongCount={savedWrong.length}
         onRetrySaved={() => void start(onlyIdsConfig(draft, quiz, savedWrong))}
@@ -978,8 +1063,8 @@ function isModeRefused(error: unknown): boolean {
 
 /**
  * Nội dung quiz đúng chế độ cho người xem (D-51): quiz cho luyện tập (hoặc người xem sửa được) →
- * `practice` (có đáp án); quiz chỉ thi → `questions` (phiếu thi, không bao giờ xin `practice`).
- * Chế độ lấy từ danh sách mục hoặc lần mở trước (contentMode.ts); không có thì xin `questions` rồi
+ * `practice` (có đáp án); quiz chỉ thi → `setup` (không có đề, không bao giờ xin `practice`).
+ * Chế độ lấy từ danh sách mục hoặc lần mở trước (contentMode.ts); không có thì xin `setup` rồi
  * đọc settings.
  */
 function useContentModeQuiz(
@@ -994,12 +1079,12 @@ function useContentModeQuiz(
   const first = useLearnerQuiz(itemId, initial, offline);
   const firstData = first.data;
   // Chế độ thật cần: theo settings của lần tải đầu (bản lưu offline thì dùng nguyên bản đó);
-  // `practice` bị từ chối (quiz vừa thành chỉ thi) thì `questions`.
+  // `practice` bị từ chối (quiz vừa thành chỉ thi) thì `setup`.
   let wanted: LearnerContentMode = initial;
   if (firstData && offlineCopyCachedAt(firstData) === null) {
     wanted = quizPolicy(firstData.settings, { canEdit }).contentMode;
   } else if (!firstData && initial === 'practice' && isModeRefused(first.error)) {
-    wanted = 'questions';
+    wanted = 'setup';
   }
   const second = useLearnerQuiz(itemId, wanted, offline, { enabled: wanted !== initial });
   const query = wanted === initial ? first : second;
@@ -1039,7 +1124,7 @@ export default function QuizPage({ offline, modes, ...props }: QuizPageEntryProp
       />
     );
   }
-  if (data.paper) {
+  if (data.paper || data.has_paper) {
     return (
       <>
         {cachedAt !== null && <OfflineCopyBanner cachedAt={cachedAt} />}

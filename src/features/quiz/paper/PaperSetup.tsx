@@ -31,6 +31,8 @@ export interface PaperSetupProps {
   timeMin: number | null;
   onTimeMin: (min: number | null) => void;
   starting: boolean;
+  /** Chưa bắt đầu được vì mất mạng: hiện ngay trên nút Bắt đầu thi. */
+  startError: string | null;
   onStart: (mode: QuizMode) => void;
   resume: ResumeInfo | null;
   onResume: () => void;
@@ -99,6 +101,7 @@ export function PaperSetup({
   timeMin,
   onTimeMin,
   starting,
+  startError,
   onStart,
   resume,
   onResume,
@@ -106,7 +109,7 @@ export function PaperSetup({
   submittedExam,
   onOpenSubmitted,
 }: PaperSetupProps) {
-  const pages = quiz.paper?.page_count ?? null;
+  const pages = quiz.paper?.page_count ?? quiz.paper_pages ?? null;
   const n = formatCount(quiz.questions.length);
   const examDesc = quiz.settings.showExplanationInExam
     ? t('quiz.mode.examDesc')
@@ -213,7 +216,7 @@ export function PaperSetup({
           <p className="text-sm text-muted">{examDesc}</p>
           <p className="flex items-start gap-1.5 text-sm text-muted" data-testid="exam-server-hint">
             <Server className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            {t('examGrading.setup.serverHint')}
+            {t(quiz.paper_hidden ? 'examGrading.paper.setupHint' : 'examGrading.setup.serverHint')}
           </p>
           <div className="space-y-2">
             <h3 id="paper-time-label" className="text-sm font-medium">
@@ -242,6 +245,11 @@ export function PaperSetup({
               </div>
             )}
           </div>
+          {startError && (
+            <p role="alert" className="text-sm text-danger">
+              {startError}
+            </p>
+          )}
           <Button onClick={() => onStart('exam')} disabled={blocked} loading={starting}>
             {t('paperExam.setup.startExam')}
             {!starting && <ArrowRight className="size-4" aria-hidden="true" />}

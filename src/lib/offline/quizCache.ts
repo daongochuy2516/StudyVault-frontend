@@ -8,8 +8,8 @@ import type { OfflineStore } from './store';
     này không bao giờ đọc được bản của người kia trên cùng máy.
   - Ghi sau mỗi lần get_quiz_content thành công (đã qua RLS), kèm space_access và slug mục → item.
     Bản ghi định dạng 2 (batch E, D-51): nội dung đúng như server trả (`practice` có đáp án, hoặc
-    `questions` không đáp án của quiz kín). Bản không phải định dạng 2 (get_quiz cũ, có đáp án của
-    mọi câu) bị xoá khi đọc tới.
+    `setup` của quiz chỉ thi, không có đề: D-74). Bản khác (get_quiz cũ; `questions` = đề của quiz chỉ
+    thi, frontend trước D-74) bị xoá khi đọc tới; `purgeExamPapers` xoá hết bản `questions`.
   - Chỉ đọc khi gọi mạng thất bại. Quiz đọc ra được parse lại bằng zod ở src/api.
   - Mỗi danh tính giữ tối đa 20 quiz, mỗi bản tối đa 30 ngày (LRU theo lần dùng gần nhất).
   - Xoá khi server báo not_found / forbidden / need_password, và khi phiên đăng xuất.
@@ -40,6 +40,8 @@ const itemMetaSchema = z.object({
   isDraft: z.boolean(),
   cachedAt: z.number(),
   usedAt: z.number(),
+  /** Quiz chỉ thi: bản lưu không có đề, chỉ để mở lại trang khi đang thi dở (D-74). */
+  examOnly: z.boolean().optional(),
 });
 export type CachedItemMeta = z.infer<typeof itemMetaSchema>;
 
@@ -54,12 +56,12 @@ type AccessRecord = z.infer<typeof accessRecordSchema>;
 /** Định dạng bản ghi quiz hiện tại (2 = get_quiz_content theo chế độ). */
 export const QUIZ_RECORD_FORMAT = 2;
 
-export type CachedQuizMode = 'practice' | 'questions';
+export type CachedQuizMode = 'practice' | 'setup';
 
 const quizRecordSchema = z.object({
   format: z.literal(QUIZ_RECORD_FORMAT),
   /** Chế độ get_quiz_content của `quiz`. */
-  mode: z.enum(['practice', 'questions']),
+  mode: z.enum(['practice', 'setup']),
   quiz: z.unknown(),
   spaceSlug: z.string(),
   itemSlug: z.string(),
@@ -83,7 +85,7 @@ export interface SaveQuizInput {
   isDraft: boolean;
   /** Nội dung vừa nhận từ get_quiz_content (đã parse), đúng như server trả. */
   quiz: unknown;
-  /** Chế độ đã xin: `practice` (có đáp án) hoặc `questions` (phiếu thi). */
+  /** Chế độ đã xin: `practice` (có đáp án) hoặc `setup` (quiz chỉ thi, không có đề). */
   mode: CachedQuizMode;
   quizUpdatedAt: string;
   /** Kết quả space_access lúc mở (đã parse, reason 'ok'). */
@@ -103,7 +105,10 @@ export interface CachedSpace extends CachedAccess {
 
 export interface QuizCache {
   save(input: SaveQuizInput): Promise<void>;
-  /** Mọi không gian có quiz còn hạn của danh tính này, không gian dùng gần nhất trước. */
+  /**
+   * Mọi không gian có quiz còn hạn của danh tính này, không gian dùng gần nhất trước. Không kể quiz chỉ
+   * thi: mất mạng thì không bắt đầu được (D-74).
+   */
   listSpaces(identity: string): Promise<CachedSpace[]>;
   readQuiz(identity: string, itemId: string): Promise<QuizRecord | null>;
   readAccess(identity: string, spaceSlug: string): Promise<CachedAccess | null>;
@@ -116,6 +121,8 @@ export interface QuizCache {
    * gỡ mà app không thấy sự kiện đăng xuất (refresh token bị thu hồi lúc khởi động, phiên bị thay).
    */
   clearOthers(identity: string): Promise<void>;
+  /** Xoá đề quiz chỉ thi do bản frontend trước D-74 lưu (chế độ `questions`), của mọi danh tính. */
+  purgeExamPapers(): Promise<void>;
 }
 
 function parseOr<T>(schema: z.ZodType<T>, value: unknown): T | null {
@@ -220,6 +227,7 @@ export function createQuizCache(store: OfflineStore, now: () => number = Date.no
         isDraft: input.isDraft,
         cachedAt: t,
         usedAt: t,
+        ...(input.mode === 'setup' ? { examOnly: true } : {}),
       };
       await store.put('access', key, {
         spaceSlug,
@@ -265,7 +273,7 @@ export function createQuizCache(store: OfflineStore, now: () => number = Date.no
       const out: CachedSpace[] = [];
       for (const [, rec] of await accessRecords(identity)) {
         const items = Object.values(rec.items)
-          .filter((m) => !expired(m.cachedAt))
+          .filter((m) => !expired(m.cachedAt) && !m.examOnly)
           .sort((a, b) => b.usedAt - a.usedAt);
         if (items.length === 0) continue;
         out.push({
@@ -313,6 +321,14 @@ export function createQuizCache(store: OfflineStore, now: () => number = Date.no
           (k) => !keep.some((p) => k.startsWith(p)),
         );
         if (doomed.length > 0) await store.delete(name, doomed);
+      }
+    },
+    async purgeExamPapers() {
+      for (const key of await store.keys('quizzes', '')) {
+        const value = await store.get('quizzes', key);
+        if ((value as { mode?: unknown } | null | undefined)?.mode !== 'questions') continue;
+        const cut = key.indexOf(':');
+        await forgetItem(key.slice(0, cut), key.slice(cut + 1));
       }
     },
   };

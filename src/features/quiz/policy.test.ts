@@ -45,7 +45,7 @@ describe('quizPolicy', () => {
     });
   });
 
-  it('chỉ thi: quiz kín, người học tải phiếu thi, người soạn vẫn luyện tập được', () => {
+  it('chỉ thi: quiz kín, người học tải bản không có đề, người soạn vẫn luyện tập được', () => {
     const s = settings(['exam'], { examAccountsOnly: true, showExplanationInExam: true });
     expect(quizPolicy(s)).toMatchObject({
       kind: 'exam',
@@ -54,7 +54,7 @@ describe('quizPolicy', () => {
       secret: true,
       reveal: true,
       accountsOnly: true,
-      contentMode: 'questions',
+      contentMode: 'setup',
       tracksWrong: false,
     });
     expect(quizPolicy(s, { canEdit: true })).toMatchObject({

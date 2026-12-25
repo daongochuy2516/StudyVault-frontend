@@ -147,7 +147,7 @@ export function findAssetBySha256(
 export interface AssetUrlOptions {
   /** Chỉ ký các tên này (vd. extractAssetRefs(body) trong trình soạn); bỏ trống = ký hết danh sách. */
   names?: readonly string[];
-  /** Ký kèm phiên thi đã nộp: ảnh lời giải được mở của quiz kín (024, D-52; khách cần `secret`). */
+  /** Ký kèm phiên thi: ảnh đề / ảnh lời giải của quiz chỉ thi (D-52, D-74; khách cần `secret`). */
   exam?: ExamSignContext | null;
 }
 

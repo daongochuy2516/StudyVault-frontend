@@ -169,12 +169,15 @@ export function applyExamStart(
   const accepted = new Set(start.question_ids);
   const order = session.questionOrder.filter((q) => accepted.has(q));
   const questionOrder = order.length > 0 ? order : session.questionOrder;
+  const exam = { ...(session.exam ?? { status: 'open' as const }) };
+  // Mở lại phiên đã bị dọn: phần đã gửi thuộc phiên cũ.
+  if (exam.sessionId !== start.session_id) delete exam.sent;
   return {
     ...applyServerClock(session, start, now),
     questionOrder,
     current: Math.min(session.current, Math.max(0, questionOrder.length - 1)),
     exam: {
-      ...(session.exam ?? { status: 'open' }),
+      ...exam,
       sessionId: start.session_id,
       ...(start.strict ? { strict: true } : {}),
     },

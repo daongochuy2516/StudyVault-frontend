@@ -1,9 +1,10 @@
 // Server chấm thi giả cho test (start_exam / submit_exam / get_exam_review / my_revealed_answers của
-// 023_exam_grading): chấm bằng engine trên máy theo đáp án của quiz, công tắc đọc lúc trả kết quả.
+// 023_exam_grading, get_exam_paper của 035): chấm bằng engine trên máy theo đáp án của quiz, công tắc đọc lúc trả kết quả.
 // Chỉ test import file này.
 import { grade, type Choice } from '../engine';
 import { fixedTimeMin } from '../setup';
-import type { QuizData } from '../types';
+import { toSetupContent } from '../../../api/quizSchemas';
+import { toSheet, type PlayerQuiz, type QuizData } from '../types';
 
 export type FakeRpcResult = {
   data: unknown;
@@ -55,9 +56,30 @@ const EXAM_RPCS = new Set([
   'start_exam',
   'submit_exam',
   'exam_state',
+  'get_exam_paper',
   'get_exam_review',
   'my_revealed_answers',
 ]);
+
+/** get_quiz_content `setup` (035): quiz chỉ thi chưa giao đề. */
+export function setupSheet(quiz: QuizData): PlayerQuiz {
+  return toSetupContent({
+    ...quiz,
+    has_paper: Boolean(quiz.paper),
+    paper_pages: quiz.paper?.page_count ?? null,
+  });
+}
+
+/** exam_paper_json (035): đề của các câu trong phiên, không đáp án. */
+function paperOf(quiz: QuizData, questionIds: readonly string[]) {
+  const sheet = toSheet(quiz);
+  return {
+    ...sheet,
+    questions: sheet.questions.filter((q) => questionIds.includes(q.id)),
+    assets: quiz.assets ?? [],
+    paper: quiz.paper ?? null,
+  };
+}
 
 /** exam_limits().strict_grace_s */
 const STRICT_GRACE_MS = 60_000;
@@ -180,6 +202,7 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
               time_limit_s: s.limitS,
               strict: s.strict,
               submitted: s.submittedAt !== null,
+              ...(payload.paper === true ? { content: paperOf(getQuiz(), s.questionIds) } : {}),
             },
             error: null,
           };
@@ -205,6 +228,7 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
           s.submittedAt = now;
           return { data: result(id, s, false), error: null };
         }
+        case 'get_exam_paper':
         case 'exam_state': {
           const id = args.p_session_id as string;
           const s = server.sessions.get(id);
@@ -219,6 +243,7 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
               server_now: now,
               strict: s.strict,
               submitted: s.submittedAt !== null,
+              ...(fn === 'get_exam_paper' ? { content: paperOf(getQuiz(), s.questionIds) } : {}),
             },
             error: null,
           };

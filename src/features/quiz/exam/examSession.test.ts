@@ -168,9 +168,9 @@ describe('examSession', () => {
 });
 
 describe('contentMode', () => {
-  it('lần đầu xin questions; người soạn luôn practice; có gợi ý thì theo gợi ý', () => {
+  it('lần đầu xin setup; người soạn luôn practice; có gợi ý thì theo gợi ý', () => {
     const s = createMemoryStorage();
-    expect(initialContentMode(s, 'a', false)).toBe('questions');
+    expect(initialContentMode(s, 'a', false)).toBe('setup');
     expect(initialContentMode(s, 'a', true)).toBe('practice');
     writeModeHint(s, 'a', 'practice');
     expect(initialContentMode(s, 'a', false)).toBe('practice');
@@ -180,19 +180,21 @@ describe('contentMode', () => {
   it('danh sách mục cho biết chế độ thì theo đó, hơn cả gợi ý cũ', () => {
     const s = createMemoryStorage();
     expect(initialContentMode(s, 'a', false, ['practice', 'exam'])).toBe('practice');
-    expect(initialContentMode(s, 'a', false, ['exam'])).toBe('questions');
+    expect(initialContentMode(s, 'a', false, ['exam'])).toBe('setup');
     expect(initialContentMode(s, 'a', true, ['exam'])).toBe('practice');
     writeModeHint(s, 'a', 'practice');
-    expect(initialContentMode(s, 'a', false, ['exam'])).toBe('questions');
+    expect(initialContentMode(s, 'a', false, ['exam'])).toBe('setup');
     expect(initialContentMode(s, 'a', false, null)).toBe('practice');
   });
 
   it('dữ liệu hỏng thì bỏ qua; giữ tối đa 200 quiz mới ghi nhất', () => {
     const s = createMemoryStorage({ [MODE_HINT_KEY]: '{nope' });
     expect(readModeHint(s, 'a')).toBeNull();
-    s.setItem(MODE_HINT_KEY, JSON.stringify({ a: 'edit', b: 'questions' }));
+    s.setItem(MODE_HINT_KEY, JSON.stringify({ a: 'edit', b: 'setup', c: 'questions' }));
     expect(readModeHint(s, 'a')).toBeNull();
-    expect(readModeHint(s, 'b')).toBe('questions');
+    expect(readModeHint(s, 'b')).toBe('setup');
+    // Gợi ý của bản cũ (trước D-74).
+    expect(readModeHint(s, 'c')).toBeNull();
     for (let i = 0; i < 205; i++) writeModeHint(s, `q${i}`, 'practice');
     expect(readModeHint(s, 'b')).toBeNull();
     expect(readModeHint(s, 'q4')).toBeNull();

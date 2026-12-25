@@ -43,8 +43,8 @@ function chunks<T>(list: readonly T[], size: number): T[][] {
 }
 
 /**
- * Phiên thi đã nộp cho phép ký thêm ảnh lời giải của quiz kín (024, D-52): Edge Function `files` ký
- * hợp của đường dẫn đọc được bình thường và `readable_exam_assets(session, secret, paths)`. Khách bắt
+ * Phiên thi cho phép ký thêm file của quiz chỉ thi: ảnh đề và PDF đề của phiên (035, D-74), ảnh lời
+ * giải khi đã nộp (024, D-52). Edge Function `files` ký hợp của đường dẫn đọc được bình thường và `readable_exam_assets(session, secret, paths)`. Khách bắt
  * buộc gửi `secret` (bí mật 64 hex của phiên); tài khoản không cần (Postgres tự nhận phiên của mình).
  */
 export interface ExamSignContext {
@@ -97,7 +97,7 @@ export async function signDownloads(
 /**
  * URL đã ký cho nhiều file riêng tư (ảnh `asset:`), tự làm mới trước khi hết hạn 1 giờ (cả khi
  * tab ẩn). Đổi danh sách đường dẫn thì giữ kết quả cũ trong lúc ký lô mới (ảnh đã hiện không
- * nháy). `exam`: ký kèm phiên thi đã nộp (ảnh lời giải được mở của quiz kín).
+ * nháy). `exam`: ký kèm phiên thi (ảnh đề / lời giải của quiz chỉ thi).
  */
 export function useSignedUrls(
   paths: readonly string[],
@@ -122,15 +122,17 @@ export function useSignedUrls(
  * URL đã ký cho MỘT file (PDF, HTML), ổn định suốt lúc trang còn mở: không tự làm mới theo giờ,
  * khi focus hay khi có mạng lại (PdfViewer dựng lại từ đầu khi `src` đổi). Quá 45 phút thì lần
  * mount sau ký lại. `download`: tên file → URL tải về thay vì URL xem.
- * `data`: URL, hoặc null khi không có quyền đọc / file không còn.
+ * `data`: URL, hoặc null khi không có quyền đọc / file không còn. `exam`: đề PDF của quiz chỉ thi chỉ
+ * ký được theo phiên thi.
  */
 export function useSignedFileUrl(
   path: string | null | undefined,
-  opts: { download?: string; enabled?: boolean } = {},
+  opts: { download?: string; enabled?: boolean; exam?: ExamSignContext | null } = {},
 ) {
+  const { download, exam } = opts;
   return useQuery({
-    queryKey: queryKeys.files.signedFile(path ?? '', opts.download ?? null),
-    queryFn: async () => (await signDownloads([path!], { download: opts.download }))[path!] ?? null,
+    queryKey: queryKeys.files.signedFile(path ?? '', download ?? null, exam?.session_id ?? null),
+    queryFn: async () => (await signDownloads([path!], { download, exam }))[path!] ?? null,
     enabled: Boolean(path) && (opts.enabled ?? true),
     staleTime: 45 * 60_000,
     refetchOnWindowFocus: false,

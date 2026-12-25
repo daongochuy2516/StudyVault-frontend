@@ -1,6 +1,7 @@
 import { ArrowLeft, Info, Inbox, LogOut, Send } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
+import { z } from 'zod';
 import { useAssetUrls } from '../../../api/assets';
 import { errorKey } from '../../../api/errors';
 import { classifyExamError, newExamSecret, startExam } from '../../../api/exams';
@@ -35,6 +36,15 @@ import {
   type StorageLike,
 } from '../engine';
 import {
+  clearPendingStart,
+  dealOptions,
+  loadPendingStart,
+  pendingSetup,
+  savePendingStart,
+  useExamPaper,
+  withExamPaper,
+} from '../exam/examPaper';
+import {
   applyExamStart,
   examStartInput,
   isServerExam,
@@ -45,6 +55,7 @@ import {
 } from '../exam/examSession';
 import { GradingPanel, rateLimitedMessage } from '../exam/GradingPanel';
 import { GuestRetentionNote } from '../exam/GuestRetentionNote';
+import { PaperPending } from '../exam/PaperPending';
 import { UnsavedNotice } from '../exam/UnsavedNotice';
 import { useExamClock } from '../exam/useExamClock';
 import { useExamGrader } from '../exam/useExamGrader';
@@ -90,7 +101,7 @@ export interface PaperExamPageProps {
   summary: string | null;
   isDraft: boolean;
   backHref: string;
-  /** get_quiz_content của trang người học, có `paper` (D-53). */
+  /** get_quiz_content của trang người học, có `paper` (D-53) hoặc `has_paper` khi chưa giao đề (D-74). */
   quiz: PlayerQuiz;
   /** Tài khoản đang đăng nhập (is_account); null = khách. */
   account: { userId: string } | null;
@@ -143,6 +154,9 @@ export function PaperExamPage({ account, ...props }: PaperExamPageProps) {
 
 export default PaperExamPage;
 
+/** Giờ đã chọn ở lần bấm Bắt đầu chưa có phản hồi. */
+const pendingSetupSchema = z.object({ timeMin: z.number().nullable() });
+
 type CoreProps = Omit<PaperExamPageProps, 'account'> & { storage: StorageLike };
 
 function LocalPaper({
@@ -159,7 +173,7 @@ function AccountPaper({ account, ...props }: CoreProps & { account: { userId: st
 }
 
 function PaperCore({
-  quiz,
+  quiz: sheet,
   itemId,
   title,
   summary,
@@ -177,24 +191,24 @@ function PaperCore({
   const split = useMediaQuery(PAPER_SPLIT_QUERY, false);
   const isAccount = progress.kind === 'account';
 
-  const keyed = isKeyedQuiz(quiz);
-  const policy = useMemo(() => quizPolicy(quiz.settings, { canEdit }), [quiz.settings, canEdit]);
+  const keyed = isKeyedQuiz(sheet);
+  const policy = useMemo(() => quizPolicy(sheet.settings, { canEdit }), [sheet.settings, canEdit]);
   const examAccountsOnly = !isAccount && policy.accountsOnly && !canEdit;
   const rights = useMemo(
     () => ({ practice: policy.practice && keyed, exam: policy.exam && !examAccountsOnly }),
     [policy.practice, policy.exam, keyed, examAccountsOnly],
   );
-  const questionsById = useMemo(
-    () => new Map<string, PlayerQuestion>(quiz.questions.map((q) => [q.id, q])),
-    [quiz.questions],
-  );
-
   const [session, setSession] = useState<Session | null>(() =>
-    loadPaperSession(quiz, storage, owner, { keyed, guest: !isAccount }),
+    loadPaperSession(sheet, storage, owner, { keyed, guest: !isAccount }),
   );
   const sessionRef = useRef(session);
-  const [timeMin, setTimeMin] = useState<number | null>(quiz.settings.defaultTimeMin);
+  const [timeMin, setTimeMin] = useState<number | null>(() => {
+    const pending = pendingSetupSchema.safeParse(pendingSetup(storage, sheet, owner));
+    return pending.success ? pending.data.timeMin : sheet.settings.defaultTimeMin;
+  });
   const [starting, setStarting] = useState(false);
+  /** Mất mạng lúc bấm Bắt đầu: báo cạnh nút (toast ở góc che đúng nút phải bấm lại). */
+  const [startError, setStartError] = useState<string | null>(null);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const [pageRequest, setPageRequest] = useState<PdfPageRequest | null>(null);
@@ -230,6 +244,27 @@ function PaperCore({
     [itemId, owner, storage],
   );
 
+  // Đề chỉ thi: `sheet` không có đề, `quiz` là sheet đã điền đề của phiên đang có (D-74).
+  const examPaper = useExamPaper({
+    quiz: sheet,
+    session,
+    storage,
+    owner,
+    view,
+    onOpened: useCallback(
+      (attemptId, opened) => {
+        const current = sessionRef.current;
+        if (current?.attemptId === attemptId) commit(applyExamStart(current, opened));
+      },
+      [commit],
+    ),
+  });
+  const { quiz, put: putPaper } = examPaper;
+  const questionsById = useMemo(
+    () => new Map<string, PlayerQuestion>(quiz.questions.map((q) => [q.id, q])),
+    [quiz.questions],
+  );
+
   /** Theo bản lưu mới hơn của tab khác (chỉ đọc, không ghi lại, kẻo hai tab dội nhau). */
   const adoptSaved = useCallback(() => {
     const saved = newerSavedExam(storage, sessionRef.current, owner, savedAtRef.current);
@@ -241,17 +276,29 @@ function PaperCore({
     setSession(next);
   }, [storage, owner, quiz]);
 
-  // Người soạn sửa đề trong lúc trang đang mở: đối chiếu phiên với quiz mới như lúc mở lại trang.
-  const shownQuiz = useRef(quiz);
+  // Người soạn sửa đề trong lúc trang đang mở, hoặc đề của phiên vừa tới: đối chiếu phiên với quiz mới như lúc mở lại trang.
+  const shownQuiz = useRef({ quiz, sheet });
   useEffect(() => {
-    if (shownQuiz.current === quiz) return;
-    shownQuiz.current = quiz;
+    const shown = shownQuiz.current;
+    if (shown.quiz === quiz) return;
+    shownQuiz.current = { quiz, sheet };
     adoptSaved();
     const current = sessionRef.current;
     if (!current) return;
     const now = Date.now();
-    commit(restoreSession({ version: current.version, savedAt: now, session: current }, quiz, now));
-  }, [quiz, commit, adoptSaved]);
+    const next = restoreSession(
+      { version: current.version, savedAt: now, session: current },
+      quiz,
+      now,
+    );
+    if (shown.sheet !== sheet) {
+      commit(next);
+      return;
+    }
+    // Chỉ có đề của phiên thay đổi: không ghi lại bản lưu, kẻo đè bản mới hơn của tab khác.
+    sessionRef.current = next;
+    setSession(next);
+  }, [quiz, sheet, commit, adoptSaved]);
 
   // Mỗi lần tô / gõ: lưu phiên ngay (đóng trang không mất); luyện tập ghi câu vừa chấm (L22).
   const update = useCallback(
@@ -278,11 +325,9 @@ function PaperCore({
     [split, setParam],
   );
 
-  /** Bài cố định thời gian vừa mở mà không nhận được phản hồi của start_exam. */
-  const lostStart = useRef<{ key: string; session: Session } | null>(null);
-
   async function start(requested: SessionConfig) {
     if (starting) return;
+    setStartError(null);
     // Bài thi cố định thời gian đang chạy trên server: làm nốt, không ghi đè bằng phiên khác.
     if (isStrictOpen(sessionRef.current)) {
       notify.info(t('examGrading.fixed.blocksStart'));
@@ -306,20 +351,35 @@ function PaperCore({
         ...next,
         exam: { status: 'open', ...(isAccount ? {} : { secret: newExamSecret() }) },
       };
-      const fixedTime = fixedTimeMin(quiz.settings) !== null;
+      const hidden = sheet.paper_hidden === true;
+      // Chỉ bắt đầu được khi có mạng: server giữ giờ (cố định thời gian) hoặc giữ đề (quiz chỉ thi).
+      const needsServer = hidden || fixedTimeMin(quiz.settings) !== null;
       const startKey = JSON.stringify([config, quiz.updated_at]);
-      const lost = lostStart.current?.key === startKey ? lostStart.current.session : null;
+      const lost = needsServer ? loadPendingStart(storage, itemId, owner, startKey) : null;
       if (lost) next = lost;
-      // Có mạng: mở phiên trên server ngay. Mất mạng: làm trên máy, server tạo muộn lúc nộp.
+      // Có mạng: mở phiên trên server ngay. Mất mạng: đề cả hai làm trên máy, server tạo muộn lúc nộp.
       if (typeof navigator === 'undefined' || navigator.onLine !== false) {
         setStarting(true);
+        // Server có thể mở phiên mà phản hồi không về: lần bấm sau dùng lại khoá, nhận đúng phiên đó.
+        if (needsServer)
+          savePendingStart(storage, owner, {
+            key: startKey,
+            session: next,
+            quizAt: quiz.updated_at,
+            setup: { timeMin },
+          });
         try {
-          const opened = await startExam(examStartInput(next));
-          lostStart.current = null;
+          const opened = await startExam({ ...examStartInput(next), paper: hidden });
+          clearPendingStart(storage, itemId, owner);
           // Lần bấm trước đã mở phiên mà mất phản hồi, nay phiên đó quá hạn: mở bài mới.
           if (lost && (opened.submitted || (serverRemainingMs(opened) ?? 1) <= 0))
             return await start(requested);
-          next = applyExamStart(next, opened);
+          // Dùng lại lần bấm trước: bài không giới hạn giờ tính giờ từ lúc nhận được đề.
+          next = applyExamStart(lost ? { ...next, startedAt: Date.now() } : next, opened);
+          if (opened.content) {
+            next = dealOptions(next, withExamPaper(sheet, opened.content));
+            putPaper(next.attemptId!, opened.content);
+          }
           if (opened.submitted) {
             next = { ...finish(next), exam: { ...next.exam!, status: 'pending' } };
           }
@@ -329,20 +389,22 @@ function PaperCore({
             notify.error(rateLimitedMessage(cls.retryAfterS, !isAccount, 'start'));
             return;
           }
-          if (cls.kind !== 'network' || fixedTime) {
-            // Server có thể đã mở phiên: lần bấm sau dùng lại khoá để không bỏ lại phiên trống.
-            lostStart.current = cls.kind === 'network' ? { key: startKey, session: next } : null;
-            notify.error(
-              t(cls.kind === 'network' ? 'examGrading.fixed.startLost' : errorKey(error)),
+          if (cls.kind !== 'network') {
+            clearPendingStart(storage, itemId, owner);
+            notify.error(t(errorKey(error)));
+            return;
+          }
+          if (needsServer) {
+            setStartError(
+              t(hidden ? 'examGrading.paper.startLost' : 'examGrading.fixed.startLost'),
             );
             return;
           }
         } finally {
           setStarting(false);
         }
-      } else if (fixedTime) {
-        // Server giữ giờ: không làm offline rồi nộp sau được.
-        notify.error(t('examGrading.fixed.needOnline'));
+      } else if (needsServer) {
+        setStartError(t(hidden ? 'examGrading.paper.needOnline' : 'examGrading.fixed.needOnline'));
         return;
       }
     }
@@ -389,7 +451,7 @@ function PaperCore({
       const done = finish(current, Date.now(), timedOut);
       if (isServerExam(done)) {
         commit({ ...done, exam: { ...done.exam, status: 'pending' } });
-      } else if (keyed) {
+      } else if (isKeyedQuiz(quiz)) {
         commit(done);
         const local = summarize(done, quiz);
         progress.recordFinished(
@@ -402,7 +464,7 @@ function PaperCore({
       if (timedOut) notify.info(t('quiz.play.timeUp'));
       setView('result', { replace: true });
     },
-    [commit, quiz, keyed, progress, policy, notify, setView],
+    [commit, quiz, progress, policy, notify, setView],
   );
 
   const clock = useExamClock({ sessionRef, session, commit, finish: finishNow, adoptSaved });
@@ -415,10 +477,10 @@ function PaperCore({
         ? summaryFromGrade(grade, session, quiz)
         : null;
     }
-    if (!keyed) return null;
+    if (!isKeyedQuiz(quiz)) return null;
     const local = summarize(session, quiz);
     return reviewDetail(policy, session.config.mode) === 'full' ? local : withoutDetail(local);
-  }, [session, quiz, keyed, policy]);
+  }, [session, quiz, policy]);
 
   const reviewQuestions = useMemo(
     () =>
@@ -433,21 +495,19 @@ function PaperCore({
     [quiz.assets, view, reveal.assets],
   );
   const signContext = useMemo<ExamSignContext | null>(() => {
-    if ((view === 'result' || view === 'review') && sessionExam?.sessionId) {
+    if ((quiz.paper_hidden || view === 'result' || view === 'review') && sessionExam?.sessionId) {
       return sessionExam.secret
         ? { session_id: sessionExam.sessionId, secret: sessionExam.secret }
         : { session_id: sessionExam.sessionId };
     }
     return null;
-  }, [view, sessionExam]);
+  }, [view, sessionExam, quiz.paper_hidden]);
 
   const stats = useMemo(() => (session ? liveStats(session, quiz) : null), [session, quiz]);
   const paper = quiz.paper;
 
   let content: ReactNode;
-  if (!paper) {
-    content = null;
-  } else if (quiz.questions.length === 0) {
+  if (quiz.questions.length === 0) {
     content = (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold break-words">{title}</h1>
@@ -456,10 +516,30 @@ function PaperCore({
           title={t('paperExam.setup.noQuestions')}
           body={t('paperExam.setup.noQuestionsBody')}
         />
-        <PaperPdf paper={paper} title={title} />
+        {paper && <PaperPdf paper={paper} title={title} />}
       </div>
     );
-  } else if (view === 'play' && session && stats) {
+  } else if (!paper && (view === 'play' || view === 'review')) {
+    content = (
+      <PaperPending
+        paper={examPaper}
+        timer={
+          view === 'play' && session && session.config.timeLimitSec !== null ? (
+            <QuizTimer session={session} onTimeUp={clock.onTimeUp} />
+          ) : undefined
+        }
+        onBack={() => setView(view === 'review' ? 'result' : 'setup')}
+        onDiscard={
+          view === 'play'
+            ? () => {
+                commit(null);
+                setView('setup');
+              }
+            : undefined
+        }
+      />
+    );
+  } else if (view === 'play' && paper && session && stats) {
     const practice = session.config.mode === 'practice';
     const unanswered = stats.total - stats.answered;
     content = (
@@ -469,7 +549,7 @@ function PaperCore({
         answered={stats.answered}
         total={stats.total}
         header={clock.unsaved ? <UnsavedNotice /> : undefined}
-        pdf={<PaperPdf paper={paper} title={title} pageRequest={pageRequest} />}
+        pdf={<PaperPdf paper={paper} title={title} exam={signContext} pageRequest={pageRequest} />}
         sheet={
           <AnswerSheet
             quiz={quiz}
@@ -558,7 +638,7 @@ function PaperCore({
         guestRetention={isServerExam(session) && !isAccount}
       />
     );
-  } else if (view === 'review' && session && result && stats) {
+  } else if (view === 'review' && paper && session && result && stats) {
     content = (
       <PaperLayout
         pane={pane}
@@ -590,7 +670,7 @@ function PaperCore({
             )}
           </div>
         }
-        pdf={<PaperPdf paper={paper} title={title} pageRequest={pageRequest} />}
+        pdf={<PaperPdf paper={paper} title={title} exam={signContext} pageRequest={pageRequest} />}
         sheet={
           <AnswerSheet
             quiz={quiz}
@@ -622,6 +702,7 @@ function PaperCore({
         timeMin={timeMin}
         onTimeMin={setTimeMin}
         starting={starting}
+        startError={startError}
         onStart={startMode}
         resume={
           open && stats

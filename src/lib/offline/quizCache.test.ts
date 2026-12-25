@@ -211,10 +211,22 @@ describe('xoá khi mất quyền', () => {
 describe('định dạng 2 (batch E, D-51)', () => {
   it('lưu kèm chế độ, đọc ra đúng chế độ đã lưu', async () => {
     const { cache } = setup();
-    await cache.save(input(ACCOUNT, 1, { mode: 'questions' }));
+    await cache.save(input(ACCOUNT, 1, { mode: 'setup' }));
     const rec = await cache.readQuiz(ACCOUNT, 'item-1');
     expect(rec?.format).toBe(2);
-    expect(rec?.mode).toBe('questions');
+    expect(rec?.mode).toBe('setup');
+  });
+
+  it('quiz chỉ thi (setup): không liệt kê ở trang offline, vẫn tìm được theo slug', async () => {
+    const { cache } = setup();
+    await cache.save(input(ACCOUNT, 1, { mode: 'setup' }));
+    expect(await cache.listSpaces(ACCOUNT)).toEqual([]);
+    await cache.save(input(ACCOUNT, 2));
+    const [space] = await cache.listSpaces(ACCOUNT);
+    expect(space?.items.map((m) => m.itemId)).toEqual(['item-2']);
+    expect(await cache.findItem(ACCOUNT, 'triet-hoc', 'quiz-1')).toMatchObject({
+      itemId: 'item-1',
+    });
   });
 
   it('bản ghi cũ (get_quiz, không có format 2) bị xoá khi đọc, kể cả dòng trong bảng access', async () => {

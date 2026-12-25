@@ -11,11 +11,15 @@ import { createRevealStore } from '../../../lib/offline/revealStore';
 import { memoryStore } from '../../../lib/offline/store';
 import { sessionKey, type Session } from '../engine';
 import { q } from '../engine/testing';
-import { createFakeExamServer, type FakeExamServer } from '../exam/testing';
+import {
+  createFakeExamServer,
+  NETWORK_ERROR,
+  setupSheet,
+  type FakeExamServer,
+} from '../exam/testing';
 import QuizPage from '../QuizPage';
 import {
   DEFAULT_QUIZ_SETTINGS,
-  toSheet,
   type PlayerQuiz,
   type QuizData,
   type QuizPaper,
@@ -66,7 +70,10 @@ function makeQuiz(settings: Partial<QuizSettings>): QuizData {
 
 let keyed: QuizData = makeQuiz({});
 
-const fake = vi.hoisted(() => ({ exam: null as FakeExamServer | null }));
+const fake = vi.hoisted(() => ({
+  exam: null as FakeExamServer | null,
+  signed: [] as { path: string; exam: unknown }[],
+}));
 vi.mock('../../../api/client', () => ({
   db: () => ({
     rpc: async (fn: string, args: Record<string, unknown>) => {
@@ -83,15 +90,18 @@ vi.mock('../../../api/files', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/files')>();
   return {
     ...actual,
-    useSignedFileUrl: (path: string | null | undefined) => ({
-      data: path ? `https://files.test/${path}` : null,
-      isPending: false,
-      isError: false,
-      isFetching: false,
-      error: null,
-      dataUpdatedAt: Date.now(),
-      refetch: vi.fn<() => void>(),
-    }),
+    useSignedFileUrl: (path: string | null | undefined, opts?: { exam?: unknown }) => {
+      if (path) fake.signed.push({ path, exam: opts?.exam ?? null });
+      return {
+        data: path ? `https://files.test/${path}` : null,
+        isPending: false,
+        isError: false,
+        isFetching: false,
+        error: null,
+        dataUpdatedAt: Date.now(),
+        refetch: vi.fn<() => void>(),
+      };
+    },
   };
 });
 
@@ -195,6 +205,7 @@ function row(id: string): HTMLElement {
 
 beforeEach(() => {
   localStorage.clear();
+  fake.signed = [];
   keyed = makeQuiz({});
   fake.exam = createFakeExamServer(() => keyed);
   setRevealCacheForTesting(createRevealStore(memoryStore()));
@@ -207,11 +218,11 @@ afterEach(() => {
   learner.data = null;
 });
 
-/** Đề chỉ thi, mở cho khách, công tắc theo tham số: trang người học nhận phiếu thi. */
+/** Đề chỉ thi, mở cho khách, công tắc theo tham số: trang người học nhận bản không có đề (D-74). */
 function examOnly(reveal: boolean): PlayerQuiz {
   keyed = makeQuiz({ modes: ['exam'], examAccountsOnly: false, showExplanationInExam: reveal });
   fake.exam = createFakeExamServer(() => keyed);
-  return toSheet(keyed);
+  return setupSheet(keyed);
 }
 
 describe('PaperExamPage', () => {
@@ -336,7 +347,7 @@ describe('PaperExamPage', () => {
 
   it('đề chỉ thi mặc định chỉ cho tài khoản: khách thấy thông báo, không bắt đầu được', () => {
     keyed = makeQuiz({ modes: ['exam'] });
-    renderPage(toSheet(keyed));
+    renderPage(setupSheet(keyed));
     expect(screen.getByTestId('exam-accounts-only')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Bắt đầu thi/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Bắt đầu luyện tập/ })).toBeNull();
@@ -345,7 +356,7 @@ describe('PaperExamPage', () => {
   it('tài khoản thi được đề chỉ cho tài khoản (gửi client_id, không gửi bí mật)', async () => {
     const user = userEvent.setup();
     keyed = makeQuiz({ modes: ['exam'] });
-    renderPage(toSheet(keyed), { account: { userId: 'user-1' } });
+    renderPage(setupSheet(keyed), { account: { userId: 'user-1' } });
     expect(screen.queryByTestId('exam-accounts-only')).toBeNull();
     await user.click(screen.getByRole('button', { name: /Bắt đầu thi/ }));
     await waitFor(() => expect(urlParams().get('view')).toBe('play'));
@@ -406,10 +417,7 @@ describe('PaperExamPage', () => {
 
 describe('QuizPage chuyển sang đề PDF', () => {
   it('get_quiz_content có paper: trang người học là đề PDF', () => {
-    learner.data = {
-      ...toSheet(makeQuiz({ modes: ['exam'], examAccountsOnly: false })),
-      assets: [],
-    };
+    learner.data = setupSheet(makeQuiz({ modes: ['exam'], examAccountsOnly: false }));
     const router = createMemoryRouter(
       [
         {
@@ -434,7 +442,7 @@ describe('QuizPage chuyển sang đề PDF', () => {
     });
   });
   it('bản lưu offline có paper: hiện dải báo offline trên trang đề PDF', async () => {
-    const data = { ...toSheet(makeQuiz({ modes: ['exam'], examAccountsOnly: false })), assets: [] };
+    const data = setupSheet(makeQuiz({ modes: ['exam'], examAccountsOnly: false }));
     markOfflineCopy(data, Date.now());
     learner.data = data;
     const router = createMemoryRouter(
@@ -460,6 +468,86 @@ describe('QuizPage chuyển sang đề PDF', () => {
   });
 });
 
+describe('đề PDF chỉ giao khi bấm Bắt đầu (D-74)', () => {
+  const PDF = `https://files.test/${PAPER.storage_path}`;
+
+  it('trước Bắt đầu không ký file đề; bắt đầu rồi ký theo phiên và bí mật của khách', async () => {
+    const user = userEvent.setup();
+    renderPage(examOnly(false));
+    expect(screen.getByText(/Đề chỉ hiện sau khi bấm Bắt đầu/)).toBeInTheDocument();
+    expect(fake.signed).toEqual([]);
+    await user.click(screen.getByRole('button', { name: /Bắt đầu thi/ }));
+    expect(await screen.findByTestId('pdf-viewer')).toHaveAttribute('data-src', PDF);
+    const { sessionId, secret } = savedSession()!.exam!;
+    expect(fake.signed.at(-1)).toEqual({
+      path: PAPER.storage_path,
+      exam: { session_id: sessionId, secret },
+    });
+    // Đề tới ngay trong phản hồi start_exam, không gọi thêm.
+    expect(fake.exam!.calls.map((c) => c.fn)).not.toContain('get_exam_paper');
+  });
+
+  it('tải lại giữa giờ, máy không còn đề: lấy lại đề của đúng phiên; mất mạng thì báo và thử lại', async () => {
+    const user = userEvent.setup();
+    const sheet = examOnly(false);
+    const first = renderPage(sheet);
+    await user.click(screen.getByRole('button', { name: /Bắt đầu thi/ }));
+    await screen.findByTestId('pdf-viewer');
+    first.unmount();
+    localStorage.removeItem(`${sessionKey(ITEM)}:paper`);
+
+    fake.exam!.intercept = (fn) => (fn === 'get_exam_paper' ? NETWORK_ERROR : null);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    renderPage(sheet);
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    expect(await screen.findByText(/Câu trả lời của bạn vẫn còn/)).toBeInTheDocument();
+    expect(screen.queryByTestId('pdf-viewer')).toBeNull();
+
+    fake.exam!.intercept = null;
+    vi.restoreAllMocks();
+    await user.click(screen.getByRole('button', { name: /Thử lại/ }));
+    expect(await screen.findByTestId('pdf-viewer')).toHaveAttribute('data-src', PDF);
+    expect(fake.exam!.sessions.size).toBe(1);
+  });
+
+  it('người soạn thay file đề trong lúc thi: tải lại thì mở file mới', async () => {
+    const user = userEvent.setup();
+    const sheet = examOnly(false);
+    const first = renderPage(sheet);
+    await user.click(screen.getByRole('button', { name: /Bắt đầu thi/ }));
+    await screen.findByTestId('pdf-viewer');
+    first.unmount();
+    keyed = { ...keyed, paper: { ...PAPER, storage_path: `${PAPER.storage_path}.moi` } };
+    renderPage(sheet);
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-src', `${PDF}.moi`),
+    );
+  });
+
+  it('mất phản hồi khi đã chọn 45 phút: tải lại vẫn giữ 45 phút và vào đúng phiên cũ', async () => {
+    const user = userEvent.setup();
+    const sheet = examOnly(false);
+    const first = renderPage(sheet);
+    const server = fake.exam!;
+    const handle = server.handle.bind(server);
+    server.handle = (fn, args) => {
+      const r = handle(fn, args);
+      return fn === 'start_exam' ? NETWORK_ERROR : r;
+    };
+    await user.click(screen.getByRole('button', { name: '45 phút' }));
+    await user.click(screen.getByRole('button', { name: /Bắt đầu thi/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/không mất thêm lượt/);
+    first.unmount();
+    server.handle = handle;
+    renderPage(sheet);
+    expect(screen.getByRole('button', { name: '45 phút' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: /Bắt đầu thi/ }));
+    expect(await screen.findByTestId('pdf-viewer')).toBeInTheDocument();
+    expect(server.sessions.size).toBe(1);
+  });
+});
+
 describe('đề PDF cố định thời gian (D-68)', () => {
   it('không chọn phút; bài mở với giờ của server và cờ strict', async () => {
     const user = userEvent.setup();
@@ -469,7 +557,7 @@ describe('đề PDF cố định thời gian (D-68)', () => {
       timeLocked: true,
       defaultTimeMin: 90,
     });
-    renderPage(toSheet(keyed));
+    renderPage(setupSheet(keyed));
     expect(screen.getByTestId('fixed-time')).toHaveTextContent('90 phút, cố định');
     expect(screen.queryByRole('button', { name: '30 phút' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Bắt đầu thi' }));

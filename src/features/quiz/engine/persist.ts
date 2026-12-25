@@ -171,6 +171,12 @@ export interface SavedSession {
   session: Session;
 }
 
+/** Phiên đã lưu (JSON đã đọc); sai dạng → null. */
+export function parseSavedSession(value: unknown): SavedSession | null {
+  const r = savedSessionSchema.safeParse(value);
+  return r.success ? r.data : null;
+}
+
 /**
  * Chủ của một giá trị phiên dở trong storage (chuỗi JSON thô): `owner`, thiếu = khách; JSON hỏng /
  * không phải phiên → null. Dùng để dọn phiên của tài khoản khác (auth/identitySweep).
@@ -206,10 +212,9 @@ export function loadSession(
   itemId: string,
   owner: string = GUEST_OWNER,
 ): SavedSession | null {
-  const r = savedSessionSchema.safeParse(readJson(storage, sessionKey(itemId)));
-  if (!r.success || r.data.session.itemId !== itemId) return null;
-  if ((r.data.owner ?? GUEST_OWNER) !== owner) return null;
-  return r.data;
+  const saved = parseSavedSession(readJson(storage, sessionKey(itemId)));
+  if (!saved || saved.session.itemId !== itemId) return null;
+  return (saved.owner ?? GUEST_OWNER) === owner ? saved : null;
 }
 
 /** Xoá phiên dở của `owner` (phiên của người khác cùng khoá thì giữ nguyên). */
@@ -263,6 +268,7 @@ function sameChoice(a: Choice, b: Choice): boolean {
  * Đối chiếu phiên đã lưu với quiz hiện tại (có thể đã bị sửa):
  * câu bị xoá thì bỏ, phương án bị xoá thì gỡ khỏi thứ tự và khỏi lựa chọn, phương án mới thêm cuối.
  * Câu đã chấm mà lựa chọn bị đổi thì mở khoá cho làm lại. Không còn câu nào → null.
+ * Câu chưa có đề (`hidden`, D-74): chưa biết phương án nên giữ nguyên, đối chiếu khi có đề.
  * Phiên không giới hạn giờ: dời startedAt để không tính khoảng thời gian trang bị đóng (như trietgk1);
  * thi có giờ thì đồng hồ vẫn chạy khi đóng trang.
  */
@@ -298,6 +304,12 @@ export function restoreSession(
 
   for (const qid of questionOrder) {
     const q = byId.get(qid) as QuestionBase;
+    if (q.hidden) {
+      optionOrder[qid] = ownList(old.optionOrder, qid);
+      if (Object.hasOwn(old.answers, qid)) answers[qid] = old.answers[qid]!;
+      if (Object.hasOwn(old.checked, qid)) checked[qid] = old.checked[qid]!;
+      continue;
+    }
     const ids = q.options.map((o) => o.id);
     // Phiên không trộn phương án / câu khoá / loại không trộn: theo thứ tự gốc hiện tại
     if (old.config.shuffleOptions && canShuffleOptions(q)) {

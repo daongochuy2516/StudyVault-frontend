@@ -54,22 +54,26 @@ function payload(answers: boolean, extra: Record<string, unknown> = {}) {
 beforeEach(() => rpc.call.mockReset());
 
 describe('getQuizContent', () => {
-  it('questions: phiếu thi không đáp án, settings thiếu examAccountsOnly giữ undefined', async () => {
-    rpc.call.mockResolvedValueOnce(payload(false));
-    const q = await getQuizContent(ITEM, 'questions');
+  it('setup: chỉ dữ liệu màn Thiết lập, câu là chỗ trống, không giữ thứ server lỡ gửi', async () => {
+    rpc.call.mockResolvedValueOnce(payload(false, { has_paper: true, paper_pages: 4 }));
+    const q = await getQuizContent(ITEM, 'setup');
     expect(rpc.call).toHaveBeenCalledWith('get_quiz_content', {
       p_item_id: ITEM,
-      p_mode: 'questions',
+      p_mode: 'setup',
     });
     expect(q.answers_included).toBe(false);
     expect(q.questions[0]).toMatchObject({
       answer: null,
       explanation_md: null,
-      has_explanation: true,
+      hidden: true,
+      stem_md: '',
+      options: [],
     });
+    expect(q).toMatchObject({ paper_hidden: true, has_paper: true, paper_pages: 4, paper: null });
+    expect(JSON.stringify(q)).not.toMatch(/Hình|h\.png|tr\. 2/);
     // Không đoán false: quizPolicy suy theo chế độ như server.
     expect(q.settings.examAccountsOnly).toBeUndefined();
-    expect(q.assets[0]!.storage_path).toBe('s/i/h.png');
+    expect(q.assets).toEqual([]);
   });
 
   it('practice: có đáp án; câu thiếu đáp án → invalid_input', async () => {
@@ -83,7 +87,7 @@ describe('getQuizContent', () => {
 
   it('paper và item_id lạ', async () => {
     rpc.call.mockResolvedValueOnce(
-      payload(false, {
+      payload(true, {
         paper: {
           storage_path: 's/i/de.pdf',
           original_name: 'de.pdf',
@@ -93,9 +97,11 @@ describe('getQuizContent', () => {
         },
       }),
     );
-    expect((await getQuizContent(ITEM, 'questions')).paper?.page_count).toBe(4);
-    rpc.call.mockResolvedValueOnce(payload(false, { item_id: 'other' }));
-    await expect(getQuizContent(ITEM, 'questions')).rejects.toMatchObject({
+    expect((await getQuizContent(ITEM, 'practice')).paper?.page_count).toBe(4);
+    rpc.call.mockResolvedValueOnce(
+      payload(false, { item_id: 'other', has_paper: false, paper_pages: null }),
+    );
+    await expect(getQuizContent(ITEM, 'setup')).rejects.toMatchObject({
       code: 'invalid_input',
     });
   });

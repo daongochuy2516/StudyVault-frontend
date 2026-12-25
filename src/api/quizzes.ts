@@ -18,6 +18,13 @@ import { callRpc } from './untyped';
 import { ApiError, fromPostgrest } from './errors';
 import { queryKeys } from './keys';
 import {
+  quizContentSchema,
+  quizSetupSchema,
+  settingsSchema,
+  toKeyedContent,
+  toSetupContent,
+} from './quizSchemas';
+import {
   isBrowserOffline,
   isNetworkError,
   isRevokedError,
@@ -29,116 +36,18 @@ import type { SpaceAccess } from './spaces';
 // Mọi jsonb từ RPC quiz đi qua zod trước khi dùng (CLAUDE.md). Hình dạng: src/features/quiz/types.ts,
 // SQL: supabase/migrations/007_quizzes.sql.
 
-const settingsSchema = z.object({
-  modes: z.array(z.enum(['practice', 'exam'])).min(1),
-  defaultTimeMin: z.number().int().nullable(),
-  defaultCount: z.number().int().nullable(),
-  showExplanationInExam: z.boolean(),
-  // 023: get_quiz_content luôn gửi giá trị đã suy ra; get_quiz cũ / save_quiz_settings (007) có thể
-  // không gửi. Thiếu thì để undefined (không đoán false): quizPolicy suy theo chế độ như server
-  // (quiz_guest_allowed).
-  examAccountsOnly: z.boolean().optional(),
-  // 028: thiếu = tắt.
-  openBank: z.boolean().optional(),
-  // 030: thiếu = tắt (người học tự chọn thời gian).
-  timeLocked: z.boolean().optional(),
-});
-
-const sectionSchema = z.object({
-  id: z.string(),
-  key: z.string(),
-  title: z.string(),
-  description: z.string().nullable(),
-  sort_order: z.number(),
-});
-
-const questionSchema = z.object({
-  id: z.string(),
-  section_id: z.string(),
-  number: z.number().int(),
-  type: z.enum(['single', 'multiple', 'true_false', 'short_text']),
-  stem_md: z.string(),
-  options: z.array(z.object({ id: z.string(), md: z.string() })),
-  answer: z.union([z.string(), z.array(z.string())]),
-  explanation_md: z.string().nullable(),
-  lock_options: z.boolean(),
-  tags: z.array(z.string()),
-  difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable(),
-  source_ref: z.string().nullable(),
-  sort_order: z.number(),
-  flags: z.array(z.string()),
-});
-
-const quizSchema = z.object({
-  item_id: z.string(),
-  language: z.string(),
-  settings: settingsSchema,
-  question_count: z.number().int(),
-  updated_at: z.string(),
-  sections: z.array(sectionSchema),
-  questions: z.array(questionSchema),
-});
-
-// ---- get_quiz_content (023_exam_grading, D-51) -------------------------------------------
-
-/** Câu của get_quiz_content: chế độ `questions` gửi answer / explanation_md null + has_explanation. */
-const contentQuestionSchema = questionSchema.extend({
-  answer: z.union([z.string(), z.array(z.string())]).nullable(),
-  explanation_md: z.string().nullable(),
-  has_explanation: z.boolean().optional(),
-});
-
-export const quizAssetRefSchema = z.object({
-  name: z.string(),
-  storage_path: z.string(),
-  mime: z.string(),
-  width: z.number().int().nullable().optional().default(null),
-  height: z.number().int().nullable().optional().default(null),
-});
-
-export const quizPaperSchema = z.object({
-  storage_path: z.string(),
-  original_name: z.string().nullable().optional().default(null),
-  size_bytes: z.number(),
-  page_count: z.number().int().nullable().optional().default(null),
-  allow_download: z.boolean(),
-});
-
-const quizContentSchema = quizSchema.extend({
-  questions: z.array(contentQuestionSchema),
-  answers_included: z.boolean(),
-  assets: z.array(quizAssetRefSchema),
-  paper: quizPaperSchema.nullable(),
-});
-
-type RawContent = z.infer<typeof quizContentSchema>;
-
-function hasExplanation(q: RawContent['questions'][number]): boolean {
-  return q.has_explanation ?? Boolean(q.explanation_md?.trim());
-}
-
-/** Bản có đáp án (practice / edit): mọi câu phải có đáp án, không thì coi là dữ liệu hỏng. */
-export function toKeyedContent(raw: RawContent): QuizContent<QuizQuestion> {
-  const questions = raw.questions.map(({ has_explanation: _h, answer, ...q }): QuizQuestion => {
-    if (answer === null) throw new ApiError('invalid_input', undefined, { detail: 'answer' });
-    return { ...q, answer };
-  });
-  return { ...raw, answers_included: true, questions };
-}
-
-/** Phiếu thi (questions): giữ nguyên dữ liệu server gửi, thêm has_explanation nếu thiếu. */
-export function toSheetContent(raw: RawContent): QuizContent<SheetQuestion> {
-  const questions = raw.questions.map((q): SheetQuestion => ({
-    ...q,
-    has_explanation: hasExplanation(q),
-  }));
-  return { ...raw, questions };
-}
+export {
+  quizAssetRefSchema,
+  quizPaperSchema,
+  toKeyedContent,
+  toSetupContent,
+  toSheetContent,
+} from './quizSchemas';
 
 /**
  * Nội dung quiz theo chế độ (023, D-51): `edit` (người sửa được; mọi thứ kể cả flags), `practice`
- * (quiz cho luyện tập hoặc người sửa được; có đáp án, lời giải), `questions` (ai xem được quiz; không
- * đáp án). Quiz không cho luyện tập mà xin `practice` → ApiError('forbidden', detail
+ * (quiz cho luyện tập hoặc người sửa được; có đáp án, lời giải), `setup` (ai xem được quiz; chỉ thứ
+ * màn Thiết lập cần, không có đề: D-74). Quiz không cho luyện tập mà xin `practice` → ApiError('forbidden', detail
  * 'mode_not_allowed:practice'); không xem được → 'not_found'.
  */
 export async function getQuizContent(
@@ -147,7 +56,7 @@ export async function getQuizContent(
 ): Promise<QuizContent<QuizQuestion>>;
 export async function getQuizContent(
   itemId: string,
-  mode: 'questions',
+  mode: 'setup',
 ): Promise<QuizContent<SheetQuestion>>;
 export async function getQuizContent(
   itemId: string,
@@ -158,9 +67,13 @@ export async function getQuizContent(
   mode: QuizContentMode,
 ): Promise<QuizContent<QuizQuestion> | QuizContent<SheetQuestion>> {
   const data = await callRpc('get_quiz_content', { p_item_id: itemId, p_mode: mode });
-  const raw = parse(quizContentSchema, data);
-  if (raw.item_id !== itemId) throw new ApiError('invalid_input', undefined, { detail: 'item_id' });
-  return mode === 'questions' ? toSheetContent(raw) : toKeyedContent(raw);
+  const quiz =
+    mode === 'setup'
+      ? toSetupContent(parse(quizSetupSchema, data))
+      : toKeyedContent(parse(quizContentSchema, data));
+  if (quiz.item_id !== itemId)
+    throw new ApiError('invalid_input', undefined, { detail: 'item_id' });
+  return quiz;
 }
 
 export function useQuizContent(
@@ -170,7 +83,7 @@ export function useQuizContent(
 ): UseQueryResult<QuizContent<QuizQuestion>>;
 export function useQuizContent(
   itemId: string | undefined,
-  mode: 'questions',
+  mode: 'setup',
   opts?: { enabled?: boolean },
 ): UseQueryResult<QuizContent<SheetQuestion>>;
 export function useQuizContent(
@@ -213,10 +126,10 @@ export interface OfflineQuizContext {
   access: SpaceAccess;
 }
 
-/** Chế độ get_quiz_content của trang người học: có đáp án (luyện tập) hoặc phiếu thi. */
-export type LearnerContentMode = 'practice' | 'questions';
+/** Chế độ get_quiz_content của trang người học: có đáp án (luyện tập) hoặc chưa giao đề (chỉ thi). */
+export type LearnerContentMode = 'practice' | 'setup';
 
-/** Nội dung quiz của trang người học (get_quiz_content `practice` hoặc `questions`). */
+/** Nội dung quiz của trang người học (get_quiz_content `practice` hoặc `setup`). */
 export type LearnerQuiz = QuizContent<QuizQuestion> | QuizContent<SheetQuestion>;
 
 async function saveOfflineQuiz(
@@ -226,9 +139,9 @@ async function saveOfflineQuiz(
   ctx: OfflineQuizContext,
 ): Promise<void> {
   if (ctx.access.reason !== 'ok' || !ctx.access.space) return;
-  // Phiếu thi của quiz cho luyện tập chỉ là lần dò settings (trang xin tiếp `practice`): đừng ghi
-  // đè bản `practice` đang lưu, kẻo hai query cùng tải lại lúc có mạng thì bản không đáp án ghi sau.
-  if (mode === 'questions' && quiz.settings.modes.includes('practice')) return;
+  // Bản `setup` của quiz cho luyện tập chỉ là lần dò settings (trang xin tiếp `practice`): đừng ghi
+  // đè bản `practice` đang lưu, kẻo hai query cùng tải lại lúc có mạng thì bản không có đề ghi sau.
+  if (mode === 'setup' && quiz.settings.modes.includes('practice')) return;
   // Phiên đổi giữa lúc tải (đăng xuất / đổi tài khoản): không ghi dưới danh tính mới.
   if ((await offlineIdentity()) !== identity) return;
   await offlineCache().save({
@@ -255,16 +168,16 @@ export async function readOfflineQuiz(itemId: string): Promise<LearnerQuiz | nul
     const identity = await offlineIdentity();
     const rec = await offlineCache().readQuiz(identity, itemId);
     if (!rec) return null;
-    const parsed = quizContentSchema.safeParse(rec.quiz);
     let quiz: LearnerQuiz | null = null;
-    if (parsed.success && parsed.data.item_id === itemId) {
-      try {
-        quiz = rec.mode === 'questions' ? toSheetContent(parsed.data) : toKeyedContent(parsed.data);
-      } catch {
-        quiz = null;
-      }
+    try {
+      quiz =
+        rec.mode === 'setup'
+          ? toSetupContent(quizSetupSchema.parse(rec.quiz))
+          : toKeyedContent(quizContentSchema.parse(rec.quiz));
+    } catch {
+      quiz = null;
     }
-    if (!quiz) {
+    if (quiz?.item_id !== itemId) {
       await offlineCache().purgeQuiz(identity, itemId);
       return null;
     }
@@ -279,9 +192,9 @@ export async function readOfflineQuiz(itemId: string): Promise<LearnerQuiz | nul
  * get_quiz_content có bản lưu: thành công → ghi bản lưu; server từ chối (không còn quyền / mục) →
  * xoá; lỗi mạng mà chưa có dữ liệu trong bộ nhớ → đọc bản lưu của cùng danh tính (chế độ của bản lưu
  * có thể khác `mode`: nơi gọi xem `answers_included`). Từ chối vì chế độ (forbidden
- * `mode_not_allowed:practice`) giữ bản phiếu thi đã lưu (quiz vẫn xem được, chỉ đổi chế độ) nhưng
- * xoá bản `practice`: quiz vừa thành chỉ thi thì bản có đáp án không được nằm lại trên máy (lần
- * xin `questions` tiếp theo có thể không bao giờ xong).
+ * `mode_not_allowed:practice`) giữ bản `setup` đã lưu (quiz vẫn xem được, chỉ đổi chế độ) nhưng
+ * xoá bản `practice`: quiz vừa thành chỉ thi thì bản có đề và đáp án không được nằm lại trên máy (lần
+ * xin `setup` tiếp theo có thể không bao giờ xong).
  * Trình duyệt báo offline thì không gọi mạng: supabase-js sẽ chờ làm mới token hết hạn (~25 s).
  */
 export async function getQuizWithOfflineCopy(
@@ -329,8 +242,8 @@ export async function getQuizWithOfflineCopy(
 export const OFFLINE_COPY_RECHECK_MS = 30_000;
 
 /**
- * Nội dung quiz của trang người học theo chế độ (D-51): `practice` khi được luyện tập, `questions`
- * (phiếu thi, không đáp án) khi không. Có `offline`: ghi / đọc bản lưu offline (P6-20).
+ * Nội dung quiz của trang người học theo chế độ (D-51): `practice` khi được luyện tập, `setup` (chưa
+ * có đề, D-74) khi không. Có `offline`: ghi / đọc bản lưu offline (P6-20).
  */
 export function useLearnerQuiz(
   itemId: string | undefined,

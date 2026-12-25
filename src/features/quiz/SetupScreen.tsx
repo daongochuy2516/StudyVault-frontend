@@ -122,6 +122,8 @@ export interface SetupScreenProps {
   examAccountsOnly?: boolean;
   /** Đang mở phiên thi trên máy chủ (start_exam). */
   starting?: boolean;
+  /** Chưa bắt đầu được vì mất mạng: hiện ngay cạnh nút Bắt đầu. */
+  startError?: string | null;
   /** Số câu sai đã lưu của quiz này (lối tắt "Làm lại N câu sai"). */
   wrongCount: number;
   onRetrySaved: () => void;
@@ -266,6 +268,7 @@ export function SetupScreen({
   serverGraded = false,
   examAccountsOnly = false,
   starting = false,
+  startError = null,
   wrongCount,
   onRetrySaved,
   wrongSynced = false,
@@ -529,7 +532,11 @@ export function SetupScreen({
                     {examDesc}
                     <span className="mt-1 flex items-start gap-1.5" data-testid="exam-server-hint">
                       <Server className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                      {t('examGrading.setup.serverHint')}
+                      {t(
+                        quiz.paper_hidden
+                          ? 'examGrading.paper.setupHint'
+                          : 'examGrading.setup.serverHint',
+                      )}
                     </span>
                   </>
                 ) : (
@@ -703,7 +710,12 @@ export function SetupScreen({
       </section>
 
       {/* Dưới 640px nút Bắt đầu nằm cố định trên BottomNav để khỏi phải cuộn. */}
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 border-t border-border bg-bg/95 px-4 py-2 backdrop-blur sm:static sm:rounded-2xl sm:border sm:bg-surface sm:p-4 sm:backdrop-blur-none">
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 border-t border-border bg-bg/95 px-4 py-2 backdrop-blur sm:static sm:rounded-2xl sm:border sm:bg-surface sm:p-4 sm:backdrop-blur-none">
+        {startError && (
+          <p role="alert" className="w-full text-sm text-danger">
+            {startError}
+          </p>
+        )}
         <p className="min-w-0 flex-1 text-sm" aria-live="polite">
           {planned > 0 ? (
             <>
