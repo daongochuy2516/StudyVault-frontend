@@ -9,7 +9,7 @@ import { purgeItem } from './support/trash';
 // khẳng định không có đáp án / lời giải / ảnh chỉ dùng trong lời giải nào đi qua mạng. Sau khi nộp,
 // công tắc showExplanationInExam tắt: vẫn không có; bật lên: đáp án + lời giải của MỌI câu trong lần
 // nộp (kể cả câu bỏ trống) mới hiện. Làm cho cả quiz thường và đề thi PDF. Cần Supabase local có
-// seed và migration tới 035 (E2E_SUPABASE=1). Quiz tạo bằng REST với quyền admin, xoá khi xong.
+// seed và migration tới 036 (E2E_SUPABASE=1). Quiz tạo bằng REST với quyền admin, xoá khi xong.
 test.skip(!process.env.E2E_SUPABASE, 'Cần Supabase local có seed (E2E_SUPABASE=1)');
 
 const API = (process.env.VITE_SUPABASE_URL ?? 'http://localhost:54321').replace(/\/$/, '');
@@ -361,6 +361,25 @@ async function expectNoPaper(page: Page, net: ReturnType<typeof record>, fx: Fix
   expect(leaks(setup, fx), 'trước khi bấm Bắt đầu').toEqual([]);
 }
 
+/** Các đường khác tới đề (gọi thẳng API, chưa có phiên thi) đều đóng (036). */
+async function expectPathsClosed(fx: Fixture, bearer: string | null) {
+  for (const [fn, args] of [
+    ['get_quiz_content', { p_item_id: fx.id, p_mode: 'questions' }],
+    ['get_quiz_content', { p_item_id: fx.id, p_mode: 'practice' }],
+    ['get_quiz', { p_item_id: fx.id }],
+  ] as const)
+    await expect(rpc(fn, args, bearer), fn).rejects.toThrow(/forbidden/);
+  for (const path of [
+    `questions?quiz_id=eq.${fx.id}&select=id,stem_md,options`,
+    `quiz_sections?quiz_id=eq.${fx.id}&select=id,description`,
+    `item_files?item_id=eq.${fx.id}&select=storage_path`,
+    `assets?item_id=eq.${fx.id}&select=storage_path`,
+  ])
+    expect(await rest(path, {}, bearer), path).toEqual([]);
+  const paths = [fx.stemPath, fx.explPath, `${PUBLIC_SPACE}/${fx.id}/${PDF_NAME}`];
+  expect(await rpc('readable_content_objects', { p_paths: paths }, bearer)).toEqual([]);
+}
+
 /** Phản hồi ký `path` của hàm files. Gọi trước thao tác gây ra nó. */
 function signedFile(page: Page, path: string) {
   return page.waitForResponse(
@@ -420,6 +439,8 @@ for (const who of ['guest', 'member'] as const) {
       // Quiz chỉ thi: không có chế độ luyện tập.
       await expect(page.getByRole('radio', { name: 'Luyện tập' })).toHaveCount(0);
       await expectNoPaper(page, net, fx);
+      const bearer = who === 'member' ? await token('member@studyvault.test') : null;
+      await expectPathsClosed(fx, bearer);
       // Mất mạng thì không bắt đầu được, báo rõ.
       await context.setOffline(true);
       await page.getByRole('button', { name: 'Bắt đầu' }).click();
@@ -459,10 +480,10 @@ for (const who of ['guest', 'member'] as const) {
       for (const s of [...S_EXPL, S_ANSWER]) await expect(page.getByText(s)).toHaveCount(0);
 
       // Ảnh lời giải: hàm files không ký trước khi bật công tắc (cùng RPC Edge Function dùng).
-      const bearer = who === 'member' ? await token('member@studyvault.test') : null;
+      // Ảnh đề: tài khoản đọc được vì đã có phiên; khách phải kèm bí mật phiên nên ở đây không có gì.
       expect(
         await rpc('readable_content_objects', { p_paths: [fx.explPath, fx.stemPath] }, bearer),
-      ).not.toContain(fx.explPath);
+      ).toEqual(who === 'member' ? [fx.stemPath] : []);
 
       // Bật công tắc: xem lại hiện đáp án + lời giải của mọi câu của lần nộp, kể cả câu bỏ trống.
       await rpc(
@@ -603,6 +624,7 @@ for (const who of ['guest', 'member'] as const) {
       await page.goto(`/s/${SPACE_SLUG}/${fx.slug}`);
       await expect(page.getByRole('button', { name: 'Bắt đầu thi' })).toBeVisible();
       await expectNoPaper(page, net, fx);
+      await expectPathsClosed(fx, who === 'member' ? await token('member@studyvault.test') : null);
       const signed = signedFile(page, PDF_NAME);
       await page.getByRole('button', { name: 'Bắt đầu thi' }).click();
       // Màn hẹp: đề và phiếu là hai ngăn, chuyển sang phiếu.
