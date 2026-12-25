@@ -102,6 +102,7 @@ export const admin = {
 
   'admin.cover.title': 'Ảnh bìa',
   'admin.cover.note': 'Ảnh bìa ai cũng xem được, kể cả khi không gian có mật khẩu.',
+  'admin.cover.gifNote': 'Nhận cả ảnh động GIF, tối đa {max} MB.',
   'admin.cover.alt': 'Ảnh bìa của {title}',
   'admin.cover.empty': 'Chưa có ảnh bìa',
   'admin.cover.upload': 'Tải ảnh lên',
@@ -113,7 +114,8 @@ export const admin = {
   'admin.cover.uploading': 'Đang tải ảnh lên',
   'admin.cover.uploaded': 'Đã cập nhật ảnh bìa.',
   'admin.cover.removed': 'Đã gỡ ảnh bìa.',
-  'admin.cover.notImage': 'Không đọc được ảnh này. Chọn file JPG, PNG hoặc WebP.',
+  'admin.cover.notImage': 'Không đọc được ảnh này. Chọn file JPG, PNG, WebP hoặc GIF.',
+  'admin.cover.gifTooLarge': 'Ảnh GIF quá lớn: tối đa {max} MB.',
 
   'admin.items.add': 'Thêm mục',
   'admin.items.hint': 'Kéo thả hoặc dùng nút mũi tên để đổi thứ tự.',

@@ -8,7 +8,7 @@ import { MarkdownView } from '../../../components/MarkdownView';
 import { Button, ConfirmDialog, TextArea, TextField, cx, useNotify } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import { accentClasses, accentLabelKey, PALETTE, toAccent, type Accent } from '../../../lib/colors';
-import { resizeImageToWebp } from '../../../lib/image';
+import { COVER_GIF_MAX_MB, prepareCover, type PreparedCover } from './coverUpload';
 import {
   slugErrorKey,
   SPACE_DESCRIPTION_MAX,
@@ -267,7 +267,7 @@ function AccentPicker({ value, onChange }: { value: Accent; onChange: (a: Accent
   );
 }
 
-/** Ảnh bìa (P1-19): resize ở trình duyệt → R2 khu public, thư mục covers/<spaceId>/. */
+/** Ảnh bìa (P1-19): resize ở trình duyệt (GIF giữ nguyên, P6-43) → R2 khu public, thư mục covers/<spaceId>/. */
 function CoverSection({ space }: { space: Space }) {
   const notify = useNotify();
   const { update } = useSpaceMutations();
@@ -290,22 +290,25 @@ function CoverSection({ space }: { space: Space }) {
     setProgress(0);
     let newPath: string | null = null;
     try {
-      let blob: Blob;
+      let cover: PreparedCover;
       try {
-        blob = await resizeImageToWebp(file);
-      } catch {
-        notify.error(t('admin.cover.notImage'));
+        cover = await prepareCover(file);
+      } catch (err) {
+        const tooLarge = err instanceof Error && err.message === 'gif_too_large';
+        notify.error(
+          tooLarge
+            ? t('admin.cover.gifTooLarge', { max: COVER_GIF_MAX_MB })
+            : t('admin.cover.notImage'),
+        );
         return;
       }
-      // Trình duyệt không mã hoá được WebP thì image.ts trả JPEG: đuôi file theo đúng kiểu.
-      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
       // Luôn nằm trong thư mục con covers/<spaceId>/ (không bao giờ ở gốc bucket); tên ngẫu nhiên
       // để CDN không trả ảnh cũ khi thay.
-      newPath = `covers/${space.id}/${crypto.randomUUID()}.${ext}`;
+      newPath = `covers/${space.id}/${crypto.randomUUID()}.${cover.ext}`;
       await upload.mutateAsync({
         area: 'public',
         path: newPath,
-        file: blob,
+        file: cover.blob,
         onProgress: setProgress,
       });
       const oldPath = space.cover_path;
@@ -341,6 +344,7 @@ function CoverSection({ space }: { space: Space }) {
           {t('admin.cover.title')}
         </h3>
         <p className="text-xs text-muted">{t('admin.cover.note')}</p>
+        <p className="text-xs text-muted">{t('admin.cover.gifNote', { max: COVER_GIF_MAX_MB })}</p>
       </div>
       <div className="relative aspect-[16/7] w-full overflow-hidden rounded-xl border border-border bg-surface-2">
         {url ? (

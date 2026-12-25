@@ -108,6 +108,7 @@ export const admin = {
 
   'admin.cover.title': 'Cover image',
   'admin.cover.note': 'Anyone can see the cover image, even when the space has a password.',
+  'admin.cover.gifNote': 'Animated GIFs work too, up to {max} MB.',
   'admin.cover.alt': 'Cover image of {title}',
   'admin.cover.empty': 'No cover image yet',
   'admin.cover.upload': 'Upload image',
@@ -119,7 +120,8 @@ export const admin = {
   'admin.cover.uploading': 'Uploading image',
   'admin.cover.uploaded': 'Cover image updated.',
   'admin.cover.removed': 'Cover image removed.',
-  'admin.cover.notImage': 'Could not read this image. Choose a JPG, PNG or WebP file.',
+  'admin.cover.notImage': 'Could not read this image. Choose a JPG, PNG, WebP or GIF file.',
+  'admin.cover.gifTooLarge': 'This GIF is too large: the limit is {max} MB.',
 
   'admin.items.add': 'Add item',
   'admin.items.hint': 'Drag and drop or use the arrow buttons to reorder.',
