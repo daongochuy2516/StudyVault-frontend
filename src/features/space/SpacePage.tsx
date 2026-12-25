@@ -1,11 +1,19 @@
 import { ChevronRight, Inbox, NotebookText, Pencil } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { groupItems, useSpaceItems, type Item } from '../../api/items';
 import { useMySpaceProgress, type SpaceItemProgress } from '../../api/progress';
 import { useAccountIdentity, useAuth } from '../../auth/AuthContext';
 import { MarkdownView } from '../../components/MarkdownView';
-import { Badge, ButtonLink, EmptyState, LoadError, PageSkeleton, cx } from '../../components/ui';
+import {
+  Badge,
+  ButtonLink,
+  EmptyState,
+  LoadError,
+  PageSkeleton,
+  ScrollArea,
+  cx,
+} from '../../components/ui';
 import { t } from '../../i18n/t';
 import { accentClasses, toAccent } from '../../lib/colors';
 import { formatCount } from '../../lib/format';
@@ -192,7 +200,27 @@ function SpaceItems({ access, canEdit }: { access: GateAccess; canEdit: boolean 
   return <WithSpaceProgress spaceId={space.id}>{render}</WithSpaceProgress>;
 }
 
-/** Trang không gian (P1-23): tiêu đề trên cùng, giới thiệu (bìa + mô tả) cạnh danh sách mục. */
+/** Chiều cao thật của khối tiêu đề (tên dài thì xuống dòng), để cột giới thiệu ghim ngay dưới nó. */
+function useHeight() {
+  const ref = useRef<HTMLElement>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setHeight(el.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, height] as const;
+}
+
+/**
+ * Trang không gian (P1-23): tiêu đề trên cùng, giới thiệu (bìa + mô tả) cạnh danh sách mục. Từ 1024px
+ * tiêu đề và cột giới thiệu ghim tại chỗ, chỉ danh sách mục cuộn; màn hẹp hơn thì cả trang cuộn.
+ */
 export function SpacePage({ access }: { access: GateAccess }) {
   const { space } = access;
   // space_access.can_edit = can_edit_space(): admin, chủ không gian hoặc biên tập viên cùng sửa
@@ -201,10 +229,20 @@ export function SpacePage({ access }: { access: GateAccess }) {
   const canEdit = access.can_edit === true || (access.can_edit === undefined && isAdmin);
 
   const hasAbout = Boolean(space.cover_path || space.description_md);
+  const [headerRef, headerHeight] = useHeight();
+  // --space-top: mép dưới header của app (56px + viền). --space-list: mép dưới khối tiêu đề đã ghim.
+  const pins = {
+    '--space-top': 'calc(3.5rem + 1px + env(safe-area-inset-top))',
+    '--space-list': `calc(var(--space-top) + ${headerHeight}px)`,
+  } as CSSProperties;
 
   return (
-    <article className="space-y-5">
-      <header className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
+    <article className="space-y-5" style={pins}>
+      {/* -mt-8 pt-8 ăn vào lề trên của <main>: ghim đúng chỗ đang đứng, che mục cuộn phía sau. */}
+      <header
+        ref={headerRef}
+        className="flex flex-wrap items-center gap-3 border-b border-border bg-bg pb-4 lg:sticky lg:top-(--space-top) lg:z-20 lg:-mt-8 lg:pt-8 print:static"
+      >
         <span
           className={cx(
             'flex size-11 shrink-0 items-center justify-center rounded-lg text-xl text-text',
@@ -239,19 +277,26 @@ export function SpacePage({ access }: { access: GateAccess }) {
         )}
       >
         {hasAbout && (
-          <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface">
+          // Mô tả dài hơn màn hình thì cuộn riêng trong khung (chừa 2rem lề dưới của <main>).
+          <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface lg:sticky lg:top-[calc(var(--space-list)+1.25rem)] lg:flex lg:max-h-[calc(100dvh-var(--space-list)-3.25rem)] lg:flex-col print:static print:max-h-none">
             {space.cover_path && (
               <SpaceCover
                 space={space}
-                className="aspect-[5/2] w-full sm:aspect-[4/1] lg:aspect-video"
+                className="aspect-[5/2] w-full shrink-0 sm:aspect-[4/1] lg:aspect-video"
               />
             )}
             {space.description_md && (
-              <MarkdownView className="p-3 text-sm">{space.description_md}</MarkdownView>
+              <ScrollArea
+                rootClassName="lg:flex lg:min-h-0 lg:flex-col"
+                className="lg:min-h-0 lg:overflow-y-auto"
+              >
+                <MarkdownView className="p-3 text-sm">{space.description_md}</MarkdownView>
+              </ScrollArea>
             )}
           </div>
         )}
-        <div className="min-w-0">
+        {/* scroll-mt: Tab ngược lên mục phía trên thì mục không nằm khuất sau tiêu đề ghim. */}
+        <div className="min-w-0 lg:[&_a]:scroll-mt-[calc(var(--space-list)+1.25rem)]">
           <SpaceItems access={access} canEdit={canEdit} />
         </div>
       </div>

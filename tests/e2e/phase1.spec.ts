@@ -28,6 +28,28 @@ test('khách mở không gian công khai và thấy mục', async ({ page }) => 
   await expect(page.getByText('Bản nháp chưa xuất bản')).toHaveCount(0);
 });
 
+test('trang không gian: màn rộng ghim tiêu đề và thẻ giới thiệu, chỉ danh sách mục cuộn', async ({
+  page,
+}, info) => {
+  const wide = info.project.name === 'desktop';
+  // Khung thấp để hai mục của seed cũng đủ dài mà cuộn.
+  await page.setViewportSize({ width: wide ? 1280 : 375, height: 300 });
+  await page.goto('/s/triet-hoc');
+  const title = page.getByRole('heading', { level: 1 });
+  const about = page.getByText('câu hỏi trắc nghiệm và tài liệu tham khảo');
+  const list = page.getByRole('heading', { level: 2, name: 'Tài liệu' });
+  await expect(list).toBeVisible();
+  await expect(about).toBeVisible();
+  const tops = async () =>
+    Promise.all([title, about, list].map(async (l) => Math.round((await l.boundingBox())!.y)));
+  const before = await tops();
+  await page.evaluate(() => window.scrollTo(0, 40));
+  await expect.poll(async () => (await tops())[2]).toBe(before[2]! - 40);
+  const after = await tops();
+  const moved = wide ? 0 : 40;
+  expect(after.slice(0, 2)).toEqual([before[0]! - moved, before[1]! - moved]);
+});
+
 test('đăng ký bằng link mời', async ({ page }, info) => {
   const email = `e2e-${info.project.name}-${info.retry}-${Date.now()}@studyvault.test`;
   await page.goto('/signup?code=SEEDINVITE22');
