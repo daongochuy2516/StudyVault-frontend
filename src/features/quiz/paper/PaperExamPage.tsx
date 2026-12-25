@@ -1,21 +1,10 @@
-import { ArrowLeft, Info, Inbox, LogOut, Send } from 'lucide-react';
+import { ArrowLeft, Inbox, LogOut, Send } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
 import { z } from 'zod';
-import { useAssetUrls } from '../../../api/assets';
 import { errorKey } from '../../../api/errors';
 import { classifyExamError, newExamSecret, startExam } from '../../../api/exams';
 import type { ExamSignContext } from '../../../api/files';
-import type { PdfPageRequest } from '../../../components/pdf/PdfViewer';
-import { MarkdownAssetsProvider } from '../../../components/markdown/assets';
-import {
-  Button,
-  ConfirmDialog,
-  EmptyState,
-  IconButton,
-  useMediaQuery,
-  useNotify,
-} from '../../../components/ui';
+import { Button, ConfirmDialog, EmptyState, IconButton, useNotify } from '../../../components/ui';
 import { t } from '../../../i18n/t';
 import { formatCount } from '../../../lib/format';
 import {
@@ -53,13 +42,16 @@ import {
   serverRemainingMs,
   withGrade,
 } from '../exam/examSession';
+import { ExamAssets, mergeAssets } from '../exam/ExamAssets';
 import { GradingPanel, rateLimitedMessage } from '../exam/GradingPanel';
 import { GuestRetentionNote } from '../exam/GuestRetentionNote';
 import { PaperPending } from '../exam/PaperPending';
 import { UnsavedNotice } from '../exam/UnsavedNotice';
 import { useExamClock } from '../exam/useExamClock';
 import { useExamGrader } from '../exam/useExamGrader';
-import { useSessionReveal, type RevealAsset } from '../exam/useReveals';
+import { useSessionReveal } from '../exam/useReveals';
+import PastExamPage from '../history/PastExamPage';
+import { PastExamsButton } from '../history/PastExams';
 import { quizPolicy, reviewDetail } from '../policy';
 import { useAccountProgressStore } from '../progress/account';
 import { useLocalProgressStore } from '../progress/local';
@@ -80,20 +72,17 @@ import { useQuizParams } from '../useQuizView';
 import { AnswerSheet } from './AnswerSheet';
 import { PaperLayout } from './PaperLayout';
 import { PaperPdf } from './PaperPdf';
+import { PaperReview } from './PaperReview';
 import { PaperSetup } from './PaperSetup';
 import {
   hasUngradedExam,
   loadPaperSession,
   paperConfig,
-  parsePane,
   resolvePaperView,
   retryConfig,
   withRevealedKey,
-  type PaperPane,
 } from './paperSession';
-
-/** Từ đây trở lên PDF và phiếu trả lời nằm cạnh nhau (khớp `lg:` của PaperLayout). */
-export const PAPER_SPLIT_QUERY = '(min-width: 64rem)';
+import { usePaperPane } from './usePaperPane';
 
 export interface PaperExamPageProps {
   itemId: string;
@@ -112,30 +101,6 @@ export interface PaperExamPageProps {
 /** Quiz có đáp án của mọi câu (practice / edit), không phải phiếu thi. */
 function isKeyedQuiz(quiz: PlayerQuiz): quiz is QuizData {
   return quiz.answers_included !== false && quiz.questions.every(isKeyed);
-}
-
-function mergeAssets(...lists: (readonly RevealAsset[] | undefined)[]): RevealAsset[] {
-  const byName = new Map<string, RevealAsset>();
-  for (const list of lists) for (const a of list ?? []) byName.set(a.name, a);
-  return [...byName.values()];
-}
-
-/** Nguồn URL ảnh `asset:` (lời giải được mở có thể có ảnh). Luôn bọc để khỏi dựng lại cả màn. */
-function PaperAssets({
-  assets,
-  exam,
-  children,
-}: {
-  assets: readonly RevealAsset[];
-  exam: ExamSignContext | null;
-  children: ReactNode;
-}) {
-  const signed = useAssetUrls(assets, { exam });
-  return (
-    <MarkdownAssetsProvider resolve={signed.resolve} pending={signed.pending}>
-      {children}
-    </MarkdownAssetsProvider>
-  );
 }
 
 /**
@@ -186,9 +151,7 @@ function PaperCore({
 }: CoreProps & { owner: string; progress: ProgressStore }) {
   const notify = useNotify();
   const params = useQuizParams();
-  const { setView, setParam } = params;
-  const [searchParams] = useSearchParams();
-  const split = useMediaQuery(PAPER_SPLIT_QUERY, false);
+  const { setView } = params;
   const isAccount = progress.kind === 'account';
 
   const keyed = isKeyedQuiz(sheet);
@@ -211,7 +174,6 @@ function PaperCore({
   const [startError, setStartError] = useState<string | null>(null);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
-  const [pageRequest, setPageRequest] = useState<PdfPageRequest | null>(null);
   const [unseenGrade, setUnseenGrade] = useState<string | null>(null);
 
   const view = resolvePaperView(params.requestedView, session);
@@ -223,11 +185,7 @@ function PaperCore({
     if (params.rawView !== null && params.rawView !== view) setView(view, { replace: true });
   }, [params.rawView, view, setView]);
 
-  const pane: PaperPane = parsePane(
-    searchParams.get('pane'),
-    view === 'review' ? 'sheet' : 'paper',
-  );
-  const onPane = useCallback((p: PaperPane) => setParam('pane', p), [setParam]);
+  const { pane, onPane, pageRequest, onPage } = usePaperPane('paper');
 
   /** Lần cuối tab này đọc / ghi phiên; bản lưu mới hơn là của tab khác. */
   const [loadedAt] = useState(() => Date.now());
@@ -314,15 +272,6 @@ function PaperCore({
       }
     },
     [commit, questionsById, progress],
-  );
-
-  const onPage = useCallback(
-    (page: number) => {
-      setPageRequest((prev) => ({ page, nonce: (prev?.nonce ?? 0) + 1 }));
-      // Dưới 1024px đề và phiếu không cùng hiện: chuyển sang ô đề.
-      if (!split) setParam('pane', 'paper');
-    },
-    [split, setParam],
   );
 
   async function start(requested: SessionConfig) {
@@ -507,7 +456,9 @@ function PaperCore({
   const paper = quiz.paper;
 
   let content: ReactNode;
-  if (quiz.questions.length === 0) {
+  if (view === 'history') {
+    content = <PastExamPage itemId={itemId} title={title} session={session} />;
+  } else if (quiz.questions.length === 0) {
     content = (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold break-words">{title}</h1>
@@ -638,15 +589,18 @@ function PaperCore({
         guestRetention={isServerExam(session) && !isAccount}
       />
     );
-  } else if (view === 'review' && paper && session && result && stats) {
+  } else if (view === 'review' && paper && session && result) {
     content = (
-      <PaperLayout
-        pane={pane}
-        onPane={onPane}
-        answered={stats.answered}
-        total={stats.total}
+      <PaperReview
+        quiz={quiz}
+        paper={paper}
+        title={title}
+        session={session}
+        questionsById={reviewQuestions}
+        summary={result}
+        exam={signContext}
         header={
-          <div className="space-y-3">
+          <>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="ghost"
@@ -659,27 +613,7 @@ function PaperCore({
               <h1 className="text-xl font-semibold">{t('paperExam.review.title')}</h1>
             </div>
             {isServerExam(session) && !isAccount && <GuestRetentionNote />}
-            {!result.detail && (
-              <p
-                data-testid="quiz-explanations-hidden"
-                className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 p-3 text-sm text-muted"
-              >
-                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                {t('examGrading.review.choicesOnly')}
-              </p>
-            )}
-          </div>
-        }
-        pdf={<PaperPdf paper={paper} title={title} exam={signContext} pageRequest={pageRequest} />}
-        sheet={
-          <AnswerSheet
-            quiz={quiz}
-            session={session}
-            questionsById={reviewQuestions}
-            mode="review"
-            results={result.detail ? result.results : null}
-            onPage={onPage}
-          />
+          </>
         }
       />
     );
@@ -718,6 +652,7 @@ function PaperCore({
         onDiscard={() => commit(null)}
         submittedExam={submittedExam}
         onOpenSubmitted={() => setView('result')}
+        history={isAccount ? <PastExamsButton itemId={itemId} /> : undefined}
       />
     );
   }
@@ -727,9 +662,9 @@ function PaperCore({
 
   return (
     <>
-      <PaperAssets assets={assetList} exam={signContext}>
+      <ExamAssets assets={assetList} exam={signContext}>
         {content}
-      </PaperAssets>
+      </ExamAssets>
       <ConfirmDialog
         open={confirmExit}
         onClose={() => setConfirmExit(false)}

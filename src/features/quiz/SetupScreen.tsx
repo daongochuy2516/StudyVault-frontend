@@ -146,6 +146,8 @@ export interface SetupScreenProps {
   /** Không truyền = quiz không có Kho đáp án (chỉ thi, D-73): không hiện nút. */
   onOpenBank?: () => void;
   onOpenData: () => void;
+  /** Nút "Bài đã nộp" (PastExamsButton), chỉ tài khoản. */
+  history?: ReactNode;
   /** Tài khoản: ôn tập đến hạn (P6-12). Khách / xem trước: không truyền. */
   dueReview?: DueReviewInfo;
 }
@@ -284,6 +286,7 @@ export function SetupScreen({
   onDiscard,
   onOpenBank,
   onOpenData,
+  history,
   dueReview,
 }: SetupScreenProps) {
   const sections = useMemo(
@@ -350,6 +353,7 @@ export function SetupScreen({
               {t('quiz.setup.bank')}
             </Button>
           )}
+          {history}
           <Button
             variant="ghost"
             size="sm"

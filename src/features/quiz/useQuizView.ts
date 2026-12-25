@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 
 // Trạng thái màn hình của quiz nằm trên URL (P2-41, F-124): tải lại / chia sẻ link giữ đúng màn.
-export const QUIZ_VIEWS = ['setup', 'play', 'result', 'review', 'bank'] as const;
+export const QUIZ_VIEWS = ['setup', 'play', 'result', 'review', 'bank', 'history'] as const;
 export type QuizView = (typeof QUIZ_VIEWS)[number];
 
 export const REVIEW_FILTERS = ['all', 'wrong', 'blank', 'flagged', 'correct'] as const;
@@ -44,8 +44,10 @@ const VIEW_PARAMS: Record<QuizView, readonly string[]> = {
   result: [],
   review: ['filter'],
   bank: ['display', 'q'],
+  // Bài đã nộp (D-75): danh sách, thêm `exam=<phiên>` là xem lại một bài.
+  history: ['exam', 'filter'],
 };
-const ALL_VIEW_PARAMS = ['filter', 'display', 'q', 'preset'];
+const ALL_VIEW_PARAMS = ['filter', 'display', 'q', 'preset', 'exam'];
 
 export function useQuizParams() {
   const [params, setParams] = useSearchParams();

@@ -32,7 +32,7 @@ vi.mock('../../../api/exams', async (orig) => {
       isPending: state.serverError,
       fetchStatus: 'idle',
     }),
-    useInvalidateRevealedAnswers: () => () => undefined,
+    useInvalidateAfterGrading: () => () => undefined,
     useExamReview: () => ({ data: undefined, error: state.reviewError }),
     getExamReview: async (sessionId: string) => {
       state.reviewCalls++;

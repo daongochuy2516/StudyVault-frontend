@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useSearchParams } from 'react-router';
 import { useAssetUrls } from '../../api/assets';
 import { ApiError, errorKey } from '../../api/errors';
 import { classifyExamError, newExamSecret, startExam } from '../../api/exams';
@@ -72,6 +73,7 @@ import { PaperPending } from './exam/PaperPending';
 import { useExamClock } from './exam/useExamClock';
 import { useExamGrader } from './exam/useExamGrader';
 import { useBankReveals, useSessionReveal, type RevealAsset } from './exam/useReveals';
+import { PastExamsButton } from './history/PastExams';
 import { AccountDataDialog } from './AccountDataDialog';
 import { GuestDataDialog } from './GuestDataDialog';
 import { PlayScreen } from './PlayScreen';
@@ -107,6 +109,8 @@ import { isDialogOpen } from './util';
 
 // Đề thi PDF (D-53): get_quiz_content có `paper` (hoặc `has_paper` khi chưa giao đề) thì trang người học là PDF cạnh phiếu trả lời (FD2).
 const PaperExamPage = lazy(() => import('./paper/PaperExamPage'));
+// Bài đã nộp (D-75): một màn của trình làm bài, để đồng hồ và việc gửi bài đang dở vẫn chạy.
+const PastExamPage = lazy(() => import('./history/PastExamPage'));
 
 export interface QuizPageProps {
   itemId: string;
@@ -176,9 +180,13 @@ function resolveView(
   requestedView: QuizView | null,
   session: Session | null,
   hasBank: boolean,
+  hasHistory: boolean,
 ): QuizView {
   // Quiz chỉ thi không có kho đáp án (D-73): link cũ tới kho coi như không ghi màn.
-  const requested = requestedView === 'bank' && !hasBank ? null : requestedView;
+  const requested =
+    (requestedView === 'bank' && !hasBank) || (requestedView === 'history' && !hasHistory)
+      ? null
+      : requestedView;
   // Mở lại trang (không ghi màn) khi còn bài thi đã nộp chưa có điểm: tới màn chấm, đừng để bài
   // chờ chấm bị quên ở màn Thiết lập.
   if (requested === null && hasUngradedExam(session)) return 'result';
@@ -426,7 +434,7 @@ function QuizPlayerCore({
   /** Mất mạng lúc bấm Bắt đầu: báo cạnh nút (toast ở góc che đúng nút phải bấm lại). */
   const [startError, setStartError] = useState<string | null>(null);
 
-  const view = resolveView(params.requestedView, session, policy.bank);
+  const view = resolveView(params.requestedView, session, policy.bank, serverExam);
   const viewRef = useRef(view);
   useEffect(() => {
     viewRef.current = view;
@@ -804,7 +812,13 @@ function QuizPlayerCore({
   }, [view, bankReveals.latest, sessionExam, quiz.paper_hidden]);
 
   let content: ReactNode = null;
-  if (examPaper.missing && (view === 'play' || view === 'review')) {
+  if (view === 'history') {
+    content = (
+      <Suspense fallback={<PageSkeleton variant="detail" />}>
+        <PastExamPage itemId={itemId} title={title} session={session} />
+      </Suspense>
+    );
+  } else if (examPaper.missing && (view === 'play' || view === 'review')) {
     content = (
       <PaperPending
         paper={examPaper}
@@ -992,6 +1006,7 @@ function QuizPlayerCore({
         onDiscard={() => commit(null)}
         onOpenBank={policy.bank ? openBank : undefined}
         onOpenData={() => setDataOpen(true)}
+        history={isAccount && serverExam ? <PastExamsButton itemId={itemId} /> : undefined}
       />
     );
   }
@@ -1100,6 +1115,7 @@ function useContentModeQuiz(
 
 /** Trình làm quiz của người học (/s/:space/:item, mục loại quiz). Tải lười từ ItemPage. */
 export default function QuizPage({ offline, modes, ...props }: QuizPageEntryProps) {
+  const [params] = useSearchParams();
   const { query, data, canEdit } = useContentModeQuiz(props.itemId, offline, modes);
   const account = useAccountIdentity();
   const cachedAt = offlineCopyCachedAt(data);
@@ -1141,6 +1157,13 @@ export default function QuizPage({ offline, modes, ...props }: QuizPageEntryProp
     );
   }
   if (data.questions.length === 0) {
+    if (params.get('view') === 'history') {
+      return (
+        <Suspense fallback={<PageSkeleton variant="detail" />}>
+          <PastExamPage itemId={props.itemId} title={props.title} session={null} />
+        </Suspense>
+      );
+    }
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <h1 className="text-2xl font-semibold">{props.title}</h1>

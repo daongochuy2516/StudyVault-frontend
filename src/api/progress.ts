@@ -481,7 +481,13 @@ export function useDeleteMyProgress() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteMyProgress,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.progress.all }),
+    onSettled: () => {
+      // Server xoá luôn các bài thi đã nộp: bỏ cả bài đã mở, kẻo bấm Quay lại vẫn thấy.
+      queryClient.removeQueries({ queryKey: queryKeys.exams.reviewAll });
+      queryClient.removeQueries({ queryKey: queryKeys.exams.pastPaperAll });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.exams.historyAll });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.progress.all });
+    },
   });
 }
 

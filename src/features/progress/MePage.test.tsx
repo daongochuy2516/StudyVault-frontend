@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ExamHistory } from '../../api/exams';
 import type { DeleteProgressResult, DueQuiz, ProgressOverview } from '../../api/progress';
 import { ToastProvider } from '../../components/ui';
 import MePage from './MePage';
@@ -15,6 +16,13 @@ const h = vi.hoisted(() => ({
     refetch: () => void;
   },
   remove: vi.fn<(itemId: string | null) => Promise<DeleteProgressResult>>(),
+  exams: null as unknown as {
+    isError: boolean;
+    isFetching: boolean;
+    error: unknown;
+    data?: ExamHistory;
+    refetch: () => void;
+  },
   due: null as unknown as {
     isPending: boolean;
     isError: boolean;
@@ -32,6 +40,9 @@ vi.mock('../../api/progress', () => ({
   useDeleteMyProgress: () => ({ mutateAsync: h.remove }),
   useMyDueSummary: () => h.due,
 }));
+
+// Bài thi đã nộp: test riêng (PastExamPage.test.tsx); ở đây chỉ kiểm mục hiện / ẩn và link.
+vi.mock('../../api/exams', () => ({ useMyExamHistory: () => h.exams }));
 
 const ref = {
   space_id: 'sp1',
@@ -114,6 +125,13 @@ function renderPage() {
 describe('MePage', () => {
   beforeEach(() => {
     h.query = ok(DATA);
+    h.exams = {
+      isError: false,
+      isFetching: false,
+      error: null,
+      data: { total: 0, sessions: [] },
+      refetch: vi.fn<() => void>(),
+    };
     h.due = {
       isPending: false,
       isError: false,
@@ -275,5 +293,44 @@ describe('MePage', () => {
     expect(card.getByText('Không tải được danh sách cần ôn.')).toBeVisible();
     await userEvent.setup().click(card.getByRole('button', { name: 'Thử lại' }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('bài thi đã nộp: 5 bài mới nhất, xem thêm, link mở đúng bài; chưa có bài thì không có mục', async () => {
+    const user = userEvent.setup();
+    const first = renderPage();
+    expect(screen.queryByRole('heading', { name: 'Bài thi đã nộp' })).toBeNull();
+    first.unmount();
+
+    h.exams.data = {
+      total: 9,
+      sessions: Array.from({ length: 7 }, (_, i) => ({
+        session_id: `s${i}`,
+        quiz_id: 'quiz-1',
+        item_slug: 'trac-nghiem',
+        title: `Đề ${i}`,
+        space_slug: 'triet-hoc',
+        space_title: 'Triết học',
+        submitted_at: '2026-12-20T08:00:00Z',
+        score_pct: 80,
+        correct: 8,
+        wrong: 1,
+        blank: 1,
+        total: 10,
+        duration_s: 65,
+        late: i === 0,
+        auto_submitted: false,
+        time_unverified: false,
+      })),
+    };
+    renderPage();
+    const section = screen.getByRole('region', { name: 'Bài thi đã nộp' });
+    expect(within(section).getAllByRole('link')).toHaveLength(5);
+    const link = within(section).getByRole('link', { name: /Đề 0/ });
+    expect(link).toHaveAttribute('href', '/s/triet-hoc/trac-nghiem?view=history&exam=s0');
+    expect(link).toHaveTextContent('8/10 đúng · 01:05 · Triết học');
+    expect(link).toHaveTextContent('Nộp trễ');
+    await user.click(within(section).getByRole('button', { name: 'Xem thêm 2 bài' }));
+    expect(within(section).getAllByRole('link')).toHaveLength(7);
+    expect(within(section).getByText('Chỉ hiện 7 bài mới nhất trong 9 bài.')).toBeInTheDocument();
   });
 });

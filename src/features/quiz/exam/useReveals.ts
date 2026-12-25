@@ -5,7 +5,7 @@ import {
   getExamReview,
   revealedKey,
   useExamReview,
-  useInvalidateRevealedAnswers,
+  useInvalidateAfterGrading,
   useMyRevealedAnswers,
   type ExamResult,
 } from '../../../api/exams';
@@ -92,7 +92,7 @@ export function useSessionReveal(opts: {
   // Danh tính lúc mở trang: kết quả chấm / xem lại về sau khi đã đăng xuất (đổi tài khoản) thì
   // không ghi vào IndexedDB của danh tính mới.
   const [identity] = useState(offlineIdentity);
-  const invalidateBank = useInvalidateRevealedAnswers(quizId);
+  const invalidateGraded = useInvalidateAfterGrading(quizId);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -138,9 +138,9 @@ export function useSessionReveal(opts: {
     (result: ExamResult, guestSecret?: string) => {
       setFresh({ id: result.session_id, value: stateOf(result) });
       void storeReveal(quizId, result, guestSecret, identity);
-      invalidateBank();
+      invalidateGraded();
     },
-    [quizId, identity, invalidateBank],
+    [quizId, identity, invalidateGraded],
   );
 
   const fromReview = useMemo(

@@ -39,6 +39,8 @@ export interface PaperSetupProps {
   onDiscard: () => void;
   submittedExam: SubmittedExamState | null;
   onOpenSubmitted: () => void;
+  /** Nút "Bài đã nộp" (PastExamsButton), chỉ tài khoản. */
+  history?: ReactNode;
 }
 
 const SUBMITTED_COPY: Record<
@@ -108,6 +110,7 @@ export function PaperSetup({
   onDiscard,
   submittedExam,
   onOpenSubmitted,
+  history,
 }: PaperSetupProps) {
   const pages = quiz.paper?.page_count ?? quiz.paper_pages ?? null;
   const n = formatCount(quiz.questions.length);
@@ -136,6 +139,7 @@ export function PaperSetup({
           <FileText className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
           {t('paperExam.setup.howTo')}
         </p>
+        {history}
       </header>
 
       {resume && (

@@ -6,6 +6,7 @@ import { Button, ConfirmDialog, LoadError, PageSkeleton, useNotify } from '../..
 import { t } from '../../i18n/t';
 import { MyAnnotationsSections } from '../lesson/annotations/MyAnnotations';
 import { DueTodayCard } from './DueTodayCard';
+import { MyExamsSection } from './MyExamsSection';
 import { ProgressOverview, type OverviewQuiz } from './ProgressOverview';
 
 /**
@@ -60,6 +61,8 @@ export default function MePage() {
       <DueTodayCard />
 
       {body}
+
+      <MyExamsSection />
 
       <MyAnnotationsSections />
 

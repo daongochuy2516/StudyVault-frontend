@@ -2060,6 +2060,10 @@ export type Database = {
         Returns: string[]
       }
       my_due_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_exam_history: {
+        Args: { p_limit?: number; p_quiz_id?: string }
+        Returns: Json
+      }
       my_lesson_progress: { Args: { p_item_id: string }; Returns: Json }
       my_progress: { Args: Record<PropertyKey, never>; Returns: Json }
       my_quiz_summary: { Args: { p_quiz_id: string }; Returns: Json }

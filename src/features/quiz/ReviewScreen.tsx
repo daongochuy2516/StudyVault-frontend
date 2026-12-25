@@ -1,5 +1,5 @@
 import { ArrowLeft, CircleCheck, CircleMinus, CircleX, Flag, Info, SearchX } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Badge, Button, EmptyState, ScrollArea, cx } from '../../components/ui';
 import { t } from '../../i18n/t';
 import type { TranslationKey } from '../../i18n/vi';
@@ -25,9 +25,14 @@ export interface ReviewScreenProps {
    * bật). Tắt: chỉ lựa chọn của người học, không huy hiệu đúng / sai, không đáp án (D-51).
    */
   detail: boolean;
-  onBack: () => void;
+  /** Nút quay về của tiêu đề mặc định. */
+  onBack?: () => void;
   /** Khách xem lại bài thi chấm trên máy chủ: báo kết quả chỉ giữ 12 giờ. */
   guestRetention?: boolean;
+  /** Thay tiêu đề mặc định (mở từ danh sách bài đã nộp). */
+  header?: ReactNode;
+  /** Bài mở lại từ server không có câu đánh dấu (chỉ lưu trên máy đã làm bài): bỏ bộ lọc đó. */
+  hideFlagged?: boolean;
 }
 
 /** Công tắc tắt: chỉ lọc được theo dữ liệu của chính người học. */
@@ -67,6 +72,8 @@ export function ReviewScreen({
   detail,
   onBack,
   guestRetention = false,
+  header,
+  hideFlagged = false,
 }: ReviewScreenProps) {
   const flagged = useMemo(() => new Set(session.flagged), [session.flagged]);
   const entries = useMemo(
@@ -83,13 +90,16 @@ export function ReviewScreen({
       }),
     [session.questionOrder, session.answers, questionsById, summary.results, detail],
   );
-  const filters = detail ? REVIEW_FILTERS : CHOICE_FILTERS;
+  const filters = (detail ? REVIEW_FILTERS : CHOICE_FILTERS).filter(
+    (f) => !(hideFlagged && f === 'flagged'),
+  );
   const active = filters.includes(filter) ? filter : 'all';
   const counts: Record<ReviewFilter, number> = {
     all: entries.length,
-    wrong: summary.wrong,
-    blank: detail ? summary.blank : entries.filter((e) => e.result === 'blank').length,
-    correct: summary.correct,
+    // Đếm câu đang hiện, không lấy số của server: câu đã bị gỡ khỏi quiz vẫn tính điểm ở đó.
+    wrong: entries.filter((e) => e.result === 'wrong').length,
+    blank: entries.filter((e) => e.result === 'blank').length,
+    correct: entries.filter((e) => e.result === 'correct').length,
     flagged: entries.filter((e) => flagged.has(e.q.id)).length,
   };
   const shown = entries.filter((e) =>
@@ -101,17 +111,19 @@ export function ReviewScreen({
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          icon={<ArrowLeft className="size-4" aria-hidden="true" />}
-        >
-          {t('quiz.review.back')}
-        </Button>
-        <h1 className="text-xl font-semibold">{t('quiz.review.title')}</h1>
-      </div>
+      {header ?? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            icon={<ArrowLeft className="size-4" aria-hidden="true" />}
+          >
+            {t('quiz.review.back')}
+          </Button>
+          <h1 className="text-xl font-semibold">{t('quiz.review.title')}</h1>
+        </div>
+      )}
 
       {guestRetention && <GuestRetentionNote />}
 

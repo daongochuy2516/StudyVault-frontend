@@ -1,5 +1,5 @@
 // Server chấm thi giả cho test (start_exam / submit_exam / get_exam_review / my_revealed_answers của
-// 023_exam_grading, get_exam_paper của 035): chấm bằng engine trên máy theo đáp án của quiz, công tắc đọc lúc trả kết quả.
+// 023_exam_grading, get_exam_paper của 035, my_exam_history của 037): chấm bằng engine trên máy theo đáp án của quiz, công tắc đọc lúc trả kết quả.
 // Chỉ test import file này.
 import { grade, type Choice } from '../engine';
 import { fixedTimeMin } from '../setup';
@@ -59,6 +59,7 @@ const EXAM_RPCS = new Set([
   'get_exam_paper',
   'get_exam_review',
   'my_revealed_answers',
+  'my_exam_history',
 ]);
 
 /** get_quiz_content `setup` (035): quiz chỉ thi chưa giao đề. */
@@ -255,6 +256,23 @@ export function createFakeExamServer(getQuiz: () => QuizData): FakeExamServer {
             return rpcError('not_found');
           if (s.submittedAt === null) return rpcError('not_submitted');
           return { data: result(id, s, true), error: null };
+        }
+        case 'my_exam_history': {
+          // 037: bài đã nộp của tài khoản, mới nộp trước.
+          const sessions = [...server.sessions]
+            .filter(([, s]) => s.owner === 'account' && s.submittedAt !== null)
+            .map(([id, s]) => {
+              const { results: _r, per_section: _p, assets: _a, ...row } = result(id, s, true);
+              return {
+                ...row,
+                item_slug: 'de',
+                title: 'Đề',
+                space_slug: 'thpt',
+                space_title: 'THPT',
+              };
+            })
+            .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
+          return { data: { total: sessions.length, sessions }, error: null };
         }
         default: {
           // my_revealed_answers: câu đã có trong một lần nộp của tài khoản, khi công tắc bật; quiz

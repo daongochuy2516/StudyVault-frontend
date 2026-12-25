@@ -9,7 +9,7 @@ import { purgeItem } from './support/trash';
 // khẳng định không có đáp án / lời giải / ảnh chỉ dùng trong lời giải nào đi qua mạng. Sau khi nộp,
 // công tắc showExplanationInExam tắt: vẫn không có; bật lên: đáp án + lời giải của MỌI câu trong lần
 // nộp (kể cả câu bỏ trống) mới hiện. Làm cho cả quiz thường và đề thi PDF. Cần Supabase local có
-// seed và migration tới 036 (E2E_SUPABASE=1). Quiz tạo bằng REST với quyền admin, xoá khi xong.
+// seed và migration tới 037 (E2E_SUPABASE=1). Quiz tạo bằng REST với quyền admin, xoá khi xong.
 test.skip(!process.env.E2E_SUPABASE, 'Cần Supabase local có seed (E2E_SUPABASE=1)');
 
 const API = (process.env.VITE_SUPABASE_URL ?? 'http://localhost:54321').replace(/\/$/, '');
@@ -663,6 +663,121 @@ for (const who of ['guest', 'member'] as const) {
       await page.waitForLoadState('networkidle');
       const on = (await net.take()).map((c) => c.body).join('\n');
       for (const s of [...S_EXPL, S_ANSWER]) expect(on, `công tắc bật: ${s}`).toContain(s);
+    } finally {
+      await purgeItem({ api: API, key: KEY, bearer: fx.admin }, fx.id);
+    }
+  });
+}
+
+// ---- Bài đã nộp (037, D-75) -------------------------------------------------------------------
+
+/** Tài khoản làm và nộp một bài thẳng qua API (như trên máy khác); trả mã phiên. */
+async function submitByApi(fx: Fixture, bearer: string): Promise<string> {
+  const content = (await rpc(
+    'get_quiz_content',
+    { p_item_id: fx.id, p_mode: 'setup' },
+    bearer,
+  )) as { questions: { id: string; number: number }[] };
+  const ids = content.questions.sort((a, b) => a.number - b.number).map((x) => x.id);
+  const { session_id } = (await rpc(
+    'start_exam',
+    {
+      p_payload: {
+        quiz_id: fx.id,
+        client_id: crypto.randomUUID(),
+        question_ids: ids,
+        time_limit_s: null,
+        config: { mode: 'exam' },
+      },
+    },
+    bearer,
+  )) as { session_id: string };
+  await rpc(
+    'submit_exam',
+    {
+      p_payload: {
+        session_id,
+        final: true,
+        answers: [
+          { q: ids[0], c: 'a' },
+          { q: ids[1], c: S_ANSWER },
+          { q: ids[2], c: null },
+        ],
+        duration_s: 65,
+      },
+    },
+    bearer,
+  );
+  return session_id;
+}
+
+for (const paper of [false, true]) {
+  test(`bài đã nộp (${paper ? 'đề PDF' : 'quiz thường'}): mở lại trên máy khác, đáp án theo công tắc, người khác không mở được`, async ({
+    page,
+    context,
+    browser,
+  }, info) => {
+    const fx = await createQuiz(`past-${paper ? 'pdf' : 'text'}-${info.project.name}`, {
+      guests: false,
+      paper,
+    });
+    try {
+      const old = await submitByApi(fx, await token('member@studyvault.test'));
+      await fakeFiles(context);
+      await login(page, 'member@studyvault.test');
+      const net = record(page);
+      const url = `/s/${SPACE_SLUG}/${fx.slug}`;
+      await page.goto(url);
+      await page.getByRole('link', { name: 'Bài đã nộp (1)' }).click();
+      const row = page.locator(`a[href*="exam=${old}"]`);
+      await expect(row).toContainText('1/3 đúng');
+      await page.waitForLoadState('networkidle');
+      // Danh sách chỉ có điểm: chưa mở bài thì chưa có chữ nào của đề.
+      const listed = await net.take();
+      expect(paperIn(listed, fx)).toEqual([]);
+      expect(leaks(listed, fx)).toEqual([]);
+
+      const signed = signedFile(page, paper ? PDF_NAME : fx.stemPath);
+      await row.click();
+      await expect(page.getByTestId('past-exam-score')).toContainText('Bạn trả lời đúng 1/3 câu.');
+      await expect(page.getByTestId('quiz-explanations-hidden')).toBeVisible();
+      if (paper) {
+        await expect(page.getByRole('radiogroup', { name: 'Câu 1' })).toBeVisible();
+        await expect(page.locator('[data-correct="true"]')).toHaveCount(0);
+      } else {
+        await expect(page.getByText(STEMS[0]!)).toBeVisible();
+      }
+      await signed;
+      await page.waitForLoadState('networkidle');
+      // Câu trả lời của người học trùng đáp án câu 2 nên S_ANSWER được phép có; lời giải thì không.
+      expect(leaks(await net.take(), fx).filter((l) => !l.includes(S_ANSWER))).toEqual([]);
+
+      await page.goto('/me');
+      await expect(page.locator(`a[href*="exam=${old}"]`)).toContainText(
+        paper ? 'Đề PDF kín E2E' : 'Quiz kín E2E',
+      );
+
+      await rpc(
+        'save_quiz_settings',
+        { p_item_id: fx.id, p_settings: { showExplanationInExam: true } },
+        fx.admin,
+      );
+      await page.goto(`${url}?view=history&exam=${old}`);
+      if (paper) {
+        await expect(page.locator('[data-correct="true"]').first()).toBeVisible();
+      } else {
+        for (const s of S_EXPL) await expect(page.getByText(s).first()).toBeVisible();
+      }
+
+      const other = await browser.newContext();
+      try {
+        const page2 = await other.newPage();
+        await login(page2, 'admin@studyvault.test');
+        await page2.goto(`${url}?view=history&exam=${old}`);
+        await expect(page2.getByText('Không tìm thấy bài này')).toBeVisible();
+      } finally {
+        await other.close();
+      }
     } finally {
       await purgeItem({ api: API, key: KEY, bearer: fx.admin }, fx.id);
     }

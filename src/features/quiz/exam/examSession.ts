@@ -221,7 +221,7 @@ export function revealedEntries(result: ExamResult): KeyEntry[] {
 }
 
 /** Lựa chọn server đã chấm (bỏ câu trống). */
-function gradedChoices(result: ExamResult): Record<string, Choice> {
+export function gradedChoices(result: ExamResult): Record<string, Choice> {
   const answers: Record<string, Choice> = {};
   for (const r of result.results) if (r.c !== null) answers[r.q] = r.c;
   return answers;

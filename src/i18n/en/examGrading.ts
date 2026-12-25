@@ -109,4 +109,23 @@ export const examGrading = {
   'examGrading.setup.gradedBody': 'The server has finished grading the exam you just submitted.',
   'examGrading.setup.openPending': 'View status',
   'examGrading.setup.openResult': 'View result',
+  'examGrading.history.title': 'Submitted exams',
+  'examGrading.history.meTitle': 'My submitted exams',
+  'examGrading.history.open': 'Submitted exams ({n})',
+  'examGrading.history.submittedAt': 'Submitted at {time}, {date}',
+  'examGrading.history.counts': '{wrong} wrong · {blank} blank',
+  'examGrading.history.more': 'Show {n|# more exam|# more exams}',
+  'examGrading.history.partial': 'Showing only the latest {shown} of {total} exams.',
+  'examGrading.history.empty': 'No submitted exams yet',
+  'examGrading.history.emptyBody': 'Exams you submit while signed in will appear here.',
+  'examGrading.history.signInTitle': 'Sign in to see your submitted exams',
+  'examGrading.history.signInBody':
+    'Submitted exams are saved to your account, so you can reopen them on any device.',
+  'examGrading.history.lockedBody':
+    'Submit the exam in progress before reviewing earlier exams of this quiz.',
+  'examGrading.history.goneTitle': 'This exam could not be found',
+  'examGrading.history.goneBody':
+    'It was deleted, belongs to another account, or you can no longer view this quiz.',
+  'examGrading.history.removed':
+    '{n|# question was|# questions were} removed from the quiz and cannot be shown here.',
 } satisfies EnPart<typeof vi>;

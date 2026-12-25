@@ -386,15 +386,67 @@ export function useMyRevealedAnswers(
 }
 
 /**
- * Vừa chấm xong một bài thi: kho đáp án (my_revealed_answers) phải hỏi lại, vì kho của tài khoản
- * chỉ dùng câu trả lời của server, không gộp bản lưu trên máy.
+ * Vừa chấm xong một bài thi: danh sách bài đã nộp và kho đáp án (my_revealed_answers) phải hỏi lại.
+ * Kho của tài khoản chỉ dùng câu trả lời của server, không gộp bản lưu trên máy.
  */
-export function useInvalidateRevealedAnswers(quizId: string) {
+export function useInvalidateAfterGrading(quizId: string) {
   const qc = useQueryClient();
-  return useCallback(
-    () => void qc.invalidateQueries({ queryKey: queryKeys.exams.reveals(quizId) }),
-    [qc, quizId],
-  );
+  return useCallback(() => {
+    void qc.invalidateQueries({ queryKey: queryKeys.exams.reveals(quizId) });
+    void qc.invalidateQueries({ queryKey: queryKeys.exams.historyAll });
+  }, [qc, quizId]);
+}
+
+// ---- Bài đã nộp (037, D-75) --------------------------------------------------------------------
+
+const pastExamSchema = z.object({
+  session_id: z.string(),
+  quiz_id: z.string(),
+  item_slug: z.string(),
+  title: z.string(),
+  space_slug: z.string(),
+  space_title: z.string(),
+  submitted_at: z.string(),
+  score_pct: z.number(),
+  correct: z.number().int(),
+  wrong: z.number().int(),
+  blank: z.number().int(),
+  total: z.number().int(),
+  duration_s: z.number().int().nullable(),
+  late: z.boolean(),
+  auto_submitted: z.boolean(),
+  time_unverified: z.boolean(),
+});
+export type PastExam = z.infer<typeof pastExamSchema>;
+
+export const examHistorySchema = z.object({
+  /** Mọi bài đã nộp; danh sách chỉ có các bài mới nhất (server trả tối đa 100). */
+  total: z.number().int(),
+  sessions: z.array(pastExamSchema),
+});
+export type ExamHistory = z.infer<typeof examHistorySchema>;
+
+/** Bài thi đã nộp của tài khoản (chỉ is_account()), mới nộp trước; `quizId` null = mọi quiz. */
+export async function getMyExamHistory(quizId: string | null): Promise<ExamHistory> {
+  return parse(examHistorySchema, await callRpc('my_exam_history', { p_quiz_id: quizId }));
+}
+
+export function useMyExamHistory(quizId: string | null, opts: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: queryKeys.exams.history(quizId),
+    queryFn: () => getMyExamHistory(quizId),
+    enabled: opts.enabled ?? true,
+    staleTime: 30_000,
+  });
+}
+
+/** Đề của một bài đã nộp, mở từ danh sách. */
+export function usePastExamPaper(sessionId: string) {
+  return useQuery({
+    queryKey: queryKeys.exams.pastPaper(sessionId),
+    queryFn: () => getExamPaper(sessionId),
+    staleTime: 60_000,
+  });
 }
 
 /** Bảng đáp án đã mở từ một kết quả chấm (rỗng khi công tắc tắt). */

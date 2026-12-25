@@ -39,12 +39,21 @@ export const queryKeys = {
   // Bài thi chấm trên server (023, D-51). Theo danh tính: AuthProvider reset `all`.
   exams: {
     all: ['sv', 'exams'] as const,
+    /** Tiền tố mọi review / pastPaper (xoá khi xoá tiến độ). */
+    reviewAll: ['sv', 'exams', 'review'] as const,
+    pastPaperAll: ['sv', 'exams', 'past-paper'] as const,
     /** get_exam_review của một phiên đã nộp. */
     review: (sessionId: string) => ['sv', 'exams', 'review', sessionId] as const,
     /** Đề của một lượt thi (start_exam / get_exam_paper), khoá theo attemptId của phiên trên máy. */
     paper: (attemptId: string) => ['sv', 'exams', 'paper', attemptId] as const,
     /** my_revealed_answers của một quiz (kho đáp án sau khi nộp). */
     reveals: (quizId: string) => ['sv', 'exams', 'reveals', quizId] as const,
+    /** Tiền tố mọi my_exam_history (037). */
+    historyAll: ['sv', 'exams', 'history'] as const,
+    /** my_exam_history: bài đã nộp của tôi ở một quiz, null = mọi quiz. */
+    history: (quizId: string | null) => ['sv', 'exams', 'history', quizId] as const,
+    /** Đề của một bài đã nộp mở từ danh sách (get_exam_paper), khoá theo phiên trên server. */
+    pastPaper: (sessionId: string) => ['sv', 'exams', 'past-paper', sessionId] as const,
   },
   // Bài học, file của mục pdf / html, ảnh của không gian (009_lessons_files).
   lessons: {

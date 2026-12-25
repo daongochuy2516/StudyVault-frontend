@@ -105,4 +105,21 @@ export const examGrading = {
   'examGrading.setup.gradedBody': 'Máy chủ đã chấm xong bài thi bạn vừa nộp.',
   'examGrading.setup.openPending': 'Xem tình trạng',
   'examGrading.setup.openResult': 'Xem kết quả',
+  // Bài đã nộp (D-75): ?view=history, trang /me
+  'examGrading.history.title': 'Bài đã nộp',
+  'examGrading.history.meTitle': 'Bài thi đã nộp',
+  'examGrading.history.open': 'Bài đã nộp ({n})',
+  'examGrading.history.submittedAt': 'Nộp lúc {time}, {date}',
+  'examGrading.history.counts': '{wrong} sai · {blank} bỏ trống',
+  'examGrading.history.more': 'Xem thêm {n} bài',
+  'examGrading.history.partial': 'Chỉ hiện {shown} bài mới nhất trong {total} bài.',
+  'examGrading.history.empty': 'Chưa nộp bài thi nào',
+  'examGrading.history.emptyBody': 'Bài thi bạn nộp khi đã đăng nhập sẽ nằm ở đây.',
+  'examGrading.history.signInTitle': 'Đăng nhập để xem bài đã nộp',
+  'examGrading.history.signInBody': 'Bài đã nộp được lưu theo tài khoản, mở lại được trên mọi máy.',
+  'examGrading.history.lockedBody': 'Nộp bài đang làm rồi mới xem lại được bài cũ của quiz này.',
+  'examGrading.history.goneTitle': 'Không tìm thấy bài này',
+  'examGrading.history.goneBody':
+    'Bài đã bị xoá, thuộc tài khoản khác, hoặc bạn không còn xem được quiz này.',
+  'examGrading.history.removed': '{n} câu đã bị gỡ khỏi quiz nên không hiện ở đây.',
 } as const;
