@@ -80,7 +80,8 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={client}>{children}</QueryClientProvider>
 );
 const names = () => h.log.map(([name]) => name);
-const blob = new Blob(['x'], { type: 'image/webp' });
+// Blob của Node, không phải của jsdom: Response của Node 22 không đọc được Blob của jsdom.
+const blob = await new Response('x', { headers: { 'content-type': 'image/webp' } }).blob();
 
 beforeEach(() => {
   localStorage.clear();

@@ -71,7 +71,10 @@ beforeEach(() => {
     cover: 60,
     blur: 0,
   };
-  vi.stubGlobal('fetch', async () => new Response(new Blob(['x'], { type: 'image/webp' })));
+  vi.stubGlobal(
+    'fetch',
+    async () => new Response('x', { headers: { 'content-type': 'image/webp' } }),
+  );
   let n = 0;
   URL.createObjectURL = () => `blob:${++n}`;
 });
