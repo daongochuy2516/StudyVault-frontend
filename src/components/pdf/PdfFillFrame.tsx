@@ -10,7 +10,7 @@ export interface PdfFill {
 export const FILL_CLASS = 'flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-2';
 
 /**
- * Nút quay lại + tiêu đề trang. Từ 1024px hoà vào thanh công cụ (tiêu đề đứng sau nút thanh bên);
+ * Nút quay lại + tiêu đề trang. Từ 768px hoà vào thanh công cụ (tiêu đề đứng sau nút thanh bên);
  * hẹp hơn thì là một hàng riêng phía trên, thanh công cụ không đủ chỗ.
  */
 export function PdfFillHeading({
@@ -23,9 +23,9 @@ export function PdfFillHeading({
   className?: string;
 }) {
   return (
-    <div className={cx('flex min-w-0 basis-full items-center gap-1 lg:contents', className)}>
+    <div className={cx('flex min-w-0 basis-full items-center gap-1 md:contents', className)}>
       {fill.back}
-      <div className="flex min-w-0 flex-1 items-center gap-2 px-1 lg:order-1">
+      <div className="flex min-w-0 flex-1 items-center gap-2 px-1 md:order-1">
         <h1 className="truncate text-sm font-medium text-text">{title}</h1>
         {fill.badge}
       </div>

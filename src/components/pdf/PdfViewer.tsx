@@ -980,14 +980,14 @@ function ReadyViewerImpl({
         data-toast-avoid=""
         className={cx(
           'flex items-center gap-0.5 border-b border-border bg-surface px-1 py-1 sm:gap-1 sm:px-2',
-          fill && 'flex-wrap lg:flex-nowrap',
+          fill && 'flex-wrap md:flex-nowrap',
         )}
       >
         {fill && (
           <PdfFillHeading
             fill={fullscreen ? { ...fill, back: null } : fill}
             title={title}
-            className={fullscreen ? 'max-lg:hidden' : undefined}
+            className={fullscreen ? 'max-md:hidden' : undefined}
           />
         )}
         <IconButton
@@ -1004,7 +1004,7 @@ function ReadyViewerImpl({
         <div
           className={cx(
             'flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1',
-            fill ? 'sm:justify-end lg:order-1 lg:flex-none' : 'sm:flex-none',
+            fill ? 'sm:justify-end md:order-1 md:flex-none' : 'sm:flex-none',
           )}
         >
           <div className="flex flex-1 items-center justify-center gap-0.5 sm:flex-none sm:gap-1">
@@ -1050,7 +1050,11 @@ function ReadyViewerImpl({
               onClick={() => setZoom(zoomOut(zoom))}
             />
             <span
-              className="hidden w-12 text-center text-sm tabular-nums text-muted md:block"
+              className={cx(
+                'hidden w-12 text-center text-sm tabular-nums text-muted',
+                // Tiêu đề cùng hàng với nút: màn hẹp nhường chỗ của số % cho tiêu đề.
+                fill ? 'min-[900px]:block' : 'md:block',
+              )}
               aria-live="polite"
             >
               {t('reader.pdf.zoomValue', { percent: zoomPercent(zoom) })}
