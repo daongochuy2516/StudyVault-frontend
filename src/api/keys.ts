@@ -179,9 +179,9 @@ export const queryKeys = {
     /** File ảnh (Blob) theo id của ô: thêm ảnh mới là id mới nên nội dung không đổi. */
     image: (userId: string, id: string) => ['sv', 'wallpapers', 'image', userId, id] as const,
     /** mutationKey: mọi thao tác ghi / chỉ thêm và xoá ảnh / chỉ cài đặt. */
-    writes: ['sv', 'wallpapers', 'write'] as const,
-    fileWrites: ['sv', 'wallpapers', 'write', 'file'] as const,
-    prefWrites: ['sv', 'wallpapers', 'write', 'prefs'] as const,
+    writes: (userId: string) => ['sv', 'wallpapers', 'write', userId] as const,
+    fileWrites: (userId: string) => ['sv', 'wallpapers', 'write', userId, 'file'] as const,
+    prefWrites: (userId: string) => ['sv', 'wallpapers', 'write', userId, 'prefs'] as const,
   },
   files: {
     all: ['sv', 'files'] as const,

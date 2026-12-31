@@ -92,7 +92,7 @@ function AccountChoices({ uid, state }: { uid: string; state: WallpaperState }) 
   const activeImage = useWallpaperImage(uid, active);
   const activeUrl = active ? blobUrl(activeImage.data) : null;
   // Gồm cả ảnh đang tải lên dở từ lần mở hộp thoại trước.
-  const busy = useWallpaperFilesBusy() || stage !== null;
+  const busy = useWallpaperFilesBusy(uid) || stage !== null;
   const full = state.wallpapers.length >= WALLPAPER_MAX;
 
   async function onPick(file: File) {

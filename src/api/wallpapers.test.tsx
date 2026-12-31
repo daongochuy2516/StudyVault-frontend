@@ -1,7 +1,7 @@
 // Hình nền của tài khoản (D-78): chọn ô trống theo server, tải lên trước rồi mới ghi nhận, xoá file
 // trước rồi mới nhả ô, ảnh đọc từ Cache API trước khi hỏi mạng, đổi cài đặt gộp thành một lần ghi, dọn
 // ảnh của người dùng trước.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -146,6 +146,30 @@ describe('thêm, xoá ảnh', () => {
     expect(names()).not.toContain('upload');
   });
 
+  it('đổi sang tài khoản khác khi ảnh đang tải lên: không ghi vào tài khoản mới', async () => {
+    let release = () => {};
+    h.uploadGate = new Promise((resolve) => (release = resolve));
+    const { result } = renderHook(() => useWallpaperMutations('u1'), { wrapper });
+    act(() => result.current.add.mutate({ blob }));
+    await waitFor(() => expect(names()).toContain('upload'));
+    h.stored = 'u2';
+    release();
+    await waitFor(() => expect(result.current.add.error).toMatchObject({ code: 'forbidden' }));
+    expect(names()).not.toContain('add_wallpaper');
+  });
+
+  it('mất mạng: xoá báo lỗi ngay, không treo chờ có mạng lại', async () => {
+    onlineManager.setOnline(false);
+    h.rpcError = new ApiError('network');
+    try {
+      const { result } = renderHook(() => useWallpaperMutations('u1'), { wrapper });
+      act(() => result.current.remove.mutate({ id: 'c', slot: 3 }));
+      await waitFor(() => expect(result.current.remove.error).toMatchObject({ code: 'network' }));
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   it('xoá file trước, nhả ô sau', async () => {
     const { result } = renderHook(() => useWallpaperMutations('u1'), { wrapper });
     await act(() => result.current.remove.mutateAsync({ id: 'c', slot: 3 }));
@@ -201,7 +225,7 @@ describe('đổi ảnh đang dùng, độ phủ, độ mờ', () => {
     h.uploadGate = new Promise((resolve) => (release = resolve));
     const { result } = setup();
     const files = renderHook(
-      () => ({ ...useWallpaperMutations('u1'), busy: useWallpaperFilesBusy() }),
+      () => ({ ...useWallpaperMutations('u1'), busy: useWallpaperFilesBusy('u1') }),
       { wrapper },
     );
     act(() => files.result.current.add.mutate({ blob }));

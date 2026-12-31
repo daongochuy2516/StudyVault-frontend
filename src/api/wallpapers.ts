@@ -163,8 +163,22 @@ export function useWallpaperImage(uid: string | null, wallpaper: Wallpaper | und
 
 // ---- Ghi ------------------------------------------------------------------------------------
 
-/** Ba thao tác ghi chạy lần lượt: phản hồi của lệnh trước không đè lên lệnh sau. */
-const scope = { id: 'wallpapers' };
+/**
+ * Chung cho ba thao tác ghi: chạy lần lượt để phản hồi của lệnh trước không đè lên lệnh sau; mất mạng
+ * thì báo lỗi ngay, không treo hộp thoại ở trạng thái chờ có mạng lại.
+ */
+const writeOptions = (uid: string) =>
+  ({ scope: { id: `wallpapers:${uid}` }, networkMode: 'always' }) as const;
+
+/**
+ * RPC ghi luôn theo phiên hiện tại, mà ảnh tải lên có thể xong sau khi máy đã đổi sang tài khoản khác:
+ * không để ảnh của người trước ghi vào tài khoản của người sau.
+ */
+async function writeRpc(uid: string, fn: string, args: Record<string, unknown>) {
+  const now = storedAccountUid();
+  if (now !== null && now !== uid) throw new ApiError('forbidden');
+  return parseState(await callRpc(fn, args));
+}
 
 async function apply(qc: QueryClient, uid: string, state: WallpaperState) {
   const key = queryKeys.wallpapers.state(uid);
@@ -183,13 +197,11 @@ async function addWallpaper(
   const slot = WALLPAPER_SLOTS.find((s) => !current.wallpapers.some((w) => w.slot === s));
   if (slot === undefined) throw new ApiError('wallpaper_full');
   await uploadFile('wallpaper', wallpaperPath(uid, slot), blob, onProgress);
-  const state = parseState(
-    await callRpc('add_wallpaper', {
-      p_slot: slot,
-      p_mime: blob.type,
-      p_size_bytes: blob.size,
-    }),
-  );
+  const state = await writeRpc(uid, 'add_wallpaper', {
+    p_slot: slot,
+    p_mime: blob.type,
+    p_size_bytes: blob.size,
+  });
   const added = state.wallpapers.find((w) => w.slot === slot);
   if (added) await keepImage(uid, added.id, blob);
   return state;
@@ -204,14 +216,14 @@ async function removeWallpaper(uid: string, wallpaper: Wallpaper): Promise<Wallp
   }
   // Xoá file trước rồi mới nhả ô: nhả trước thì ảnh mới của máy khác vào ô đó có thể bị xoá nhầm.
   await deleteFiles('wallpaper', [wallpaperPath(uid, wallpaper.slot)]);
-  const state = parseState(await callRpc('remove_wallpaper', { p_id: wallpaper.id }));
+  const state = await writeRpc(uid, 'remove_wallpaper', { p_id: wallpaper.id });
   pruneRemoved(uid, state);
   return state;
 }
 
 /** Đang thêm hoặc xoá ảnh, kể cả lệnh do hộp thoại đã đóng để lại. */
-export function useWallpaperFilesBusy(): boolean {
-  return useIsMutating({ mutationKey: queryKeys.wallpapers.fileWrites }) > 0;
+export function useWallpaperFilesBusy(uid: string): boolean {
+  return useIsMutating({ mutationKey: queryKeys.wallpapers.fileWrites(uid) }) > 0;
 }
 
 export function useWallpaperMutations(uid: string) {
@@ -219,16 +231,16 @@ export function useWallpaperMutations(uid: string) {
   const refetch = () => qc.invalidateQueries({ queryKey: queryKeys.wallpapers.state(uid) });
   return {
     add: useMutation({
-      mutationKey: queryKeys.wallpapers.fileWrites,
-      scope,
+      mutationKey: queryKeys.wallpapers.fileWrites(uid),
+      ...writeOptions(uid),
       mutationFn: (v: { blob: Blob; onProgress?: (fraction: number) => void }) =>
         addWallpaper(uid, v.blob, v.onProgress),
       onSuccess: (state) => apply(qc, uid, state),
       onError: refetch,
     }),
     remove: useMutation({
-      mutationKey: queryKeys.wallpapers.fileWrites,
-      scope,
+      mutationKey: queryKeys.wallpapers.fileWrites(uid),
+      ...writeOptions(uid),
       mutationFn: (wallpaper: Wallpaper) => removeWallpaper(uid, wallpaper),
       onSuccess: (state) => apply(qc, uid, state),
       onError: refetch,
@@ -253,20 +265,19 @@ const unsaved: { prefs: WallpaperPrefs | null; timer?: ReturnType<typeof setTime
 export function useWallpaperPrefs(uid: string, onError: (error: unknown) => void) {
   const qc = useQueryClient();
   const { mutate } = useMutation({
-    mutationKey: queryKeys.wallpapers.prefWrites,
-    scope,
-    mutationFn: async (p: WallpaperPrefs) =>
-      parseState(
-        await callRpc('set_wallpaper_prefs', {
-          p_active_id: p.active_id,
-          p_cover: p.cover,
-          p_blur: p.blur,
-        }),
-      ),
+    mutationKey: queryKeys.wallpapers.prefWrites(uid),
+    ...writeOptions(uid),
+    mutationFn: (p: WallpaperPrefs) =>
+      writeRpc(uid, 'set_wallpaper_prefs', {
+        p_active_id: p.active_id,
+        p_cover: p.cover,
+        p_blur: p.blur,
+      }),
     // Lấy trạng thái của server (danh sách ảnh trên máy có thể đã cũ), trừ khi còn thay đổi mới hơn
     // đang chờ: phản hồi của thay đổi đó mới là cuối cùng. Bản thân lệnh này được tính là một.
     onSuccess: async (state) => {
-      if (unsaved.prefs || qc.isMutating({ mutationKey: queryKeys.wallpapers.writes }) > 1) return;
+      if (unsaved.prefs || qc.isMutating({ mutationKey: queryKeys.wallpapers.writes(uid) }) > 1)
+        return;
       await apply(qc, uid, state);
     },
     onError: (error) => {
