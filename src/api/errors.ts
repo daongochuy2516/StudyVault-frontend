@@ -116,6 +116,11 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
   // 023_exam_grading (D-51)
   expired: 'examGrading.error.expired',
   not_submitted: 'examGrading.error.notSubmitted',
+  // 040_wallpapers (D-78)
+  not_an_image: 'wallpaper.error.notImage',
+  wallpaper_full: 'wallpaper.error.full',
+  wallpaper_slot_taken: 'wallpaper.error.slotTaken',
+  wallpaper_storage_full: 'wallpaper.error.storageFull',
 };
 
 /** Mã kèm detail (`mã:detail`) có thông báo riêng, chính xác hơn thông báo chung của mã. */

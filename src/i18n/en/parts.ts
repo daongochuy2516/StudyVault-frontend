@@ -37,3 +37,4 @@ export { paperExam } from './paperExam';
 export { paperImport } from './paperImport';
 export { onboarding } from './onboarding';
 export { importFormats } from './importFormats';
+export { wallpaper } from './wallpaper';

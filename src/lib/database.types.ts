@@ -1603,6 +1603,41 @@ export type Database = {
           },
         ]
       }
+      user_wallpapers: {
+        Row: {
+          created_at: string
+          id: string
+          mime: string
+          size_bytes: number
+          slot: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          mime: string
+          size_bytes: number
+          slot: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mime?: string
+          size_bytes?: number
+          slot?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_wallpapers_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       view_ip_day: {
         Row: {
           day: string
@@ -1660,6 +1695,44 @@ export type Database = {
         }
         Relationships: []
       }
+      wallpaper_prefs: {
+        Row: {
+          active_id: string | null
+          blur: number
+          cover: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active_id?: string | null
+          blur?: number
+          cover?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active_id?: string | null
+          blur?: number
+          cover?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallpaper_prefs_active_id_fkey"
+            columns: ["active_id"]
+            referencedRelation: "user_wallpapers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallpaper_prefs_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1668,6 +1741,10 @@ export type Database = {
       ack_storage_gc: { Args: { p_ids: number[] }; Returns: number }
       add_space_member: {
         Args: { p_email: string; p_role?: string; p_space_id: string }
+        Returns: Json
+      }
+      add_wallpaper: {
+        Args: { p_mime: string; p_size_bytes: number; p_slot: number }
         Returns: Json
       }
       admin_status: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -1731,6 +1808,7 @@ export type Database = {
       can_manage_space: { Args: { p_space_id: string }; Returns: boolean }
       can_read_content_object: { Args: { p_path: string }; Returns: boolean }
       can_read_item_rows: { Args: { p_item_id: string }; Returns: boolean }
+      can_read_wallpaper: { Args: { p_path: string }; Returns: boolean }
       can_view_asset: {
         Args: { p_item_id: string; p_space_id: string }
         Returns: boolean
@@ -1745,6 +1823,7 @@ export type Database = {
       can_write_item: { Args: { p_item_id: string }; Returns: boolean }
       can_write_public_media: { Args: { p_path: string }; Returns: boolean }
       can_write_space: { Args: { p_space_id: string }; Returns: boolean }
+      can_write_wallpaper: { Args: { p_path: string }; Returns: boolean }
       check_embedded_answers: {
         Args: { p_answers: Json; p_lesson_item_id: string }
         Returns: Json
@@ -2070,6 +2149,7 @@ export type Database = {
       my_revealed_answers: { Args: { p_quiz_id: string }; Returns: Json }
       my_review_status: { Args: { p_quiz_id: string }; Returns: Json }
       my_space_progress: { Args: { p_space_id: string }; Returns: Json }
+      my_wallpapers: { Args: Record<PropertyKey, never>; Returns: Json }
       my_wrong_questions: { Args: { p_quiz_id: string }; Returns: Json }
       ops_touch: { Args: { p_key: string }; Returns: undefined }
       path_uuid: { Args: { p_segment: string }; Returns: string }
@@ -2175,6 +2255,7 @@ export type Database = {
         Args: { p_space_id: string; p_user_id: string }
         Returns: undefined
       }
+      remove_wallpaper: { Args: { p_id: string }; Returns: Json }
       rename_asset: {
         Args: { p_asset_id: string; p_name: string }
         Returns: Json
@@ -2312,6 +2393,10 @@ export type Database = {
         Args: { p_password: string; p_space_id: string }
         Returns: number
       }
+      set_wallpaper_prefs: {
+        Args: { p_active_id: string; p_blur: number; p_cover: number }
+        Returns: Json
+      }
       site_view_top: {
         Args: { p_days?: number; p_limit?: number }
         Returns: Json
@@ -2373,6 +2458,12 @@ export type Database = {
       view_space_day_cap: { Args: Record<PropertyKey, never>; Returns: number }
       view_space_key: { Args: Record<PropertyKey, never>; Returns: string }
       view_visitor_key: { Args: Record<PropertyKey, never>; Returns: string }
+      wallpaper_path_owner: { Args: { p_path: string }; Returns: string }
+      wallpaper_require_account: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      wallpaper_state: { Args: { p_user: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

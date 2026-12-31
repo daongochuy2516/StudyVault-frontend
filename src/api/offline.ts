@@ -109,14 +109,11 @@ export async function readReveal(quizId: string, sessionId: string): Promise<Rev
   }
 }
 
-const storedSessionSchema = z.object({ user: z.object({ id: z.string().min(1) }) });
+const storedSessionSchema = z.object({
+  user: z.object({ id: z.string().min(1), is_anonymous: z.boolean().optional() }),
+});
 
-/**
- * uid của phiên đang lưu trên máy, kể cả khi access token đã hết hạn: mất mạng thì supabase-js
- * không làm mới được nên getSession() trả null, nhưng phiên vẫn còn đó (chỉ đăng xuất, hoặc server
- * thu hồi refresh token, mới xoá).
- */
-export function storedSessionUid(): string | null {
+function storedSessionUser() {
   if (!supabase) return null;
   try {
     const key = (supabase.auth as unknown as { storageKey?: unknown }).storageKey;
@@ -124,10 +121,25 @@ export function storedSessionUid(): string | null {
     const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = storedSessionSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data.user.id : null;
+    return parsed.success ? parsed.data.user : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * uid của phiên đang lưu trên máy, kể cả khi access token đã hết hạn: mất mạng thì supabase-js
+ * không làm mới được nên getSession() trả null, nhưng phiên vẫn còn đó (chỉ đăng xuất, hoặc server
+ * thu hồi refresh token, mới xoá).
+ */
+export function storedSessionUid(): string | null {
+  return storedSessionUser()?.id ?? null;
+}
+
+/** Như storedSessionUid nhưng chỉ tính tài khoản; phiên ẩn danh (khách mở khoá mật khẩu) là null. */
+export function storedAccountUid(): string | null {
+  const user = storedSessionUser();
+  return user && !user.is_anonymous ? user.id : null;
 }
 
 /** Trình duyệt báo mất mạng (navigator.onLine === false). Có Wi-Fi mà server chết vẫn là true. */

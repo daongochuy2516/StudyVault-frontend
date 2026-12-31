@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useMatch } from 'react-router';
 import { useAccountIdentity, useAuth } from '../auth/AuthContext';
 import { loginHref } from '../features/auth/loginHref';
 import { SearchButton } from '../features/search/SearchButton';
+import { WallpaperLayer } from '../features/wallpaper/WallpaperLayer';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
 import { useIsBareShell } from './bareShell';
@@ -75,6 +76,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <WallpaperLayer />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:text-text focus:shadow-lg focus:ring-2 focus:ring-accent"

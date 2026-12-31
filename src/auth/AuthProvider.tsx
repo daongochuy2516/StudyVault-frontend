@@ -31,6 +31,7 @@ const IDENTITY_SCOPED_KEYS = [
   queryKeys.embeds.all,
   queryKeys.ops.all,
   queryKeys.views.all,
+  queryKeys.wallpapers.all,
 ] as const;
 
 function invalidateIdentityData(queryClient: QueryClient) {

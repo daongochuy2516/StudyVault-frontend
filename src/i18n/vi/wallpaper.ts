@@ -1,0 +1,36 @@
+// Hình nền của người dùng (P6-47, D-78).
+export const wallpaper = {
+  'wallpaper.menu': 'Hình nền…',
+  'wallpaper.title': 'Hình nền',
+  'wallpaper.accountNote':
+    'Tối đa {max} ảnh, lưu trong tài khoản nên máy nào đăng nhập cũng thấy. Chỉ mình bạn xem được.',
+  'wallpaper.guestNote':
+    'Ảnh chỉ lưu trên trình duyệt này và giữ được một ảnh. Đăng nhập để lưu tối đa {max} ảnh vào tài khoản.',
+  'wallpaper.choices': 'Chọn hình nền',
+  'wallpaper.none': 'Không dùng',
+  'wallpaper.image': 'Ảnh {n}',
+  'wallpaper.guestImage': 'Ảnh của bạn',
+  'wallpaper.imageMissing': 'Không tải được ảnh',
+  'wallpaper.add': 'Thêm ảnh ({count}/{max})',
+  'wallpaper.addGuest': 'Chọn ảnh',
+  'wallpaper.replaceGuest': 'Đổi ảnh',
+  'wallpaper.preparing': 'Đang xử lý ảnh…',
+  'wallpaper.uploading': 'Đang tải lên {pct}%',
+  'wallpaper.full': 'Đã đủ {max} ảnh. Xoá bớt một ảnh để thêm ảnh khác.',
+  'wallpaper.remove': 'Xoá {name}',
+  'wallpaper.removeTitle': 'Xoá hình nền này?',
+  'wallpaper.removeBody': 'Ảnh bị xoá hẳn khỏi tài khoản. Muốn dùng lại thì tải lên lần nữa.',
+  'wallpaper.removeGuestBody': 'Ảnh bị xoá khỏi trình duyệt này.',
+  'wallpaper.removeConfirm': 'Xoá ảnh',
+  'wallpaper.preview': 'Xem trước',
+  'wallpaper.previewText': 'Chữ trên trang sẽ trông như thế này.',
+  'wallpaper.cover': 'Độ phủ',
+  'wallpaper.coverHint': 'Phủ càng nhiều thì chữ càng dễ đọc, ảnh càng nhạt.',
+  'wallpaper.blur': 'Độ mờ',
+  'wallpaper.accountButton': 'Chọn hình nền',
+  'wallpaper.error.notImage': 'Không đọc được ảnh này. Hãy dùng ảnh JPG, PNG hoặc WebP.',
+  'wallpaper.error.full': 'Đã đủ 5 ảnh. Xoá bớt một ảnh rồi thử lại.',
+  'wallpaper.error.slotTaken': 'Một máy khác vừa thêm ảnh vào đúng chỗ này. Hãy thử lại.',
+  'wallpaper.error.storageFull':
+    'Trình duyệt không còn chỗ để lưu ảnh. Hãy chọn ảnh nhỏ hơn hoặc đăng nhập để lưu vào tài khoản.',
+} as const;

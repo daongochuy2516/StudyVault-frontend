@@ -1,5 +1,6 @@
-import { Check, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Check, Image, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useWallpaperDialog } from '../features/wallpaper/useWallpaperDialog';
 import type { TranslationKey } from '../i18n/vi';
 import { t } from '../i18n/t';
 import type { ThemePref } from '../theme/theme';
@@ -15,11 +16,12 @@ const itemClass =
   'flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-text outline-none transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 sm:h-9';
 
 function menuItems(menu: HTMLElement | null): HTMLElement[] {
-  return Array.from(menu?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+  return Array.from(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []);
 }
 
 /**
- * Chọn giao diện trên header (L25): Sáng / Tối / Theo hệ thống, cho cả khách lẫn thành viên.
+ * Chọn giao diện trên header (L25): Sáng / Tối / Theo hệ thống, và hình nền (D-78), cho cả khách lẫn
+ * thành viên.
  * Mẫu APG "menu button" với menuitemradio: Enter / Space / ↓ mở và focus mục đang chọn, ↑ ↓ Home
  * End di chuyển, Esc đóng và trả focus về nút, Tab đóng.
  */
@@ -30,6 +32,7 @@ export function ThemeMenu() {
   const menuRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [openWallpaper, wallpaperDialog] = useWallpaperDialog();
   const current = OPTIONS.find((o) => o.value === pref) ?? OPTIONS[2];
   const Icon = current?.icon ?? Monitor;
 
@@ -138,8 +141,27 @@ export function ThemeMenu() {
           className="sv-popover absolute right-0 top-full z-50 mt-2 w-52 rounded-xl border border-border bg-surface p-1.5 shadow-lg"
         >
           {themeItems}
+          {/* Đang toàn màn hình (đọc bài): hộp thoại gắn ở body không hiện được, hình nền cũng bị che. */}
+          {!document.fullscreenElement && (
+            <div role="none" className="mt-1.5 border-t border-border pt-1.5">
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className={itemClass}
+                onClick={() => {
+                  close(true);
+                  openWallpaper();
+                }}
+              >
+                <Image className="size-4 text-muted" aria-hidden="true" />
+                {t('wallpaper.menu')}
+              </button>
+            </div>
+          )}
         </div>
       )}
+      {wallpaperDialog}
     </div>
   );
 }

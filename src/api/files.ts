@@ -8,7 +8,8 @@ import { queryKeys } from './keys';
 // stvfiles chuyển tiếp. Ảnh công khai (bìa) đọc thẳng qua Worker, không cần ký.
 export const FILES_BASE_URL = 'https://stvfiles.daongochuy.qzz.io';
 
-export type FileArea = 'content' | 'public';
+/** `wallpaper`: hình nền riêng của tài khoản (040, D-78), đường dẫn {user_id}/{1..5}. */
+export type FileArea = 'content' | 'public' | 'wallpaper';
 
 /** URL công khai của ảnh trong khu public (ví dụ cover_path 'covers/<space>/<uuid>.webp'). */
 export function publicFileUrl(path: string | null | undefined): string | null {
@@ -56,6 +57,8 @@ export interface SignOptions {
   /** Tên file → URL tải về (Content-Disposition: attachment). */
   download?: string;
   exam?: ExamSignContext | null;
+  /** Mặc định khu `content`. */
+  area?: 'wallpaper';
 }
 
 /**
@@ -67,8 +70,8 @@ export async function signDownloads(
   paths: readonly string[],
   opts?: string | SignOptions,
 ): Promise<Record<string, string>> {
-  const { download, exam } =
-    typeof opts === 'string' ? { download: opts, exam: null } : (opts ?? {});
+  const { download, exam, area }: SignOptions =
+    typeof opts === 'string' ? { download: opts } : (opts ?? {});
   const unique = [...new Set(paths)];
   if (unique.length === 0) return {};
   const examBody = exam
@@ -82,6 +85,7 @@ export async function signDownloads(
     chunks(unique, SIGN_BATCH).map(async (batch) => {
       const data = await invokeFunction<unknown>('files', {
         action: 'sign-download',
+        ...(area ? { area } : {}),
         paths: batch,
         download,
         ...examBody,

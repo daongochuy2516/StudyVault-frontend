@@ -55,6 +55,19 @@
   color-scheme: dark;
 }
 
+/*
+  Đang có hình nền (D-78, WallpaperLayer đặt data-wallpaper lên <html>): chữ phụ nằm thẳng trên ảnh
+  đậm hơn để vẫn đạt AA ở độ phủ mặc định. Không áp khi in (hình nền không in).
+*/
+@media screen {
+  [data-wallpaper] {
+    --muted: #3d4853;
+  }
+  [data-theme='dark'][data-wallpaper] {
+    --muted: #b9c2cc;
+  }
+}
+
 /* Khung quản trị (D-62, AdminLayout đặt data-shell="ops" lên <html>): nút và ô nhập thấp hơn. */
 [data-shell='ops'] {
   --control-h: 2rem;
@@ -238,6 +251,10 @@
   }
   .sv-popover[data-side='top'] {
     transform-origin: bottom center;
+  }
+
+  .sv-wallpaper-image {
+    animation: sv-fade-in 300ms ease-out;
   }
 
   .sv-toast {

@@ -114,6 +114,17 @@ describe('router', () => {
     expect(screen.getByRole('button', { name: 'Giao diện: Theo hệ thống' })).toHaveFocus();
   });
 
+  it('menu giao diện: khách mở được hộp thoại hình nền bằng bàn phím', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await user.click(await screen.findByRole('button', { name: /^Giao diện:/ }));
+    await user.keyboard('{End}');
+    expect(screen.getByRole('menuitem', { name: 'Hình nền…' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Hình nền' })).toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   it('tên trang và khẩu hiệu mặc định khi chưa có cài đặt', async () => {
     renderAt('/');
     expect(await screen.findByRole('link', { name: 'StudyVault' })).toHaveAttribute('href', '/');

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { LogOut, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { Image, LogOut, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { signOut, updateDisplayName, updatePassword, type Profile } from '../../api/auth';
@@ -17,6 +17,7 @@ import {
 import { t } from '../../i18n/t';
 import { useTheme } from '../../theme/ThemeContext';
 import type { ThemePref } from '../../theme/theme';
+import { useWallpaperDialog } from '../wallpaper/useWallpaperDialog';
 
 const MAX_NAME = 80;
 const MIN_PASSWORD = 8;
@@ -177,6 +178,7 @@ function PasswordSection({ email }: { email: string }) {
 
 function ThemeSection() {
   const { pref, setPref } = useTheme();
+  const [openWallpaper, wallpaperDialog] = useWallpaperDialog();
   const titleId = useId();
   const options: { value: ThemePref; label: string; icon: ReactNode }[] = [
     {
@@ -215,6 +217,15 @@ function ThemeSection() {
           />
         ))}
       </RadioGroup>
+      <Button
+        variant="secondary"
+        className="mt-4 w-full sm:w-auto"
+        icon={<Image className="size-4" aria-hidden="true" />}
+        onClick={openWallpaper}
+      >
+        {t('wallpaper.accountButton')}
+      </Button>
+      {wallpaperDialog}
     </Section>
   );
 }

@@ -171,6 +171,18 @@ export const queryKeys = {
     space: (id: string, days: number) => ['sv', 'views', 'space', id, days] as const,
     top: (days: number, limit: number) => ['sv', 'views', 'top', days, limit] as const,
   },
+  // Hình nền của tài khoản (040_wallpapers, D-78). Theo danh tính: AuthProvider reset `all`.
+  wallpapers: {
+    all: ['sv', 'wallpapers'] as const,
+    /** my_wallpapers: các ô, ảnh đang dùng, độ phủ, độ mờ. */
+    state: (userId: string) => ['sv', 'wallpapers', 'state', userId] as const,
+    /** File ảnh (Blob) theo id của ô: thêm ảnh mới là id mới nên nội dung không đổi. */
+    image: (userId: string, id: string) => ['sv', 'wallpapers', 'image', userId, id] as const,
+    /** mutationKey: mọi thao tác ghi / chỉ thêm và xoá ảnh / chỉ cài đặt. */
+    writes: ['sv', 'wallpapers', 'write'] as const,
+    fileWrites: ['sv', 'wallpapers', 'write', 'file'] as const,
+    prefWrites: ['sv', 'wallpapers', 'write', 'prefs'] as const,
+  },
   files: {
     all: ['sv', 'files'] as const,
     /** URL đã ký cho nhiều đường dẫn; `examSession` = phiên thi kèm theo (ảnh đề, lời giải). */

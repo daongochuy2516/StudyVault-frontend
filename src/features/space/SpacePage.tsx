@@ -241,7 +241,11 @@ export function SpacePage({ access }: { access: GateAccess }) {
       {/* -mt-8 pt-8 ăn vào lề trên của <main>: ghim đúng chỗ đang đứng, che mục cuộn phía sau. */}
       <header
         ref={headerRef}
-        className="flex flex-wrap items-center gap-3 border-b border-border bg-bg pb-4 lg:sticky lg:top-(--space-top) lg:z-20 lg:-mt-8 lg:pt-8 print:static"
+        className={cx(
+          'flex flex-wrap items-center gap-3 border-b border-border bg-bg pb-4 lg:sticky lg:top-(--space-top) lg:z-20 lg:-mt-8 lg:pt-8 print:static',
+          // Có hình nền (D-78): nền đặc thành một mảng lạc lõng, nên trong suốt; lúc ghim thì mờ phía sau.
+          'in-data-wallpaper:bg-transparent lg:in-data-wallpaper:-mx-4 lg:in-data-wallpaper:bg-bg/80 lg:in-data-wallpaper:px-4 lg:in-data-wallpaper:backdrop-blur',
+        )}
       >
         <span
           className={cx(
